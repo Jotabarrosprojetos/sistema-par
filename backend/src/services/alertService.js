@@ -5,8 +5,10 @@ const { v4: uuidv4 } = require('uuid');
 const { calcularMedicoesComOPP } = require('./medicoesService');
 
 // ── Constantes PAR (espelha planejamento.js) ──────────────────────────────────
-const TETO_AVISO        = parseFloat(process.env.TETO_TERCEIROS_AVISO    || '20');
-const TETO_BLOQUEIO     = 25;   // HARDCODE PAR — nunca muda por .env
+// Terceirizados: soma sobre o valor do contrato, 20% bloqueia e 15% avisa (decisao do Beto, 29/11/2026).
+// A regra de 25% e outra: cada item sobre o seu valorRef (planejamento.js).
+const TETO_AVISO        = parseFloat(process.env.TETO_TERCEIROS_AVISO    || '15');
+const TETO_BLOQUEIO     = 20;   // HARDCODE PAR — nunca muda por .env
 const MARGEM_MINIMA     = 23;   // HARDCODE PAR
 const TETO_CUSTO_PROD   = 30;   // HARDCODE PAR
 const MAX_HORAS_TAREFA  = 16;   // HARDCODE PAR — acima exige particionamento

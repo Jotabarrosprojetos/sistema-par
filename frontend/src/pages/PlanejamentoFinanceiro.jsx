@@ -10,7 +10,7 @@ import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
 import * as XLSX from "xlsx"
-import { parseDinheiro, passaDoLimitePercentual } from '../utils/dinheiro'
+import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -449,7 +449,9 @@ export default function PlanejamentoFinanceiro() {
     const custo = parseBR(t.custo)
     return passaDoLimitePercentual(custo, parseBR(t.valorRef))
   })
-  const tercOk = itensTerc25.length === 0
+  // Soma dos terceirizados sobre o valor do contrato: 20% (onde não há valor de referência). Decisão do Beto, 29/11/2026.
+  const tercSomaOk = par.percTerceiros <= 20
+  const tercOk = itensTerc25.length === 0 && tercSomaOk
   const prodOk = par.custoProducaoPerc <= 30
   const despGeraisOk = par.percDespesasGerais <= 7.5
   // Mesma conta do save (centavos de arredondamento fechados na ultima medicao),
@@ -901,7 +903,7 @@ export default function PlanejamentoFinanceiro() {
       return m ? `${m[3]}/${m[2]}/${m[1]}` : s
     }
     const margemOk = par.lucroPerc >= 23
-    const tercOk   = par.percTerceiros <= 25
+    const tercOk   = par.percTerceiros <= 20
     const prodOk   = par.custoProducaoPerc <= 30
     const despOk   = par.percDespesasGerais <= 7.5
 
@@ -993,7 +995,7 @@ export default function PlanejamentoFinanceiro() {
     ${kpi("Valor do Contrato",  fV(par.V),              par.V > 0)}
     ${kpi("Receita Líquida",    fV(par.receitaLiquida), par.receitaLiquida > 0)}
     ${kpi("Lucro Estimado",     fV(par.lucro),          margemOk, `${fN(par.lucroPerc)}% (mín 23%)`)}
-    ${kpi("Terceirizados",      `${fN(par.percTerceiros)}%`, tercOk, "máx 25%")}
+    ${kpi("Terceirizados",      `${fN(par.percTerceiros)}%`, tercOk, "máx 20% do contrato")}
     ${kpi("Custo de Produção",  `${fN(par.custoProducaoPerc)}%`, prodOk, "máx 30%")}
     ${kpi("Despesas Gerais",    `${fN(par.percDespesasGerais)}%`, despOk, "máx 7,5%")}
   </div>
@@ -1417,8 +1419,9 @@ export default function PlanejamentoFinanceiro() {
                   {!margemOk && <div>• Margem ({fmtN(par.lucroPerc)}%) abaixo de 23%.</div>}
                   {itensTerc25.map((t, i) => {
                     const custo = parseBR(t.custo); const ref2 = parseBR(t.valorRef)
-                    return <div key={i}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmtN(ref2 > 0 ? custo/ref2*100 : 0)}% do valor de referência (máx 25%).</div>
+                    return <div key={i}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmt(excessoSobreLimite(custo, ref2))} acima do limite de 25% do valor de referência.</div>
                   })}
+                  {!tercSomaOk && <div>• Terceirizados ({fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato.</div>}
                   {!prodOk && <div>• Custo de produção ({fmtN(par.custoProducaoPerc)}%) acima de 30%.</div>}
                   {!despGeraisOk && <div>• Despesas Gerais ({fmtN(par.percDespesasGerais)}%) acima de 7,5%.</div>}
                 </div>
@@ -1797,7 +1800,7 @@ export default function PlanejamentoFinanceiro() {
                       <Field label={i === 0 ? "% Custo/Ref." : ""}>
                         {(() => {
                           const val = percCustoSobreRef !== "—" ? parseFloat(percCustoSobreRef) : null
-                          const over = passaDoLimitePercentual(vCusto, vRef)
+                          const over = false // despesa interna não entra na regra dos 25% (decisão do Beto, 29/11/2026)
                           return (
                             <div title={over ? "Custo acima de 25% do valor de referência do item — não aceito pela metodologia PAR" : undefined}
                               style={{ ...INPUT, background: over ? "#FEF2F2" : "#F0FDF4", color: over ? "#DC2626" : "#15803D", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, border: over ? "1.5px solid #FECACA" : undefined }}>
@@ -1891,8 +1894,9 @@ export default function PlanejamentoFinanceiro() {
                     !margemOk && `Margem (${fmtN(par.lucroPerc)}%) abaixo de 23%`,
                     ...itensTerc25.map(t => {
                       const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
-                      return `Terceirizado "${t.servico || 'sem nome'}": custo ${fmtN(custo/ref*100)}% do valor de referência (máx 25%)`
+                      return `Terceirizado "${t.servico || 'sem nome'}": custo ${fmt(excessoSobreLimite(custo, ref))} acima do limite de 25% do valor de referência`
                     }),
+                    !tercSomaOk && `Terceirizados (${fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato`,
                     !prodOk && `Custo de produção (${fmtN(par.custoProducaoPerc)}%) acima de 30%`,
                     !despGeraisOk && `Despesas Gerais (${fmtN(par.percDespesasGerais)}%) acima de 7,5%`,
                   ].filter(Boolean)

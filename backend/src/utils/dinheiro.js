@@ -122,4 +122,14 @@ function formatarMoeda(n) {
   return s.startsWith('-') ? `-R$ ${s.slice(1)}` : `R$ ${s}`;
 }
 
-module.exports = { parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };
+// Limite percentual de um custo sobre uma referencia (ex.: 25% do valorRef do item). O custo so passa do limite
+// se exceder por mais de meio centavo: os valores sao gravados em centavos arredondados e a conta em ponto
+// flutuante nao pode acusar "25,0%". Mesma funcao e mesmos casos do frontend (test/casos-limite-percentual.json).
+function passaDoLimitePercentual(custo, ref, limitePerc = 25) {
+  const c = Number(custo); const r = Number(ref);
+  if (!(r > 0) || !Number.isFinite(c)) return false;
+  const limiteCent = (r * 100 * limitePerc) / 100;
+  return c * 100 - limiteCent > 0.5 + 1e-6;
+}
+
+module.exports = { passaDoLimitePercentual, parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };

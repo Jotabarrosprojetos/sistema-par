@@ -225,7 +225,7 @@ export default function Configuracoes() {
 
       <Section title="Regras PAR" icon={CheckCircle}>
         <InfoRow label="Margem mínima de lucro" value=">= 23%" status="ok" />
-        <InfoRow label="Custo máximo terceirizados" value="<= 25% do contrato" status="ok" />
+        <InfoRow label="Custo máximo terceirizados" value="soma <= 20% do contrato; cada item <= 25% do valor de referência" status="ok" />
         <InfoRow label="Custo máximo produção" value="<= 30% do contrato" status="ok" />
         <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 12 }}>
           Estas regras são aplicadas automaticamente nos relatórios finais e no semáforo de projetos.

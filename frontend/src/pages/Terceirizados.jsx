@@ -600,10 +600,10 @@ function TerceirizadoModal({ item, projetos, onClose, onSaved }) {
             </div>
 
             {percCalc && (
-              <div style={{ gridColumn: "span 2", padding: "8px 12px", borderRadius: 8, background: parseFloat(percCalc) > 25 ? "#FEF2F2" : "#F0FDF4", border: `1px solid ${parseFloat(percCalc) > 25 ? "#FCA5A5" : "#86EFAC"}` }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: parseFloat(percCalc) > 25 ? "#DC2626" : "#15803D" }}>
+              <div style={{ gridColumn: "span 2", padding: "8px 12px", borderRadius: 8, background: parseFloat(percCalc) > 20 ? "#FEF2F2" : "#F0FDF4", border: `1px solid ${parseFloat(percCalc) > 20 ? "#FCA5A5" : "#86EFAC"}` }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: parseFloat(percCalc) > 20 ? "#DC2626" : "#15803D" }}>
                   % do contrato do projeto: {percCalc}%
-                  {parseFloat(percCalc) > 25 && " ⚠️ Acima do limite de 25%"}
+                  {parseFloat(percCalc) > 20 && " ⚠️ Acima do limite de 20%"}
                 </span>
               </div>
             )}

@@ -125,9 +125,12 @@ function Tabela({ cols, linhas, C }) {
 }
 
 // Planilha: separador ";" e BOM, para abrir certo no Excel em portugues. Os links entram como colunas.
+// Texto que começa com = + - @ ou tabulação viraria fórmula no Excel: ganha um apóstrofo na frente. Só nas colunas de
+// texto; as colunas numéricas (que têm `csv`) não são tocadas, porque "-32" dias é número e não fórmula.
+const neutralizar = (v) => (/^[=+\-@\t\r]/.test(String(v ?? "")) ? "'" + v : v)
 function baixarCSV(cols, linhas, nomeArquivo) {
   const cab = cols.map((c) => c.t.replace("\n", " "))
-  const lin = linhas.map((l) => cols.map((c) => (c.link ? c.link(l) || "" : (c.csv ? c.csv(l) : c.f(l)))))
+  const lin = linhas.map((l) => cols.map((c) => (c.link ? c.link(l) || "" : (c.csv ? c.csv(l) : neutralizar(c.f(l))))))
   const e = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`
   const texto = "﻿" + [cab, ...lin].map((r) => r.map(e).join(";")).join("\r\n")
   const url = URL.createObjectURL(new Blob([texto], { type: "text/csv;charset=utf-8" }))
@@ -187,6 +190,7 @@ ${linhas.length ? `<table><thead><tr>${cabecalho}</tr></thead><tbody>${corpo}</t
   if (img && !img.complete) { img.onload = imprimir; img.onerror = imprimir; setTimeout(imprimir, 2500) } else setTimeout(imprimir, 400)
 }
 
+export { neutralizar }
 export default function MudancasDeData() {
   const C = useColors()
   const { user } = useAuth()

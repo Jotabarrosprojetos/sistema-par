@@ -134,3 +134,11 @@ test('calcularMudancasDeData: dois planejamentos aprovados no mesmo centro de cu
   assert.equal(t.setor, '');
   assert.equal(t.projeto, '');
 });
+
+test('calcularMudancasDeData: planejamento aprovado sem Setor nem Cliente devolve vazio, nao inventa', async () => {
+  const { planejamentos, receitas } = cenario();
+  const r = await calcularMudancasDeData(bancoFalso(planejamentos), { receitas, hoje: HOJE });
+  assert.equal(r.ajustes[0].setor, '');
+  assert.equal(r.ajustes[0].cliente, '');
+  assert.ok(r.semTitulo.every((m) => m.setor === '' && m.cliente === ''));
+});

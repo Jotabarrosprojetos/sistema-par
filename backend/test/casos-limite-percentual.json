@@ -1,0 +1,17 @@
+{
+  "_nota": "Casos da regra de limite percentual (25% do valorRef do item). Lidos pelo teste do backend, que roda a funcao do backend e a do frontend com os mesmos casos. Decisao do Beto, 29/11/2026.",
+  "casos": [
+    { "custo": 250, "ref": 1000, "limite": 25, "passa": false, "nome": "exatamente 25%" },
+    { "custo": 250.01, "ref": 1000, "limite": 25, "passa": true, "nome": "um centavo acima" },
+    { "custo": 250.005, "ref": 1000, "limite": 25, "passa": false, "nome": "meio centavo acima nao conta" },
+    { "custo": 1460.63, "ref": 5842.5, "limite": 25, "passa": false, "nome": "caso do alerta de 27/11" },
+    { "custo": 1460.63, "ref": 5842.52, "limite": 25, "passa": false, "nome": "referencia com centavo quebrado" },
+    { "custo": 1460.64, "ref": 5842.52, "limite": 25, "passa": true, "nome": "um centavo acima da referencia quebrada" },
+    { "custo": 1500, "ref": 5842.5, "limite": 25, "passa": true, "nome": "bem acima" },
+    { "custo": 10, "ref": 0, "limite": 25, "passa": false, "nome": "sem referencia nao acusa" },
+    { "custo": 10, "ref": -5, "limite": 25, "passa": false, "nome": "referencia negativa nao acusa" },
+    { "custo": "abc", "ref": 100, "limite": 25, "passa": false, "nome": "custo invalido nao acusa" },
+    { "custo": 0, "ref": 100, "limite": 25, "passa": false, "nome": "custo zero" },
+    { "custo": 200.01, "ref": 1000, "limite": 20, "passa": true, "nome": "limite de 20% passa por um centavo" }
+  ]
+}

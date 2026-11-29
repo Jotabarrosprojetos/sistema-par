@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast'
 import { ShieldCheckIcon, LockClosedIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
-import { parseDinheiro, passaDoLimitePercentual } from '../utils/dinheiro'
+import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtCur = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
@@ -330,7 +330,9 @@ export default function Aprovacao() {
                 const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
                 return passaDoLimitePercentual(custo, ref)
               })
-              const tercOk = itensTerc25.length === 0
+              // soma dos terceirizados sobre o contrato: 20% (decisão do Beto, 29/11/2026)
+              const tercSomaOk = tercPerc2 <= 20
+              const tercOk = itensTerc25.length === 0 && tercSomaOk
               const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt) / V * 100) : 0) <= 30
               const custoProducao = totalTerc + totalEq + totalDespInt
               const custoProducaoPerc = V > 0 ? custoProducao / V * 100 : 0
@@ -396,8 +398,9 @@ export default function Aprovacao() {
                         {!margemOk && <div style={{ fontSize: 12, color: "#B91C1C" }}>• Margem ({lucroPerc.toFixed(1)}%) abaixo do mínimo de 23%</div>}
                         {itensTerc25.map((t, i) => {
                           const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
-                          return <div key={i} style={{ fontSize: 12, color: "#B91C1C", marginTop: 3 }}>• Terceirizado "{t.servico || 'sem nome'}": custo {(custo/ref*100).toFixed(1)}% do valor de referência (máx 25%)</div>
+                          return <div key={i} style={{ fontSize: 12, color: "#B91C1C", marginTop: 3 }}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmt(excessoSobreLimite(custo, ref))} acima do limite de 25% do valor de referência</div>
                         })}
+                        {!tercSomaOk && <div style={{ fontSize: 12, color: "#B91C1C", marginTop: 3 }}>• Terceirizados ({tercPerc2.toFixed(1)}%) acima de 20% do valor do contrato</div>}
                         {!tercOk && (
                           <textarea value={justBypass} onChange={e => setJustBypass(e.target.value)}
                             placeholder="Justificativa obrigatória para aprovar com bypass..." rows={2}
@@ -520,7 +523,7 @@ export default function Aprovacao() {
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ color: T.text1, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
                                   {t.servico || t.descricao || "—"}
-                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return passaDoLimitePercentual(custo, ref) ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>⚠ {(custo/ref*100).toFixed(2)}% do ref</span> : null })()}
+                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return passaDoLimitePercentual(custo, ref) ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>⚠ {fmt(excessoSobreLimite(custo, ref))} acima de 25% do ref</span> : null })()}
                                 </div>
                                 {t.fornecedor && <div style={{ color: T.text3, fontSize: 11 }}>{t.fornecedor}</div>}
                               </div>

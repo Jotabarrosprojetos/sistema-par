@@ -133,4 +133,11 @@ function passaDoLimitePercentual(custo, ref, limitePerc = 25) {
   return c * 100 - limiteCent > 0.5 + 1e-6
 }
 
-export { passaDoLimitePercentual, parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };
+// Quanto o custo passa do limite, em reais (0 se nao passa). Serve para dizer ao usuario o excesso real,
+// em vez de um percentual que arredonda para "25,0%" mesmo acusando.
+function excessoSobreLimite(custo, ref, limitePerc = 25) {
+  if (!passaDoLimitePercentual(custo, ref, limitePerc)) return 0
+  return Math.round((Number(custo) * 100 - (Number(ref) * 100 * limitePerc) / 100)) / 100
+}
+
+export { excessoSobreLimite, passaDoLimitePercentual, parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };

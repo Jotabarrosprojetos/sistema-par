@@ -1,13 +1,17 @@
 ﻿const express = require('express');
 const { v4: uuidv4 } = require('uuid');
-const { parseDinheiro, parseNumero } = require('../utils/dinheiro');
+const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
 
 // ── Constantes hardcoded PAR (Metodologia Jota Barros) ───────────────────────
 const MARGEM_MINIMA_PERC      = 23;    // ⚠️ HARDCODE — nunca pode ser menor
-const TETO_TERCEIROS_PERC     = 25;    // ⚠️ Limite sem bypass de diretoria
+// Regra dos terceirizados (Beto, 29/11/2026): onde ha valor de referencia, o limite e 25% do valorRef de cada item;
+// onde nao ha referencia, vale 20% do valor total do contrato (soma dos terceirizados), com aviso a partir de 15%.
+const TETO_TERCEIROS_PERC     = 20;    // ⚠️ Soma dos terceirizados sobre o contrato, sem bypass de diretoria
+const AVISO_TERCEIROS_PERC    = 15;
+const LIMITE_ITEM_SOBRE_REF_PERC = 25; // ⚠️ Cada item terceirizado sobre o seu valorRef
 const TETO_CUSTO_PRODUCAO     = 30;    // ⚠️ Equipe Interna + Terceirizados ≤ 30%
 const CUSTO_HORA_INTERNA      = 36.40; // R$/hora — equipe técnica interna
 const MAX_HORAS_TAREFA        = 16;    // horas — acima disso exige particionamento
@@ -171,8 +175,11 @@ function calcularTotais(dados) {
   // ── Validações das regras PAR ────────────────────────────────────────────────
   const percTerceiros = V > 0 ? (totalTerceiros / V) * 100 : 0;
 
-  // Teto terceirizados (25% hardcode)
+  // Teto terceirizados: soma sobre o contrato (20%) e, item a item, 25% do valorRef quando ele existe
   const terceirosUltrapassouTeto = percTerceiros > TETO_TERCEIROS_PERC;
+  const itensAcimaDoRef = terceirizados
+    .filter((t) => passaDoLimitePercentual(parseBR(t.custo), parseBR(t.valorRef), LIMITE_ITEM_SOBRE_REF_PERC))
+    .map((t) => ({ servico: t.servico || '', custo: parseBR(t.custo), valorRef: parseBR(t.valorRef) }));
 
   // Custo de produção (30% hardcode)
   const custoProducaoUltrapassou = custoProducaoPerc > TETO_CUSTO_PRODUCAO;
@@ -192,6 +199,7 @@ function calcularTotais(dados) {
 
     // Flags de validação PAR
     terceirosUltrapassouTeto,
+    itensAcimaDoRef,
     custoProducaoUltrapassou,
     margemAbaixoMinimo,
     tercSemVinculo: tercSemVinculo.length,
@@ -199,12 +207,14 @@ function calcularTotais(dados) {
     // Nível de alerta terceiros
     alertaTerceiros: percTerceiros > TETO_TERCEIROS_PERC
       ? 'bloqueio'
-      : percTerceiros >= 20 ? 'aviso' : null,
+      : percTerceiros >= AVISO_TERCEIROS_PERC ? 'aviso' : null,
 
     // Limites para referência no frontend
     limites: {
       margemMinima: MARGEM_MINIMA_PERC,
       tetoTerceiros: TETO_TERCEIROS_PERC,
+      avisoTerceiros: AVISO_TERCEIROS_PERC,
+      limiteItemSobreRef: LIMITE_ITEM_SOBRE_REF_PERC,
       tetoCustoProducao: TETO_CUSTO_PRODUCAO,
       custoHoraInterna: CUSTO_HORA_INTERNA,
     },
@@ -369,12 +379,14 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
         });
       }
 
-      if (totais.terceirosUltrapassouTeto && !enviadoComRessalva) {
+      if ((totais.terceirosUltrapassouTeto || totais.itensAcimaDoRef.length > 0) && !enviadoComRessalva) {
         const bypasAutorizado = dados.bypassDiretoria === true;
         const ehDiretoria = ['Admin', 'Diretoria'].includes(req.user.perfil);
         if (!bypasAutorizado || !ehDiretoria) {
           return res.status(400).json({
-            error: `Terceirizados em ${totais.percTerceiros.toFixed(1)}% (limite: ${TETO_TERCEIROS_PERC}%). Requer autorização da Diretoria com justificativa.`,
+            error: totais.terceirosUltrapassouTeto
+              ? `Terceirizados em ${totais.percTerceiros.toFixed(1)}% do contrato (limite: ${TETO_TERCEIROS_PERC}%). Requer autorização da Diretoria com justificativa.`
+              : `Terceirizado acima de ${LIMITE_ITEM_SOBRE_REF_PERC}% do valor de referência: ${totais.itensAcimaDoRef.map((i) => i.servico || 'sem nome').join(', ')}. Requer autorização da Diretoria com justificativa.`,
             codigo: 'TERCEIROS_REQUER_BYPASS',
             percAtual: totais.percTerceiros,
             tetoPermitido: TETO_TERCEIROS_PERC,
@@ -822,7 +834,8 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
 
     const checklist = [
       { item: 'Margem de lucro ≥ 23%',           ok: !totais.margemAbaixoMinimo,         valor: `${totais.lucroPerc.toFixed(1)}%`,         critico: true  },
-      { item: 'Terceirizados ≤ 25%',              ok: !totais.terceirosUltrapassouTeto,   valor: `${totais.percTerceiros.toFixed(1)}%`,     critico: true  },
+      { item: 'Terceirizados ≤ 20% do contrato',  ok: !totais.terceirosUltrapassouTeto,   valor: `${totais.percTerceiros.toFixed(1)}%`,     critico: true  },
+      { item: 'Cada terceirizado ≤ 25% do valor de referência', ok: totais.itensAcimaDoRef.length === 0, valor: `${totais.itensAcimaDoRef.length} item(ns) acima`, critico: true  },
       { item: 'Custo de produção ≤ 30%',          ok: !totais.custoProducaoUltrapassou,   valor: `${totais.custoProducaoPerc.toFixed(1)}%`, critico: true  },
       { item: 'Medições somam 100%',              ok: Math.abs(somaMedicoes - 100) < 0.01, valor: `${somaMedicoes.toFixed(2)}%`,            critico: true  },
       { item: 'Data de início definida',          ok: temDataInicio,                       valor: dados.dataInicioOS || '—',                critico: false },
@@ -1650,3 +1663,4 @@ router.post('/migrar-baselines-dup', authMiddleware, authorize('PO','Comercial',
 });
 
 module.exports = router;
+module.exports.calcularTotais = calcularTotais; // exportado para teste

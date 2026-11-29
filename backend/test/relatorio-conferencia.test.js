@@ -56,6 +56,26 @@ test('primeiro dia, sem retrato anterior, e lista muito longa e cortada com avis
   const { corpo } = gerarRelatorio(retrato({ achados: muitos, resolvidos: [], resumo: { planejamentosAprovados: 1 } }));
   assert.match(corpo, /a primeira, sem dia anterior para comparar/);
   assert.match(corpo, /Novos hoje \(130\)/);
-  assert.match(corpo, /e mais 115 itens deste grupo/);
+  assert.match(corpo, /e mais 90 itens deste grupo/);
   assert.match(corpo, /titulosOPP|Títulos do OPP lidos: sem dado/);
+});
+
+test('resto em aberto vem por tipo, com a soma em reais de cada tipo', () => {
+  const antigos = [
+    achado('DATA_DIVERGENTE', 'd1', { valor: 1000, desde: '2026-12-04' }), achado('DATA_DIVERGENTE', 'd2', { valor: 250.25, desde: '2026-12-04' }),
+    achado('MEDICAO_SEM_DATA', 'm1', { valor: 40, desde: '2026-12-04' }),
+  ];
+  const { corpo } = gerarRelatorio(retrato({ achados: antigos, resolvidos: [] }));
+  assert.match(corpo, /Continuam em aberto, sem mudança, com até 2 dias úteis \(3\), por tipo/);
+  assert.match(corpo, /: 2 \(R\$\s?1\.250,25\)\. Quem resolve/);
+  assert.match(corpo, /: 1 \(R\$\s?40,00\)\. Quem resolve/);
+});
+
+test('novos do dia cabem ate 40 antes do corte; parados e resolvidos cortam em 15', () => {
+  const { MAX_NOVOS, MAX_POR_GRUPO } = require('../src/utils/relatorioConferencia');
+  assert.equal(MAX_NOVOS, 40);
+  assert.equal(MAX_POR_GRUPO, 15);
+  const novos = Array.from({ length: 40 }, (_, i) => achado('DATA_DIVERGENTE', `n${i}`, { novo: true, desde: '2026-12-04' }));
+  const { corpo } = gerarRelatorio(retrato({ achados: novos, resolvidos: [] }));
+  assert.ok(!/e mais \d+ itens/.test(corpo), '40 novos aparecem inteiros');
 });

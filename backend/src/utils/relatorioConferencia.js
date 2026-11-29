@@ -6,6 +6,7 @@ const { CODIGOS } = require('./conferenciaDiaria');
 
 const brData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const brReais = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const MAX_NOVOS = 40; // o que mudou hoje precisa caber quase inteiro; o resto e estoque
 const MAX_POR_GRUPO = 15; // formato enxuto aprovado pelo Beto em 29/11/2026: lista so o que mudou e o que esta parado
 
 /** Dias uteis (segunda a sexta) depois de `desde` ate `ate`, inclusive `ate`. Feriados nao entram na conta. */
@@ -22,13 +23,13 @@ function diasUteis(desde, ate) {
 
 const linhaAchado = (a) => `- ${a.projeto || 'sem projeto'}: ${a.descricao}${a.valor ? ` (${brReais(a.valor)})` : ''} [${a.chave}]`;
 
-function grupo(titulo, itens, extra = '') {
+function grupo(titulo, itens, extra = '', max = MAX_POR_GRUPO) {
   if (!itens.length) return [];
   const L = [`${titulo} (${itens.length})${extra}`];
   // Dentro do grupo, por tipo de achado e do maior valor para o menor, para a Roberta ler um tipo de cada vez.
   const ordenados = [...itens].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '') || (b.valor || 0) - (a.valor || 0));
-  ordenados.slice(0, MAX_POR_GRUPO).forEach((a) => L.push(linhaAchado(a)));
-  if (itens.length > MAX_POR_GRUPO) L.push(`- e mais ${itens.length - MAX_POR_GRUPO} itens deste grupo, que seguem no retrato do dia`);
+  ordenados.slice(0, max).forEach((a) => L.push(linhaAchado(a)));
+  if (itens.length > max) L.push(`- e mais ${itens.length - max} itens deste grupo, que seguem no retrato do dia`);
   L.push('');
   return L;
 }
@@ -59,7 +60,7 @@ function gerarRelatorio(entrada, { diasSemConferencia = [] } = {}) {
     L.push('');
 
     if (!retrato.achados.length && !retrato.resolvidos.length) L.push('Nenhum achado hoje.', '');
-    L.push(...grupo('Novos hoje', novos));
+    L.push(...grupo('Novos hoje', novos, '', MAX_NOVOS));
     L.push(...grupo('Abertos há mais de 2 dias úteis', parados.sort((a, b) => b.diasAberto - a.diasAberto)));
     const demais = antigos.filter((a) => !parados.includes(a));
     if (demais.length) {
@@ -97,4 +98,4 @@ function gerarRelatorio(entrada, { diasSemConferencia = [] } = {}) {
   return { assunto, corpo: L.join('\n') };
 }
 
-module.exports = { gerarRelatorio, diasUteis, MAX_POR_GRUPO };
+module.exports = { gerarRelatorio, diasUteis, MAX_POR_GRUPO, MAX_NOVOS };

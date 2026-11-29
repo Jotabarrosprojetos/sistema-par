@@ -86,7 +86,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   const medicoesReais = plano.medicoesReais || []
   const par = calcPAR(d)
   const margemOk = par.lucroPerc >= 23
-  const tercOk = par.percTerceiros <= 25
+  const tercOk = par.percTerceiros <= 20
   const prodOk = par.custoProducaoPerc <= 30
   const despOk = par.percDespesasGerais <= 7.5
 
@@ -173,7 +173,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
     <div class="kpi"><div class="kpi-label">Receita Líquida</div><div class="kpi-val ok">${fV(par.receitaLiquida)}</div></div>
     <div class="kpi"><div class="kpi-label">Custo Total</div><div class="kpi-val">${fV(par.totalCustos)}</div></div>
     <div class="kpi"><div class="kpi-label">Lucro Estimado</div><div class="kpi-val ${margemOk ? "ok" : "nok"}">${fV(par.lucro)}</div><div class="kpi-sub ${margemOk ? "ok" : "nok"}">${fN(par.lucroPerc)}% (mín 23%)</div></div>
-    <div class="kpi"><div class="kpi-label">Terceirizados</div><div class="kpi-val ${tercOk ? "ok" : "nok"}">${fN(par.percTerceiros)}%</div><div class="kpi-sub ${tercOk ? "ok" : "nok"}">máx 25%</div></div>
+    <div class="kpi"><div class="kpi-label">Terceirizados</div><div class="kpi-val ${tercOk ? "ok" : "nok"}">${fN(par.percTerceiros)}%</div><div class="kpi-sub ${tercOk ? "ok" : "nok"}">máx 20% do contrato</div></div>
     <div class="kpi"><div class="kpi-label">Custo Produção</div><div class="kpi-val ${prodOk ? "ok" : "nok"}">${fN(par.custoProducaoPerc)}%</div><div class="kpi-sub ${prodOk ? "ok" : "nok"}">máx 30%</div></div>
     <div class="kpi"><div class="kpi-label">Despesas Gerais</div><div class="kpi-val ${despOk ? "ok" : "nok"}">${fN(par.percDespesasGerais)}%</div><div class="kpi-sub ${despOk ? "ok" : "nok"}">máx 7,5%</div></div>
   </div>
@@ -318,7 +318,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
           <KPI label="Receita Líquida" value={fmt(par.receitaLiquida)} ok={par.receitaLiquida > 0} />
           <KPI label="Custo Total" value={fmt(par.totalCustos)} ok={true} />
           <KPI label="Lucro Estimado" value={fmt(par.lucro)} ok={margemOk} sub={`${fmtN(par.lucroPerc)}% (mín 23%)`} />
-          <KPI label="Terceirizados" value={`${fmtN(par.percTerceiros)}%`} ok={tercOk} sub="máx 25%" />
+          <KPI label="Terceirizados" value={`${fmtN(par.percTerceiros)}%`} ok={tercOk} sub="máx 20% do contrato" />
           <KPI label="Custo Produção" value={`${fmtN(par.custoProducaoPerc)}%`} ok={prodOk} sub="máx 30%" />
           <KPI label="Despesas Gerais" value={`${fmtN(par.percDespesasGerais)}%`} ok={despOk} sub="máx 7,5%" />
         </div>
