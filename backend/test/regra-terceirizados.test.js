@@ -63,3 +63,15 @@ test('soma com centavos: contrato de R$ 1,50 com itens de 0,10 e 0,20 (20% exato
   const dados = { valorContrato: '1,50', medicoes: [{ etapa: '1', percentual: '100', valor: '1,50' }], terceirizados: [{ servico: 'a', custo: '0,10' }, { servico: 'b', custo: '0,20' }], equipe: [], despesas: [] };
   assert.equal(calcularTotais(dados).terceirosUltrapassouTeto, false);
 });
+
+test('teto justificado: ressalva ou bypass com justificativa no planejamento tira o alerta de teto', () => {
+  const { projetosComTetoJustificado, planejamentoJustificado } = require('../src/utils/justificativaTeto');
+  const plano = (id, dados, status = 'Aprovado') => ({ ID_Projeto: id, Status: status, Dados_JSON: JSON.stringify(dados) });
+  assert.equal(planejamentoJustificado(plano('a', { temRessalva: true, justificativaRessalva: 'terceirizacao necessaria' })), true);
+  assert.equal(planejamentoJustificado(plano('a', { temRessalva: true, justificativaRessalva: '   ' })), false, 'justificativa em branco nao vale');
+  assert.equal(planejamentoJustificado(plano('a', { temRessalva: false, justificativaRessalva: 'x' })), false);
+  assert.equal(planejamentoJustificado(plano('a', { bypassDiretoria: true, justificativaBypass: 'curta' })), false, 'bypass exige 20 caracteres');
+  assert.equal(planejamentoJustificado(plano('a', { bypassDiretoria: true, justificativaBypass: 'autorizado pela diretoria por prazo' })), true);
+  const ids = projetosComTetoJustificado([plano('p1', { temRessalva: true, justificativaRessalva: 'ok' }), plano('p2', {}), plano('p3', { temRessalva: true, justificativaRessalva: 'ok' }, 'Rejeitado'), { ID_Projeto: 'p4', Status: 'Aprovado', Dados_JSON: 'quebrado' }]);
+  assert.deepEqual([...ids], ['p1']);
+});

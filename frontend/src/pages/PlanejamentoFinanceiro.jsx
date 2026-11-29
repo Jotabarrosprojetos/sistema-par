@@ -1410,6 +1410,12 @@ export default function PlanejamentoFinanceiro() {
             ))}
           </div>
 
+          {tercSomaOk && par.percTerceiros >= 15 && (
+            <div style={{ background: "#FFFBEB", border: "1.5px solid #FDE68A", borderRadius: 12, padding: "10px 16px", display: "flex", gap: 10, alignItems: "center" }}>
+              <AlertTriangle size={16} color="#B45309" style={{ flexShrink: 0 }} />
+              <div style={{ fontSize: 12.5, color: "#92400E" }}>Atenção: terceirizados em {fmtN(par.percTerceiros)}% do valor do contrato. O limite é 20%; acima disso é preciso justificar.</div>
+            </div>
+          )}
           {(!margemOk || !tercOk || !prodOk || !despGeraisOk) && (
             <div style={{ background: "#FEF2F2", border: "1.5px solid #FECACA", borderRadius: 12, padding: "14px 18px", display: "flex", gap: 10 }}>
               <AlertTriangle size={18} color="#DC2626" style={{ marginTop: 1, flexShrink: 0 }} />

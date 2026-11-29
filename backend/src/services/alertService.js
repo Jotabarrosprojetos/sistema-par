@@ -3,6 +3,7 @@ const { parseDinheiro } = require('../utils/dinheiro');
 const { broadcast } = require('./websocketService');
 const { v4: uuidv4 } = require('uuid');
 const { calcularMedicoesComOPP } = require('./medicoesService');
+const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
 
 // ── Constantes PAR (espelha planejamento.js) ──────────────────────────────────
 // Terceirizados: soma sobre o valor do contrato, 20% bloqueia e 15% avisa (decisao do Beto, 29/11/2026).
@@ -148,7 +149,11 @@ async function checkAllAlerts() {
       percMap[p.ID_Projeto] = (total / vg) * 100;
     }
 
+    // Com justificativa no planejamento (ressalva ou bypass), o teto está justificado: sem alerta (decisão do Beto, 29/11/2026)
+    const tetoJustificado = projetosComTetoJustificado(await db.readSheet('Planejamentos'));
+
     for (const a of activeAlerts) {
+      if ((a.Tipo_Alerta === 'TETO_TERCEIROS_BLOQUEIO' || a.Tipo_Alerta === 'TETO_TERCEIROS_AVISO') && tetoJustificado.has(a.ID_Projeto)) { toResolveIds.add(a.ID); continue; }
       if (a.Tipo_Alerta === 'TETO_TERCEIROS_BLOQUEIO') {
         if ((percMap[a.ID_Projeto] ?? 0) <= TETO_BLOQUEIO) toResolveIds.add(a.ID); // exatamente 20% passa, como no planejamento e no módulo Terceirizados
       } else if (a.Tipo_Alerta === 'TETO_TERCEIROS_AVISO') {
@@ -157,6 +162,7 @@ async function checkAllAlerts() {
     }
     for (const p of projects) {
       const perc = percMap[p.ID_Projeto] ?? 0;
+      if (tetoJustificado.has(p.ID_Projeto)) continue;
       if (perc > TETO_BLOQUEIO && !activeIndex[`TETO_TERCEIROS_BLOQUEIO|${p.ID_Projeto}`]) {
         toCreate.push({
           tipo: 'TETO_TERCEIROS_BLOQUEIO', idProjeto: p.ID_Projeto,

@@ -7,6 +7,7 @@ const db = process.env.USE_POSTGRES === 'true'
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { createAlert } = require('../services/alertService');
 const { auditMiddleware } = require('../middleware/audit');
+const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -229,7 +230,10 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
     const { total, perc } = await calcPercTerceiros(idProjetoFinal, valorGlobal);
     const novoPerc = valorGlobal > 0 ? ((total + valor) / valorGlobal) * 100 : 0;
 
-    if (novoPerc > TETO_BLOQUEIO) {
+    // Acima do teto so com justificativa no planejamento do projeto (ressalva ou bypass); com ela, nao bloqueia nem alerta.
+    const tetoJustificado = projetosComTetoJustificado(await db.readSheet('Planejamentos')).has(idProjetoFinal);
+
+    if (novoPerc > TETO_BLOQUEIO && !tetoJustificado) {
       await createAlert({
         tipo: 'TETO_TERCEIROS_BLOQUEIO',
         idProjeto: idProjetoFinal,
@@ -284,7 +288,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
     await db.insertRow('Terceirizados', terceirizado);
 
     // Emite aviso preventivo se >= 15%
-    if (novoPerc >= TETO_AVISO && novoPerc < TETO_BLOQUEIO) {
+    if (novoPerc >= TETO_AVISO && novoPerc < TETO_BLOQUEIO && !tetoJustificado) {
       await createAlert({
         tipo: 'TETO_TERCEIROS_AVISO',
         idProjeto: idProjetoFinal,
