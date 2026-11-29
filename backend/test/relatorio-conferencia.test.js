@@ -25,7 +25,7 @@ test('relatorio do dia: resumo, grupos, codigos e pedido de resposta', () => {
   assert.match(corpo, /comparada com a de 03\/12\/2026/);
   assert.match(corpo, /Novos hoje \(1\)/);
   assert.match(corpo, /Abertos há mais de 2 dias úteis \(1\)/, 'o de 01/12 tem 3 dias uteis');
-  assert.match(corpo, /Continuam em aberto, com até 2 dias úteis \(1\)/);
+  assert.match(corpo, /Continuam em aberto, sem mudança, com até 2 dias úteis \(1\), por tipo/);
   assert.match(corpo, /Resolvidos desde o dia anterior \(1\)/);
   assert.match(corpo, /\[DATA_DIVERGENTE\|333\]/);
   assert.match(corpo, /R\$\s?1\.500,50/);
@@ -56,6 +56,6 @@ test('primeiro dia, sem retrato anterior, e lista muito longa e cortada com avis
   const { corpo } = gerarRelatorio(retrato({ achados: muitos, resolvidos: [], resumo: { planejamentosAprovados: 1 } }));
   assert.match(corpo, /a primeira, sem dia anterior para comparar/);
   assert.match(corpo, /Novos hoje \(130\)/);
-  assert.match(corpo, /e mais 30 itens deste grupo/);
+  assert.match(corpo, /e mais 115 itens deste grupo/);
   assert.match(corpo, /titulosOPP|Títulos do OPP lidos: sem dado/);
 });

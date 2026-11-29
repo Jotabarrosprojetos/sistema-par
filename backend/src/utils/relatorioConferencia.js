@@ -6,7 +6,7 @@ const { CODIGOS } = require('./conferenciaDiaria');
 
 const brData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const brReais = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const MAX_POR_GRUPO = 100;
+const MAX_POR_GRUPO = 15; // formato enxuto aprovado pelo Beto em 29/11/2026: lista so o que mudou e o que esta parado
 
 /** Dias uteis (segunda a sexta) depois de `desde` ate `ate`, inclusive `ate`. Feriados nao entram na conta. */
 function diasUteis(desde, ate) {
@@ -28,7 +28,7 @@ function grupo(titulo, itens, extra = '') {
   // Dentro do grupo, por tipo de achado e do maior valor para o menor, para a Roberta ler um tipo de cada vez.
   const ordenados = [...itens].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '') || (b.valor || 0) - (a.valor || 0));
   ordenados.slice(0, MAX_POR_GRUPO).forEach((a) => L.push(linhaAchado(a)));
-  if (itens.length > MAX_POR_GRUPO) L.push(`- e mais ${itens.length - MAX_POR_GRUPO} itens deste grupo, que aparecem no retrato do dia`);
+  if (itens.length > MAX_POR_GRUPO) L.push(`- e mais ${itens.length - MAX_POR_GRUPO} itens deste grupo, que seguem no retrato do dia`);
   L.push('');
   return L;
 }
@@ -62,7 +62,13 @@ function gerarRelatorio(entrada, { diasSemConferencia = [] } = {}) {
     L.push(...grupo('Novos hoje', novos));
     L.push(...grupo('Abertos há mais de 2 dias úteis', parados.sort((a, b) => b.diasAberto - a.diasAberto)));
     const demais = antigos.filter((a) => !parados.includes(a));
-    L.push(...grupo('Continuam em aberto, com até 2 dias úteis', demais));
+    if (demais.length) {
+      L.push(`Continuam em aberto, sem mudança, com até 2 dias úteis (${demais.length}), por tipo`);
+      const porTipo = {};
+      demais.forEach((a) => { const t = (porTipo[a.codigo] = porTipo[a.codigo] || { n: 0, v: 0 }); t.n += 1; t.v += Number(a.valor || 0); });
+      Object.keys(porTipo).sort().forEach((c) => L.push(`- ${CODIGOS[c]?.titulo || c}: ${porTipo[c].n} (${brReais(porTipo[c].v)}). Quem resolve: ${CODIGOS[c]?.dono || 'a definir'}.`));
+      L.push('');
+    }
     L.push(...grupo('Resolvidos desde o dia anterior', retrato.resolvidos.map((x) => ({ ...x, descricao: x.descricao, chave: x.chave }))));
 
     const codigos = [...new Set(retrato.achados.map((a) => a.codigo))];
