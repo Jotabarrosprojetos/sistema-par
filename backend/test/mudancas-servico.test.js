@@ -123,3 +123,14 @@ test('calcularMudancasDeData: setor e cliente so vem do vinculo, e vazio quando 
   assert.equal(semPlano.setor, '', 'sem planejamento, nunca por palpite');
   assert.equal(semPlano.cliente, 'OUTRO', 'cliente do proprio titulo no OPP');
 });
+
+test('calcularMudancasDeData: dois planejamentos aprovados no mesmo centro de custo deixam setor e projeto vazios', async () => {
+  const { planejamentos, receitas } = cenario();
+  planejamentos[0].Setor = 'Arquitetura'; planejamentos[0].Cliente = 'EMBASA';
+  planejamentos.push({ ...plano('d', 'Projeto Duplicado', '10', [{ etapa: '1', valor: 1, dataPrevisao: '2027-05-01' }]), Setor: 'Saneamento', Cliente: 'OUTRO' });
+  receitas.push(rec(888, '10', '321,00', '2026-12-05', false));
+  const r = await calcularMudancasDeData(bancoFalso(planejamentos), { receitas, hoje: HOJE });
+  const t = r.semMedicao.find((x) => x.tituloId === 888);
+  assert.equal(t.setor, '');
+  assert.equal(t.projeto, '');
+});

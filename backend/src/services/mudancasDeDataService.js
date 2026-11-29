@@ -38,7 +38,8 @@ async function calcularMudancasDeData(db, { receitas, hoje = new Date() } = {}) 
   for (const p of planejamentos.filter((x) => x.Status === 'Aprovado')) {
     const i = { setor: p.Setor || '', cliente: p.Cliente || '', projeto: p.Nome_Projeto || '' };
     infoPlano[p.ID] = i;
-    if (p.ID_Centro_Custo_OPP) infoCC[String(p.ID_Centro_Custo_OPP)] = i;
+    // Dois planejamentos aprovados no mesmo centro de custo: nao da para saber qual vale, entao fica vazio.
+    if (p.ID_Centro_Custo_OPP) { const k = String(p.ID_Centro_Custo_OPP); infoCC[k] = k in infoCC ? null : i; }
   }
   const clienteOPP = {};
   receitasOPP.forEach((x) => { clienteOPP[String(x.id_conta_rec || x.id_rec || x.id || '')] = x.nome_cliente || ''; });
@@ -62,7 +63,7 @@ async function calcularMudancasDeData(db, { receitas, hoje = new Date() } = {}) 
 
   const semMedicao = r.semMedicao.map((t) => ({
     tituloId: t.id, descricao: t.descricao, valor: arredondar(t.valor, 2), vencimento: t.vencimento, linkOPP: linkOPP(t.id),
-    setor: infoCC[t.chave]?.setor || '', cliente: infoCC[t.chave]?.cliente || clienteOPP[String(t.id)] || '', projeto: infoCC[t.chave]?.projeto || '',
+    setor: (infoCC[t.chave] || {}).setor || '', cliente: (infoCC[t.chave] || {}).cliente || clienteOPP[String(t.id)] || '', projeto: (infoCC[t.chave] || {}).projeto || '',
     motivo: classificarSemMedicao(t, { chavesComPlano }),
   })).sort((a, b) => b.valor - a.valor);
 
