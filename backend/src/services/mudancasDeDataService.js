@@ -32,6 +32,17 @@ async function calcularMudancasDeData(db, { receitas, hoje = new Date() } = {}) 
 
   const { medicoes, chavesComPlano, semVinculo } = extrairMedicoes(planejamentos);
 
+  // Setor e cliente de cada planejamento aprovado, para filtrar a tela. So vem do vinculo (planejamento ou centro de custo);
+  // sem vinculo fica vazio, nunca por palpite.
+  const infoPlano = {}; const infoCC = {};
+  for (const p of planejamentos.filter((x) => x.Status === 'Aprovado')) {
+    const i = { setor: p.Setor || '', cliente: p.Cliente || '', projeto: p.Nome_Projeto || '' };
+    infoPlano[p.ID] = i;
+    if (p.ID_Centro_Custo_OPP) infoCC[String(p.ID_Centro_Custo_OPP)] = i;
+  }
+  const clienteOPP = {};
+  receitasOPP.forEach((x) => { clienteOPP[String(x.id_conta_rec || x.id_rec || x.id || '')] = x.nome_cliente || ''; });
+
   const titulos = receitasOPP.map(paraTitulo);
   const abertos = titulos.filter((t) => !t.liquidado);
   const pagos = titulos.filter((t) => t.liquidado);
@@ -39,16 +50,19 @@ async function calcularMudancasDeData(db, { receitas, hoje = new Date() } = {}) 
 
   const ajustes = r.ajustes.map((a) => {
     const med = r.comparados.find((c) => c.titulo.id === a.tituloId)?.medicao;
-    return { ...a, linkOPP: linkOPP(a.tituloId), linkClickUp: med?.linkClickUp || '' };
+    const i = infoPlano[med?.planoId] || {};
+    return { ...a, linkOPP: linkOPP(a.tituloId), linkClickUp: med?.linkClickUp || '', setor: i.setor || '', cliente: i.cliente || '' };
   });
 
   const semTitulo = r.semTitulo.map((m) => ({
     projeto: m.projeto, etapa: m.etapa, valor: arredondar(m.valor, 2), dataPrevisao: m.dataPrevisao, linkClickUp: m.linkClickUp,
+    setor: infoPlano[m.planoId]?.setor || '', cliente: infoPlano[m.planoId]?.cliente || '',
     motivo: classificarSemTitulo(m, { pagos, temVinculo: !semVinculo.has(m.planoId), hoje }),
   })).sort((a, b) => b.valor - a.valor);
 
   const semMedicao = r.semMedicao.map((t) => ({
     tituloId: t.id, descricao: t.descricao, valor: arredondar(t.valor, 2), vencimento: t.vencimento, linkOPP: linkOPP(t.id),
+    setor: infoCC[t.chave]?.setor || '', cliente: infoCC[t.chave]?.cliente || clienteOPP[String(t.id)] || '', projeto: infoCC[t.chave]?.projeto || '',
     motivo: classificarSemMedicao(t, { chavesComPlano }),
   })).sort((a, b) => b.valor - a.valor);
 

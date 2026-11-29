@@ -102,3 +102,24 @@ test('alerta: nasce para o Financeiro, nao duplica, renova quando o resumo muda 
   assert.equal(r.divergentes, 0);
   assert.equal(db.tabelas.Alertas.filter((a) => a.Status === 'ativo').length, 0);
 });
+
+test('calcularMudancasDeData: setor e cliente so vem do vinculo, e vazio quando nao ha vinculo', async () => {
+  const { planejamentos, receitas } = cenario();
+  planejamentos[0].Setor = 'Arquitetura'; planejamentos[0].Cliente = 'EMBASA';
+  planejamentos[1].Setor = 'Saneamento'; planejamentos[1].Cliente = 'CODEVASF';
+  receitas.push({ ...rec(666, '10', '777,00', '2026-12-05', false), nome_cliente: 'CLIENTE DO OPP' }, { ...rec(777, '88', '555,00', '2026-12-06', false), nome_cliente: 'OUTRO' });
+  const r = await calcularMudancasDeData(bancoFalso(planejamentos), { receitas, hoje: HOJE });
+  assert.equal(r.ajustes[0].setor, 'Saneamento');
+  assert.equal(r.ajustes[0].cliente, 'CODEVASF');
+  const alfa = r.semTitulo.find((m) => m.projeto === 'Projeto Alfa');
+  assert.equal(alfa.setor, 'Arquitetura');
+  assert.equal(alfa.cliente, 'EMBASA');
+  const semVinculo = r.semTitulo.find((m) => m.projeto === 'Projeto Sem Vinculo');
+  assert.equal(semVinculo.setor, '');
+  const comPlano = r.semMedicao.find((t) => t.tituloId === 666);
+  assert.equal(comPlano.setor, 'Arquitetura', 'setor deduzido pelo centro de custo que tem planejamento');
+  assert.equal(comPlano.projeto, 'Projeto Alfa');
+  const semPlano = r.semMedicao.find((t) => t.tituloId === 777);
+  assert.equal(semPlano.setor, '', 'sem planejamento, nunca por palpite');
+  assert.equal(semPlano.cliente, 'OUTRO', 'cliente do proprio titulo no OPP');
+});

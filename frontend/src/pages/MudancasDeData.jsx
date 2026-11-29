@@ -30,31 +30,38 @@ const MOTIVOS = {
 const SENTIDO = (a) => (a.sentido === "opp_depois" ? "OPP depois" : "OPP antes")
 const COLUNAS = {
   divergentes: [
-    { t: "Projeto", w: 25, f: (a) => a.projeto },
-    { t: "Etapa", w: 12, f: (a) => a.etapa },
-    { t: "Valor", w: 10, align: "right", f: (a) => fmtR(a.valor), csv: (a) => String(a.valor).replace(".", ",") },
-    { t: "Data\nplanejada", w: 8, f: (a) => dataBR(a.dataPlanejadaPar) },
-    { t: "Vencimento\natual (OPP)", w: 9, f: (a) => dataBR(a.vencimentoAtualOPP) },
-    { t: "Vencimento\nsugerido", w: 9, bold: true, f: (a) => dataBR(a.vencimentoSugerido) },
-    { t: "Dif.\n(dias)", w: 6, align: "right", f: (a) => `${a.diferencaDias > 0 ? "+" : ""}${a.diferencaDias}`, csv: (a) => a.diferencaDias },
-    { t: "Sentido", w: 8, selo: true, f: SENTIDO },
-    { t: "ClickUp", w: 6, link: (a) => a.linkClickUp, rotulo: "Projeto" },
-    { t: "OPP", w: 7, link: (a) => a.linkOPP, rotulo: "Ajustar" },
+    { t: "Projeto", w: 20, f: (a) => a.projeto },
+    { t: "Setor", w: 6, f: (a) => a.setor || "" },
+    { t: "Cliente", w: 10, f: (a) => a.cliente || "" },
+    { t: "Etapa", w: 10, f: (a) => a.etapa },
+    { t: "Valor", w: 9, align: "right", f: (a) => fmtR(a.valor), csv: (a) => String(a.valor).replace(".", ",") },
+    { t: "Data\nplanejada", w: 7, f: (a) => dataBR(a.dataPlanejadaPar) },
+    { t: "Vencimento\natual (OPP)", w: 8, f: (a) => dataBR(a.vencimentoAtualOPP) },
+    { t: "Vencimento\nsugerido", w: 8, bold: true, f: (a) => dataBR(a.vencimentoSugerido) },
+    { t: "Dif.\n(dias)", w: 5, align: "right", f: (a) => `${a.diferencaDias > 0 ? "+" : ""}${a.diferencaDias}`, csv: (a) => a.diferencaDias },
+    { t: "Sentido", w: 7, selo: true, f: SENTIDO },
+    { t: "ClickUp", w: 5, link: (a) => a.linkClickUp, rotulo: "Projeto" },
+    { t: "OPP", w: 5, link: (a) => a.linkOPP, rotulo: "Ajustar" },
   ],
   semTitulo: [
-    { t: "Projeto", w: 28, f: (m) => m.projeto },
-    { t: "Etapa", w: 15, f: (m) => m.etapa },
-    { t: "Valor", w: 11, align: "right", f: (m) => fmtR(m.valor), csv: (m) => String(m.valor).replace(".", ",") },
-    { t: "Data\nplanejada", w: 10, f: (m) => dataBR(m.dataPrevisao) },
-    { t: "Motivo provável", w: 28, f: (m) => MOTIVOS[m.motivo] || m.motivo },
-    { t: "ClickUp", w: 8, link: (m) => m.linkClickUp, rotulo: "Projeto" },
+    { t: "Projeto", w: 24, f: (m) => m.projeto },
+    { t: "Setor", w: 7, f: (m) => m.setor || "" },
+    { t: "Cliente", w: 11, f: (m) => m.cliente || "" },
+    { t: "Etapa", w: 13, f: (m) => m.etapa },
+    { t: "Valor", w: 10, align: "right", f: (m) => fmtR(m.valor), csv: (m) => String(m.valor).replace(".", ",") },
+    { t: "Data\nplanejada", w: 8, f: (m) => dataBR(m.dataPrevisao) },
+    { t: "Motivo provável", w: 20, f: (m) => MOTIVOS[m.motivo] || m.motivo },
+    { t: "ClickUp", w: 7, link: (m) => m.linkClickUp, rotulo: "Projeto" },
   ],
   semMedicao: [
-    { t: "Descrição do título no OPP", w: 38, f: (t) => t.descricao },
-    { t: "Valor", w: 12, align: "right", f: (t) => fmtR(t.valor), csv: (t) => String(t.valor).replace(".", ",") },
-    { t: "Vencimento", w: 11, f: (t) => dataBR(t.vencimento) },
-    { t: "Motivo provável", w: 31, f: (t) => MOTIVOS[t.motivo] || t.motivo },
-    { t: "OPP", w: 8, link: (t) => t.linkOPP, rotulo: "Abrir" },
+    { t: "Descrição do título no OPP", w: 26, f: (t) => t.descricao },
+    { t: "Projeto", w: 14, f: (t) => t.projeto || "" },
+    { t: "Setor", w: 8, f: (t) => t.setor || "" },
+    { t: "Cliente", w: 12, f: (t) => t.cliente || "" },
+    { t: "Valor", w: 10, align: "right", f: (t) => fmtR(t.valor), csv: (t) => String(t.valor).replace(".", ",") },
+    { t: "Vencimento", w: 9, f: (t) => dataBR(t.vencimento) },
+    { t: "Motivo provável", w: 14, f: (t) => MOTIVOS[t.motivo] || t.motivo },
+    { t: "OPP", w: 7, link: (t) => t.linkOPP, rotulo: "Abrir" },
   ],
 }
 const ABAS = {
@@ -186,9 +193,14 @@ export default function MudancasDeData() {
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState("")
-  const [aba, setAba] = useState("divergentes")
-  const [filtro, setFiltro] = useState("todos")
-  const [busca, setBusca] = useState("")
+  // Filtros guardados no endereço da página (?aba=&motivo=&setor=&cliente=&projeto=&q=), para mandar um link já filtrado.
+  const url0 = new URLSearchParams(window.location.search)
+  const [aba, setAba] = useState(ABAS[url0.get("aba")] ? url0.get("aba") : "divergentes")
+  const [filtro, setFiltro] = useState(url0.get("motivo") || "todos")
+  const [busca, setBusca] = useState(url0.get("q") || "")
+  const [fSetor, setFSetor] = useState(url0.get("setor") || "")
+  const [fCliente, setFCliente] = useState(url0.get("cliente") || "")
+  const [fProjeto, setFProjeto] = useState(url0.get("projeto") || "")
 
   async function carregar() {
     setCarregando(true); setErro("")
@@ -198,7 +210,19 @@ export default function MudancasDeData() {
   }
   useEffect(() => { carregar() }, [])
 
-  const trocarAba = (a) => { setAba(a); setFiltro("todos"); setBusca("") }
+  const limparFiltros = () => { setFiltro("todos"); setBusca(""); setFSetor(""); setFCliente(""); setFProjeto("") }
+  const trocarAba = (a) => { setAba(a); limparFiltros() }
+  useEffect(() => {
+    const p = new URLSearchParams()
+    if (aba !== "divergentes") p.set("aba", aba)
+    if (filtro !== "todos") p.set("motivo", filtro)
+    if (fSetor) p.set("setor", fSetor)
+    if (fCliente) p.set("cliente", fCliente)
+    if (fProjeto) p.set("projeto", fProjeto)
+    if (busca.trim()) p.set("q", busca.trim())
+    const qs = p.toString()
+    try { window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "")) } catch { /* sem endereço para guardar */ }
+  }, [aba, filtro, fSetor, fCliente, fProjeto, busca])
   const cols = COLUNAS[aba]
   const todas = dados?.[ABAS[aba].campo] || []
   const campoFiltro = aba === "divergentes" ? "sentido" : "motivo"
@@ -207,11 +231,23 @@ export default function MudancasDeData() {
     todas.forEach((x) => { cont[x[campoFiltro]] = (cont[x[campoFiltro]] || 0) + 1 })
     return Object.entries(cont).map(([k, n]) => [k, n, k === "opp_depois" ? "OPP vence depois" : k === "opp_antes" ? "OPP vence antes" : (MOTIVOS[k] || k)])
   }, [todas, campoFiltro])
+  const VAZIO = "__vazio"
+  // Listas de setor, cliente e projeto tiradas dos dados da aba, como estão gravados (sem juntar grafias parecidas).
+  const listaDe = (campo) => {
+    const cont = {}
+    todas.forEach((x) => { const v = x[campo] || VAZIO; cont[v] = (cont[v] || 0) + 1 })
+    return Object.entries(cont).sort((a, b) => (a[0] === VAZIO) - (b[0] === VAZIO) || a[0].localeCompare(b[0], "pt-BR"))
+  }
+  const setores = useMemo(() => listaDe("setor"), [todas])
+  const clientes = useMemo(() => listaDe("cliente"), [todas])
+  const projetos = useMemo(() => listaDe("projeto"), [todas])
+  const casa = (valor, f) => !f || (f === VAZIO ? !valor : valor === f)
   const visiveis = useMemo(() => todas.filter((x) => {
     if (filtro !== "todos" && x[campoFiltro] !== filtro) return false
+    if (!casa(x.setor, fSetor) || !casa(x.cliente, fCliente) || !casa(x.projeto, fProjeto)) return false
     const q = busca.trim().toLowerCase()
     return !q || cols.some((c) => !c.link && String(c.f(x)).toLowerCase().includes(q))
-  }), [todas, filtro, busca, cols, campoFiltro])
+  }), [todas, filtro, busca, cols, campoFiltro, fSetor, fCliente, fProjeto])
   const soma = (l) => l.reduce((s, x) => s + (x.valor || 0), 0)
 
   const resumo = dados?.resumo
@@ -224,11 +260,18 @@ export default function MudancasDeData() {
   ] : []
   const regraTexto = dados ? `Vencimento esperado no OPP: a data planejada da medição mais ${dados.regra.prazoDias} dias, ou a própria data planejada, com tolerância de ${dados.regra.toleranciaDias} dias. O Par só mostra a diferença: o financeiro ajusta o vencimento no OPP, pelo botão "Ajustar" de cada linha.` : ""
   const nota = "Os pares são ligados pelo centro de custo do OPP quando o planejamento tem esse vínculo e, sem ele, por valor e nome do projeto: confira cada um antes de ajustar o OPP. O link do ClickUp abre a tarefa do projeto, não a da medição."
-  const filtroTxt = filtro === "todos" ? "" : ` · filtro: ${opcoes.find((o) => o[0] === filtro)?.[2] || filtro}`
+  const rotuloV = (v) => (v === VAZIO ? "sem informação" : v)
+  const filtroTxt = [filtro === "todos" ? "" : `filtro: ${opcoes.find((o) => o[0] === filtro)?.[2] || filtro}`, fSetor && `setor: ${rotuloV(fSetor)}`, fCliente && `cliente: ${rotuloV(fCliente)}`, fProjeto && `projeto: ${rotuloV(fProjeto)}`].filter(Boolean).map((t) => ` · ${t}`).join("")
   const hoje = new Date().toISOString().slice(0, 10)
 
   const chip = (id, rotulo, n) => (
     <button key={id} onClick={() => setFiltro(id)} style={{ padding: "5px 12px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: "pointer", border: `1.5px solid ${filtro === id ? C.roxo : C.border}`, background: filtro === id ? "#F5F3FF" : C.surface, color: filtro === id ? C.roxo : C.text2 }}>{rotulo} ({n})</button>
+  )
+  const seletor = (nome, valor, set, lista) => (
+    <select key={nome} value={valor} onChange={(e) => set(e.target.value)} aria-label={nome} style={{ padding: "5px 8px", borderRadius: 8, fontSize: 11.5, fontWeight: 600, maxWidth: 190, border: `1.5px solid ${valor ? C.roxo : C.border}`, background: C.surface, color: C.text1 }}>
+      <option value="">{nome}: todos</option>
+      {lista.map(([v, n]) => <option key={v} value={v}>{rotuloV(v)} ({n})</option>)}
+    </select>
   )
   const botao = { display: "flex", alignItems: "center", gap: 6, padding: "7px 13px", borderRadius: 8, fontWeight: 700, fontSize: 12.5, cursor: "pointer" }
 
@@ -269,6 +312,10 @@ export default function MudancasDeData() {
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
             {chip("todos", "Todos", todas.length)}
             {opcoes.map(([k, n, rotulo]) => chip(k, rotulo, n))}
+            {seletor("Setor", fSetor, setFSetor, setores)}
+            {seletor("Cliente", fCliente, setFCliente, clientes)}
+            {seletor("Projeto", fProjeto, setFProjeto, projetos)}
+            {(filtro !== "todos" || busca || fSetor || fCliente || fProjeto) && <button onClick={limparFiltros} style={{ padding: "5px 12px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: "pointer", border: `1.5px solid ${C.border}`, background: C.surface, color: C.text2 }}>Limpar filtros</button>}
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar"
               style={{ flex: 1, minWidth: 160, padding: "6px 11px", borderRadius: 8, border: `1.5px solid ${C.border}`, background: C.surface, color: C.text1, fontSize: 12.5 }} />
           </div>
