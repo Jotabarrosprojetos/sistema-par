@@ -43,7 +43,11 @@ function criarOpcoesCors(env = process.env) {
  * Limite de tentativas de login por IP e por e-mail, em memoria.
  * Padrao: 10 tentativas falhas em 15 minutos. Um login correto zera o contador.
  */
-function criarLimiteLogin({ max = 10, janelaMs = 15 * 60 * 1000, agora = () => Date.now() } = {}) {
+// Tres contadores de falha, para ninguem travar a conta de outra pessoa de fora (por ex. a conta de automacao Par-conferencia):
+//  - par IP + e-mail: `max` falhas (10): o limite que protege uma conta, a partir de um mesmo lugar;
+//  - IP sozinho: `maxIp` (3x): quem erra em muitas contas a partir do mesmo lugar;
+//  - e-mail sozinho: `maxEmail` (10x): so como retaguarda contra ataque vindo de muitos IPs; alto de proposito.
+function criarLimiteLogin({ max = 10, maxIp = max * 3, maxEmail = max * 10, janelaMs = 15 * 60 * 1000, agora = () => Date.now() } = {}) {
   const falhas = new Map();
   const limpar = (chave) => {
     const reg = falhas.get(chave);
@@ -52,17 +56,19 @@ function criarLimiteLogin({ max = 10, janelaMs = 15 * 60 * 1000, agora = () => D
   const chaves = (req) => {
     const ip = req.ip || req.socket?.remoteAddress || 'ip';
     const email = String(req.body?.email || '').toLowerCase().trim();
-    return [`ip:${ip}`, `em:${email}`].filter((c) => c !== 'em:');
+    const lista = [{ c: `ip:${ip}`, lim: maxIp }];
+    if (email) lista.push({ c: `par:${ip}|${email}`, lim: max }, { c: `em:${email}`, lim: maxEmail });
+    return lista;
   };
   return {
     bloqueado(req) {
-      return chaves(req).some((c) => {
+      return chaves(req).some(({ c, lim }) => {
         limpar(c);
-        return (falhas.get(c)?.n || 0) >= max;
+        return (falhas.get(c)?.n || 0) >= lim;
       });
     },
     registrarFalha(req) {
-      chaves(req).forEach((c) => {
+      chaves(req).forEach(({ c }) => {
         limpar(c);
         const reg = falhas.get(c) || { n: 0, inicio: agora() };
         reg.n += 1;
@@ -70,7 +76,8 @@ function criarLimiteLogin({ max = 10, janelaMs = 15 * 60 * 1000, agora = () => D
       });
     },
     zerar(req) {
-      chaves(req).forEach((c) => falhas.delete(c));
+      // o acerto zera o par IP+e-mail; os contadores de IP e de e-mail seguem, para o acerto nao apagar o rastro de um ataque
+      chaves(req).filter(({ c }) => c.startsWith('par:')).forEach(({ c }) => falhas.delete(c));
     },
   };
 }

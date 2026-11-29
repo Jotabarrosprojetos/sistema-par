@@ -48,8 +48,15 @@ test('limite de login: bloqueia na 10a falha, zera no acerto, libera depois da j
   assert.equal(lim.bloqueado(req), false);
   lim.registrarFalha(req);
   assert.equal(lim.bloqueado(req), true);
-  // outro IP, mesmo e-mail: bloqueado pelo e-mail
-  assert.equal(lim.bloqueado({ ip: '2.2.2.2', body: { email: 'a@x.com' } }), true);
+  // outro IP, mesmo e-mail: NAO e bloqueado (ninguem de fora trava a conta de automacao com tentativas erradas)
+  assert.equal(lim.bloqueado({ ip: '2.2.2.2', body: { email: 'a@x.com' } }), false);
+  // o IP que errou em muitas contas diferentes e bloqueado (3x o limite do par)
+  const atacante = { ip: '9.9.9.9' };
+  for (let i = 0; i < 9; i++) lim.registrarFalha({ ...atacante, body: { email: `u${i}@x.com` } });
+  assert.equal(lim.bloqueado({ ...atacante, body: { email: 'novo@x.com' } }), true);
+  // retaguarda: muitos IPs diferentes contra o mesmo e-mail (10x o limite do par) bloqueiam o e-mail
+  for (let i = 0; i < 30; i++) lim.registrarFalha({ ip: `10.0.0.${i}`, body: { email: 'alvo@x.com' } });
+  assert.equal(lim.bloqueado({ ip: '11.1.1.1', body: { email: 'alvo@x.com' } }), true);
   t = 2000;
   assert.equal(lim.bloqueado(req), false);
   lim.registrarFalha(req); lim.zerar(req);
@@ -132,6 +139,15 @@ test('auditoria so Diretoria; usuarios sem Comercial', () => {
 test('roteadores financeiros tem authorize no router', () => {
   for (const f of ['dashboard-financeiro.js', 'extrato.js', 'relatorios.js', 'relatorio-final.js', 'baseline-real.js', 'opportune.js', 'opp.js']) {
     assert.match(ler(f), /router\.use\(authorize\(/, f);
+  }
+});
+
+test('rotas da conferencia e das mudancas de data exigem authorize (a conta de automacao e Leitura-Financeiro)', () => {
+  for (const f of ['mudancas-de-data.js', 'conferencia-diaria.js']) {
+    const t = ler(f);
+    assert.match(t, /router\.use\(authMiddleware\)/, f);
+    assert.match(t, /authorize\(/, f + ': sem authorize');
+    assert.ok(t.includes('Leitura-Financeiro'), f + ': a conta de automacao precisa estar na lista');
   }
 });
 
