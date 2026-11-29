@@ -64,14 +64,18 @@ test('soma com centavos: contrato de R$ 1,50 com itens de 0,10 e 0,20 (20% exato
   assert.equal(calcularTotais(dados).terceirosUltrapassouTeto, false);
 });
 
-test('teto justificado: ressalva ou bypass com justificativa no planejamento tira o alerta de teto', () => {
+test('teto justificado: so a autorizacao da Diretoria no planejamento aprovado tira o alerta de teto', () => {
   const { projetosComTetoJustificado, planejamentoJustificado } = require('../src/utils/justificativaTeto');
+  const aut = (perfil, justificativa) => ({ _autorizacaoTeto: { por: 'x', perfil, em: '2026-11-29', justificativa } });
   const plano = (id, dados, status = 'Aprovado') => ({ ID_Projeto: id, Status: status, Dados_JSON: JSON.stringify(dados) });
-  assert.equal(planejamentoJustificado(plano('a', { temRessalva: true, justificativaRessalva: 'terceirizacao necessaria' })), true);
-  assert.equal(planejamentoJustificado(plano('a', { temRessalva: true, justificativaRessalva: '   ' })), false, 'justificativa em branco nao vale');
-  assert.equal(planejamentoJustificado(plano('a', { temRessalva: false, justificativaRessalva: 'x' })), false);
-  assert.equal(planejamentoJustificado(plano('a', { bypassDiretoria: true, justificativaBypass: 'curta' })), false, 'bypass exige 20 caracteres');
-  assert.equal(planejamentoJustificado(plano('a', { bypassDiretoria: true, justificativaBypass: 'autorizado pela diretoria por prazo' })), true);
-  const ids = projetosComTetoJustificado([plano('p1', { temRessalva: true, justificativaRessalva: 'ok' }), plano('p2', {}), plano('p3', { temRessalva: true, justificativaRessalva: 'ok' }, 'Rejeitado'), { ID_Projeto: 'p4', Status: 'Aprovado', Dados_JSON: 'quebrado' }]);
+  const longa = 'terceirizacao necessaria por prazo';
+  assert.equal(planejamentoJustificado(plano('a', aut('Diretoria', longa))), true);
+  assert.equal(planejamentoJustificado(plano('a', aut('Admin', longa))), true);
+  assert.equal(planejamentoJustificado(plano('a', aut('PO', longa))), false, 'so Diretoria autoriza');
+  assert.equal(planejamentoJustificado(plano('a', aut('Diretoria', 'curta'))), false, 'justificativa exige 20 caracteres');
+  assert.equal(planejamentoJustificado(plano('a', aut('Diretoria', longa), 'Pendente Aprovação')), false, 'so vale depois de aprovado');
+  assert.equal(planejamentoJustificado(plano('a', { temRessalva: true, justificativaRessalva: longa })), false, 'ressalva do planejador sozinha nao basta');
+  assert.equal(planejamentoJustificado(plano('a', { bypassDiretoria: true, justificativaBypass: longa })), false);
+  const ids = projetosComTetoJustificado([plano('p1', aut('Diretoria', longa)), plano('p2', {}), plano('p3', aut('Diretoria', longa), 'Rejeitado'), { ID_Projeto: 'p4', Status: 'Aprovado', Dados_JSON: 'quebrado' }]);
   assert.deepEqual([...ids], ['p1']);
 });

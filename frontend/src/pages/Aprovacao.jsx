@@ -153,7 +153,7 @@ export default function Aprovacao() {
     if (!selected) return
     setActionLoading(true)
     try {
-      await api.post(`/planejamento/${selected.ID}/${tipo}`, { justificativa })
+      await api.post(`/planejamento/${selected.ID}/${tipo}`, { justificativa: [justBypass, justificativa].filter((t) => t && t.trim()).join(" | ") })
       setSuccessMsg(tipo === "aprovar" ? "Planejamento aprovado com sucesso!" : "Planejamento rejeitado.")
       toast.success(tipo === "aprovar" ? "Aprovado!" : "Rejeitado")
       load()
@@ -403,7 +403,7 @@ export default function Aprovacao() {
                         {!tercSomaOk && <div style={{ fontSize: 12, color: "#B91C1C", marginTop: 3 }}>• Terceirizados ({tercPerc2.toFixed(1)}%) acima de 20% do valor do contrato</div>}
                         {!tercOk && (
                           <textarea value={justBypass} onChange={e => setJustBypass(e.target.value)}
-                            placeholder="Justificativa obrigatória para aprovar com bypass..." rows={2}
+                            placeholder="Justificativa da Diretoria (mínimo 20 caracteres), obrigatória para aprovar com terceirizados acima de 20% do contrato..." rows={2}
                             style={{ width: "100%", marginTop: 10, padding: "8px 12px", borderRadius: 8, border: "1px solid #FED7AA", background: T.inputBg, color: T.text1, fontSize: 12, fontFamily: "inherit", resize: "none", outline: "none", boxSizing: "border-box" }} />
                         )}
                       </div>

@@ -643,6 +643,34 @@ async function handleAprovar(req, res, next, acaoForced) {
       return res.status(400).json({ error: 'Campo "acao" deve ser "aprovar" ou "rejeitar".' });
     }
 
+    // Terceirizar mais de 20% do valor do contrato: só a Diretoria aprova, com justificativa (decisão do Beto, 29/11/2026).
+    // A autorização fica gravada no planejamento e é o que tira o alerta de teto e libera o módulo Terceirizados.
+    let dadosDoPlano = {};
+    try { dadosDoPlano = JSON.parse(plan.Dados_JSON || '{}'); } catch { dadosDoPlano = {}; }
+    if (acao === 'aprovar') {
+      const totaisAprov = calcularTotais(dadosDoPlano);
+      if (totaisAprov.terceirosUltrapassouTeto) {
+        if (!['Admin', 'Diretoria'].includes(req.user.perfil)) {
+          return res.status(403).json({
+            error: `Terceirizados em ${totaisAprov.percTerceiros.toFixed(1)}% do contrato (limite: ${TETO_TERCEIROS_PERC}%). Só a Diretoria pode aprovar, com justificativa.`,
+            codigo: 'TETO_SO_DIRETORIA',
+          });
+        }
+        if (String(comentario).trim().length < 20) {
+          return res.status(400).json({
+            error: `Terceirizados em ${totaisAprov.percTerceiros.toFixed(1)}% do contrato (limite: ${TETO_TERCEIROS_PERC}%). A justificativa da Diretoria é obrigatória (mínimo 20 caracteres).`,
+            codigo: 'TETO_REQUER_JUSTIFICATIVA_DIRETORIA',
+          });
+        }
+        dadosDoPlano._autorizacaoTeto = {
+          por: req.user.nome, perfil: req.user.perfil, em: new Date().toISOString(),
+          justificativa: String(comentario).trim(), percTerceiros: totaisAprov.percTerceiros, totalTerceiros: totaisAprov.totalTerceiros,
+        };
+      } else if (dadosDoPlano._autorizacaoTeto) {
+        delete dadosDoPlano._autorizacaoTeto; // voltou para dentro do limite: a autorização antiga não vale mais
+      }
+    }
+
     const novoStatus = acao === 'aprovar' ? 'Aprovado' : 'Rejeitado';
     const updated = {
       ...plan,
@@ -650,6 +678,7 @@ async function handleAprovar(req, res, next, acaoForced) {
       Aprovado_Por: req.user.nome,
       Aprovado_Em: new Date().toISOString(),
       Comentario_Aprovacao: comentario || '',
+      ...(acao === 'aprovar' ? { Dados_JSON: JSON.stringify(dadosDoPlano) } : {}),
     };
 
     await db.updateRowById('Planejamentos', 'ID', plan.ID, updated);
@@ -658,7 +687,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     if (acao === 'aprovar') {
       try {
         let dados = {};
-        try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
+        try { dados = JSON.parse(updated.Dados_JSON || '{}'); } catch {}
         if (!dados._baseline?.travado) {
           // Mesmo parser dual-formato do parseBR() acima — lê BR e EN corretamente.
     const parseBRLocal = (v) => {
