@@ -58,3 +58,8 @@ test('excesso em reais (frontend): diz quanto passou do limite, 0 quando nao pas
   assert.equal(front.excessoSobreLimite(300, 1000), 50);
   assert.equal(front.excessoSobreLimite(10, 0), 0);
 });
+
+test('soma com centavos: contrato de R$ 1,50 com itens de 0,10 e 0,20 (20% exatos) nao bloqueia por ponto flutuante', () => {
+  const dados = { valorContrato: '1,50', medicoes: [{ etapa: '1', percentual: '100', valor: '1,50' }], terceirizados: [{ servico: 'a', custo: '0,10' }, { servico: 'b', custo: '0,20' }], equipe: [], despesas: [] };
+  assert.equal(calcularTotais(dados).terceirosUltrapassouTeto, false);
+});

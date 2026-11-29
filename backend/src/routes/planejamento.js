@@ -176,7 +176,8 @@ function calcularTotais(dados) {
   const percTerceiros = V > 0 ? (totalTerceiros / V) * 100 : 0;
 
   // Teto terceirizados: soma sobre o contrato (20%) e, item a item, 25% do valorRef quando ele existe
-  const terceirosUltrapassouTeto = percTerceiros > TETO_TERCEIROS_PERC;
+  // com tolerância de meio centavo, como o limite por item (evita 20,000000000000004% bloquear)
+  const terceirosUltrapassouTeto = passaDoLimitePercentual(totalTerceiros, V, TETO_TERCEIROS_PERC);
   const itensAcimaDoRef = terceirizados
     .filter((t) => passaDoLimitePercentual(parseBR(t.custo), parseBR(t.valorRef), LIMITE_ITEM_SOBRE_REF_PERC))
     .map((t) => ({ servico: t.servico || '', custo: parseBR(t.custo), valorRef: parseBR(t.valorRef) }));
@@ -205,7 +206,7 @@ function calcularTotais(dados) {
     tercSemVinculo: tercSemVinculo.length,
 
     // Nível de alerta terceiros
-    alertaTerceiros: percTerceiros > TETO_TERCEIROS_PERC
+    alertaTerceiros: terceirosUltrapassouTeto
       ? 'bloqueio'
       : percTerceiros >= AVISO_TERCEIROS_PERC ? 'aviso' : null,
 
@@ -390,6 +391,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
             codigo: 'TERCEIROS_REQUER_BYPASS',
             percAtual: totais.percTerceiros,
             tetoPermitido: TETO_TERCEIROS_PERC,
+            itensAcimaDoRef: totais.itensAcimaDoRef,
             requerBypass: true,
           });
         }

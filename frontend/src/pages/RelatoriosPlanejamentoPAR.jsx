@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { FileText, ChevronDown, ChevronRight, Printer, Search, X, ArrowLeft } from "lucide-react"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
-import { parseDinheiro } from '../utils/dinheiro'
+import { parseDinheiro, passaDoLimitePercentual } from '../utils/dinheiro'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
@@ -86,7 +86,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   const medicoesReais = plano.medicoesReais || []
   const par = calcPAR(d)
   const margemOk = par.lucroPerc >= 23
-  const tercOk = par.percTerceiros <= 20
+  const tercOk = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
   const prodOk = par.custoProducaoPerc <= 30
   const despOk = par.percDespesasGerais <= 7.5
 

@@ -150,20 +150,20 @@ async function checkAllAlerts() {
 
     for (const a of activeAlerts) {
       if (a.Tipo_Alerta === 'TETO_TERCEIROS_BLOQUEIO') {
-        if ((percMap[a.ID_Projeto] ?? 0) < TETO_BLOQUEIO) toResolveIds.add(a.ID);
+        if ((percMap[a.ID_Projeto] ?? 0) <= TETO_BLOQUEIO) toResolveIds.add(a.ID); // exatamente 20% passa, como no planejamento e no módulo Terceirizados
       } else if (a.Tipo_Alerta === 'TETO_TERCEIROS_AVISO') {
         if ((percMap[a.ID_Projeto] ?? 0) < TETO_AVISO) toResolveIds.add(a.ID);
       }
     }
     for (const p of projects) {
       const perc = percMap[p.ID_Projeto] ?? 0;
-      if (perc >= TETO_BLOQUEIO && !activeIndex[`TETO_TERCEIROS_BLOQUEIO|${p.ID_Projeto}`]) {
+      if (perc > TETO_BLOQUEIO && !activeIndex[`TETO_TERCEIROS_BLOQUEIO|${p.ID_Projeto}`]) {
         toCreate.push({
           tipo: 'TETO_TERCEIROS_BLOQUEIO', idProjeto: p.ID_Projeto,
           mensagem: `BLOQUEIO: Terceirizados do projeto "${p.Nome}" atingiram ${perc.toFixed(1)}% do contrato (limite: ${TETO_BLOQUEIO}%).`,
           nivel: 'error', setorDestino: ['PO', 'Comercial', 'Coordenador'],
         });
-      } else if (perc >= TETO_AVISO && perc < TETO_BLOQUEIO && !activeIndex[`TETO_TERCEIROS_AVISO|${p.ID_Projeto}`]) {
+      } else if (perc >= TETO_AVISO && perc <= TETO_BLOQUEIO && !activeIndex[`TETO_TERCEIROS_AVISO|${p.ID_Projeto}`]) {
         toCreate.push({
           tipo: 'TETO_TERCEIROS_AVISO', idProjeto: p.ID_Projeto,
           mensagem: `AVISO: Terceirizados do projeto "${p.Nome}" em ${perc.toFixed(1)}% do contrato (aviso: ${TETO_AVISO}%).`,

@@ -127,7 +127,8 @@ function Tabela({ cols, linhas, C }) {
 // Planilha: separador ";" e BOM, para abrir certo no Excel em portugues. Os links entram como colunas.
 // Texto que começa com = + - @ ou tabulação viraria fórmula no Excel: ganha um apóstrofo na frente. Só nas colunas de
 // texto; as colunas numéricas (que têm `csv`) não são tocadas, porque "-32" dias é número e não fórmula.
-const neutralizar = (v) => (/^[=+\-@\t\r]/.test(String(v ?? "")) ? "'" + v : v)
+// Número com sinal ("-32", "+5") não é fórmula e fica como está.
+const neutralizar = (v) => (/^[=+\-@\t\r]/.test(String(v ?? "")) && !/^[+-]?\d+([.,]\d+)?$/.test(String(v)) ? "'" + v : v)
 function baixarCSV(cols, linhas, nomeArquivo) {
   const cab = cols.map((c) => c.t.replace("\n", " "))
   const lin = linhas.map((l) => cols.map((c) => (c.link ? c.link(l) || "" : (c.csv ? c.csv(l) : neutralizar(c.f(l))))))

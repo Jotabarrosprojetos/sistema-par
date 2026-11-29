@@ -450,7 +450,7 @@ export default function PlanejamentoFinanceiro() {
     return passaDoLimitePercentual(custo, parseBR(t.valorRef))
   })
   // Soma dos terceirizados sobre o valor do contrato: 20% (onde não há valor de referência). Decisão do Beto, 29/11/2026.
-  const tercSomaOk = par.percTerceiros <= 20
+  const tercSomaOk = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
   const tercOk = itensTerc25.length === 0 && tercSomaOk
   const prodOk = par.custoProducaoPerc <= 30
   const despGeraisOk = par.percDespesasGerais <= 7.5
@@ -903,7 +903,7 @@ export default function PlanejamentoFinanceiro() {
       return m ? `${m[3]}/${m[2]}/${m[1]}` : s
     }
     const margemOk = par.lucroPerc >= 23
-    const tercOk   = par.percTerceiros <= 20
+    const tercOk   = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
     const prodOk   = par.custoProducaoPerc <= 30
     const despOk   = par.percDespesasGerais <= 7.5
 
@@ -1400,7 +1400,7 @@ export default function PlanejamentoFinanceiro() {
               { label: "Custo Total",         val: fmt(par.custoTotalDisplay), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
               { label: "Lucro Estimado",      val: fmt(par.lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? "#F0FDF4" : "#FEF2F2", border: margemOk ? "#86EFAC" : "#FECACA", sub: `${fmtN(par.lucroPerc)}% · mín 23%` },
               { label: "Custo de Produção",   val: fmt(par.totalEquipe + par.totalDespesasInternas + par.totalTerceiros), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? "#FFFBEB" : "#FEF2F2", border: prodOk ? "#FDE68A" : "#FECACA", sub: `${fmtN(par.custoProducaoPerc)}% · máx 30%` },
-              { label: "Total Terceirizados", val: fmt(par.totalTerceiros), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? "#EFF6FF" : "#FEF2F2", border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : `${itensTerc25.length} item(s) acima de 25% do ref.` },
+              { label: "Total Terceirizados", val: fmt(par.totalTerceiros), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? "#EFF6FF" : "#FEF2F2", border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `soma em ${fmtN(par.percTerceiros)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
             ].map(k => (
               <div key={k.label} style={{ background: k.bg, borderRadius: 12, padding: "14px 16px", border: `1.5px solid ${k.border}`, minWidth: 0 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.label}</div>

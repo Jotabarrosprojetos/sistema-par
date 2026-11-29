@@ -331,7 +331,7 @@ export default function Aprovacao() {
                 return passaDoLimitePercentual(custo, ref)
               })
               // soma dos terceirizados sobre o contrato: 20% (decisão do Beto, 29/11/2026)
-              const tercSomaOk = tercPerc2 <= 20
+              const tercSomaOk = !passaDoLimitePercentual(totalTerc, V, 20)
               const tercOk = itensTerc25.length === 0 && tercSomaOk
               const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt) / V * 100) : 0) <= 30
               const custoProducao = totalTerc + totalEq + totalDespInt
@@ -381,7 +381,7 @@ export default function Aprovacao() {
                         { label: "Custo Total", val: fmt(totalCustos), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
                         { label: "Lucro Estimado", val: fmt(lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? (isDark ? "#0f2820" : "#F0FDF4") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: margemOk ? "#86EFAC" : "#FECACA", sub: `${lucroPerc.toFixed(1)}% · mín 23%` },
                         { label: "Custo de Produção", val: fmt(custoProducao), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? (isDark ? "#1c1008" : "#FFFBEB") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: prodOk ? "#FDE68A" : "#FECACA", sub: `${custoProducaoPerc.toFixed(1)}% · máx 30%` },
-                        { label: "Total Terceirizados", val: fmt(totalTerc), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? (isDark ? "#0a1628" : "#EFF6FF") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : `${tercPerc2.toFixed(1)}% · máx 25%` },
+                        { label: "Total Terceirizados", val: fmt(totalTerc), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? (isDark ? "#0a1628" : "#EFF6FF") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `${tercPerc2.toFixed(1)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
                       ].map(k => (
                         <div key={k.label} style={{ background: k.bg, borderRadius: 12, padding: "14px 16px", border: `1.5px solid ${k.border}`, minWidth: 0 }}>
                           <div style={{ fontSize: 10, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.label}</div>
