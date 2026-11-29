@@ -10,7 +10,7 @@ import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
 import * as XLSX from "xlsx"
-import { parseDinheiro } from '../utils/dinheiro'
+import { parseDinheiro, passaDoLimitePercentual } from '../utils/dinheiro'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -444,11 +444,10 @@ export default function PlanejamentoFinanceiro() {
   const par = calcPAR(form)
   const formBloqueado = planStatus === "Pendente Aprovação" || (planStatus === "Pendente Replanejamento" && !isDiretor)
   const margemOk = par.lucroPerc >= 23
-  // tercOk: nenhum item individual pode ter custo > 25% do valor total do contrato
-  const _vcTotal = parseBR(form.valorContrato)
+  // tercOk: nenhum item individual pode ter custo > 25% do seu valor de referência (valorRef) — regra confirmada pelo Beto em 29/11/2026
   const itensTerc25 = (form.terceirizados || []).filter(t => {
     const custo = parseBR(t.custo)
-    return _vcTotal > 0 && (custo / _vcTotal * 100) > 25
+    return passaDoLimitePercentual(custo, parseBR(t.valorRef))
   })
   const tercOk = itensTerc25.length === 0
   const prodOk = par.custoProducaoPerc <= 30
@@ -1417,8 +1416,8 @@ export default function PlanejamentoFinanceiro() {
                 <div style={{ fontSize: 12, color: "#991B1B", marginTop: 4, lineHeight: 1.6 }}>
                   {!margemOk && <div>• Margem ({fmtN(par.lucroPerc)}%) abaixo de 23%.</div>}
                   {itensTerc25.map((t, i) => {
-                    const custo = parseBR(t.custo); const vc2 = parseBR(form.valorContrato)
-                    return <div key={i}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmtN(vc2 > 0 ? custo/vc2*100 : 0)}% do valor total do contrato (máx 25%).</div>
+                    const custo = parseBR(t.custo); const ref2 = parseBR(t.valorRef)
+                    return <div key={i}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmtN(ref2 > 0 ? custo/ref2*100 : 0)}% do valor de referência (máx 25%).</div>
                   })}
                   {!prodOk && <div>• Custo de produção ({fmtN(par.custoProducaoPerc)}%) acima de 30%.</div>}
                   {!despGeraisOk && <div>• Despesas Gerais ({fmtN(par.percDespesasGerais)}%) acima de 7,5%.</div>}
@@ -1702,7 +1701,7 @@ export default function PlanejamentoFinanceiro() {
                 const vCusto = parseBR(t.custo)
                 const percRef = vc > 0 ? ((vRef / vc) * 100).toFixed(1) : "—"
                 const percImpacto = vc > 0 ? ((vCusto / vc) * 100).toFixed(1) : "—"
-                const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(1) : "—"
+                const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(2) : "—"
                 return (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 0.7fr 0.7fr 0.7fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
                   <Field label={i === 0 ? "Serviço / Descrição" : ""}><input value={t.servico || ""} onChange={e => editRow("terceirizados", i, "servico", e.target.value)} style={INPUT} placeholder="ex: Sondagem SPT" /></Field>
@@ -1725,10 +1724,10 @@ export default function PlanejamentoFinanceiro() {
                   <Field label={i === 0 ? "% Custo/Ref." : ""}>
                     {(() => {
                       const val = percCustoSobreRef !== "—" ? parseFloat(percCustoSobreRef) : null
-                      // Flag vermelho somente quando custo > 25% do contrato total (não da medição)
-                      const over = vc > 0 && vCusto / vc * 100 > 25
+                      // Flag vermelho somente quando custo > 25% do valor de referência do item
+                      const over = passaDoLimitePercentual(vCusto, vRef)
                       return (
-                        <div title={over ? "Custo acima de 25% do valor total do contrato — não aceito pela metodologia PAR" : undefined}
+                        <div title={over ? "Custo acima de 25% do valor de referência do item — não aceito pela metodologia PAR" : undefined}
                           style={{ ...INPUT, background: over ? "#FEF2F2" : "#F0FDF4", color: over ? "#DC2626" : "#15803D", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, border: over ? "1.5px solid #FECACA" : undefined }}>
                           {val !== null ? `${percCustoSobreRef}%${over ? " ⚠" : ""}` : "—"}
                         </div>
@@ -1775,7 +1774,7 @@ export default function PlanejamentoFinanceiro() {
                   const vCusto = parseBR(t.custo)
                   const percRef = vc > 0 ? ((vRef / vc) * 100).toFixed(1) : "—"
                   const percImpacto = vc > 0 ? ((vCusto / vc) * 100).toFixed(1) : "—"
-                  const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(1) : "—"
+                  const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(2) : "—"
                   return (
                     <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 0.7fr 0.7fr 0.7fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
                       <Field label={i === 0 ? "Serviço / Descrição" : ""}><input value={t.servico || ""} onChange={e => editRow("despesasInternas", i, "servico", e.target.value)} style={INPUT} placeholder="ex: Diária de campo" /></Field>
@@ -1798,9 +1797,9 @@ export default function PlanejamentoFinanceiro() {
                       <Field label={i === 0 ? "% Custo/Ref." : ""}>
                         {(() => {
                           const val = percCustoSobreRef !== "—" ? parseFloat(percCustoSobreRef) : null
-                          const over = vc > 0 && vCusto / vc * 100 > 25
+                          const over = passaDoLimitePercentual(vCusto, vRef)
                           return (
-                            <div title={over ? "Custo acima de 25% do valor total do contrato — não aceito pela metodologia PAR" : undefined}
+                            <div title={over ? "Custo acima de 25% do valor de referência do item — não aceito pela metodologia PAR" : undefined}
                               style={{ ...INPUT, background: over ? "#FEF2F2" : "#F0FDF4", color: over ? "#DC2626" : "#15803D", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, border: over ? "1.5px solid #FECACA" : undefined }}>
                               {val !== null ? `${percCustoSobreRef}%${over ? " ⚠" : ""}` : "—"}
                             </div>

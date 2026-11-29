@@ -122,4 +122,15 @@ function formatarMoeda(n) {
   return s.startsWith('-') ? `-R$ ${s.slice(1)}` : `R$ ${s}`;
 }
 
-export { parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };
+// Regra dos 25%: o custo passa do limite so se exceder 25% da referencia por mais de
+// meio centavo. Os valores sao gravados em centavos arredondados, entao 25% de uma
+// referencia que termina em 0,x2 / 0,x6 cai em meio centavo e o custo arredondado
+// para cima nao deve acusar excesso. Tambem evita o erro de ponto flutuante.
+function passaDoLimitePercentual(custo, ref, limitePerc = 25) {
+  const c = Number(custo), r = Number(ref)
+  if (!(r > 0) || !Number.isFinite(c)) return false
+  const limiteCent = (r * 100 * limitePerc) / 100
+  return c * 100 - limiteCent > 0.5 + 1e-6
+}
+
+export { passaDoLimitePercentual, parseDinheiro, parseNumero, ehNumeroValido, arredondar, somarDinheiro, formatarBR, formatarMoeda };

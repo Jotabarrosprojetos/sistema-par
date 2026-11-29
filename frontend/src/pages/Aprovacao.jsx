@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast'
 import { ShieldCheckIcon, LockClosedIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
-import { parseDinheiro } from '../utils/dinheiro'
+import { parseDinheiro, passaDoLimitePercentual } from '../utils/dinheiro'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtCur = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
@@ -328,7 +328,7 @@ export default function Aprovacao() {
               // tercOk: nenhum item individual com custo > 25% do seu valorRef
               const itensTerc25 = (d.terceirizados || []).filter(t => {
                 const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
-                return ref > 0 && (custo / ref * 100) > 25
+                return passaDoLimitePercentual(custo, ref)
               })
               const tercOk = itensTerc25.length === 0
               const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt) / V * 100) : 0) <= 30
@@ -520,7 +520,7 @@ export default function Aprovacao() {
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ color: T.text1, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
                                   {t.servico || t.descricao || "—"}
-                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return ref > 0 && (custo/ref*100) > 25 ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>⚠ {(custo/ref*100).toFixed(1)}% do ref</span> : null })()}
+                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return passaDoLimitePercentual(custo, ref) ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>⚠ {(custo/ref*100).toFixed(2)}% do ref</span> : null })()}
                                 </div>
                                 {t.fornecedor && <div style={{ color: T.text3, fontSize: 11 }}>{t.fornecedor}</div>}
                               </div>
