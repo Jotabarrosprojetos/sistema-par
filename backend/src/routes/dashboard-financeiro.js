@@ -1,11 +1,12 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { abaterRecebido } = require('../utils/receber');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
 
 const pBR = (v) => parseDinheiro(v);
 

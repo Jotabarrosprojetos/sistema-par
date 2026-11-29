@@ -20,6 +20,8 @@ const { checkAllAlerts } = require('./src/services/alertService');
 const { verificarMudancasDeData } = require('./src/services/mudancasDeDataService');
 const { executarConferencia, garantirRetratoDeHoje } = require('./src/services/conferenciaDiariaService');
 const errorHandler = require('./src/middleware/errorHandler');
+const { cabecalhosSeguranca, criarOpcoesCors } = require('./src/middleware/seguranca');
+const { authorize, PERFIS } = require('./src/middleware/auth');
 
 // Rotas
 const authRoutes = require('./src/routes/auth');
@@ -46,10 +48,12 @@ const app = express();
 const server = http.createServer(app);
 
 // ── Middlewares globais ──────────────────────────────────────────────────────
-app.use(cors({
-  origin: (origin, cb) => cb(null, true),
-  credentials: true,
-}));
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(cabecalhosSeguranca);
+const corsCfg = criarOpcoesCors();
+if (corsCfg.aberto) console.warn('[SEGURANCA] CORS_ORIGINS nao definido: aceitando qualquer origem. Defina CORS_ORIGINS no Railway.');
+app.use(cors(corsCfg.opcoes));
 app.use(express.json({
   limit: '10mb',
   // Guarda o corpo cru so do webhook do ClickUp, pra validar a assinatura HMAC
@@ -57,9 +61,6 @@ app.use(express.json({
   verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/clickup/webhook')) req.rawBody = buf; },
 }));
 app.use(express.urlencoded({ extended: true }));
-
-// Pasta de uploads temporários
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ── Rotas da API ─────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
@@ -102,7 +103,7 @@ initWebSocket(server);
 // ── Sync manual ClickUp ───────────────────────────────────────────────────────
 // Exige login (28/10/2026, OS 3 condicao e): antes qualquer um disparava um sync
 // completo sem autenticacao — e o sync e o processo mais pesado do servidor.
-app.post('/api/sync-clickup', require('./src/middleware/auth').authMiddleware, async (req, res) => {
+app.post('/api/sync-clickup', require('./src/middleware/auth').authMiddleware, authorize(PERFIS.ESCRITA), async (req, res) => {
   try {
     console.log('[Manual] Sync ClickUp disparado manualmente.');
     syncClickUp().then(() => checkAllAlerts()).catch(e => console.error('[Manual] Erro sync:', e.message));

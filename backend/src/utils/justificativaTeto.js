@@ -7,6 +7,15 @@
  */
 const PERFIS_DIRETORIA = ['Admin', 'Diretoria'];
 
+/**
+ * Quem pode autorizar o teto: o perfil CADASTRADO e Diretoria ou Admin. Com a fase 1 de seguranca, Financeiro e Diretoria
+ * entram como "Admin" no login (acesso total as telas), entao o perfil efetivo nao distingue quem e Diretoria: usa-se
+ * `perfilCadastro`, gravado no token. Sem ele (token antigo), vale o perfil do token.
+ */
+function perfilPodeAutorizarTeto(user) {
+  return PERFIS_DIRETORIA.includes((user && (user.perfilCadastro || user.perfil)) || '');
+}
+
 function lerDados(plan) {
   try { return typeof plan.Dados_JSON === 'string' ? JSON.parse(plan.Dados_JSON || '{}') : (plan.Dados_JSON || {}); } catch { return {}; }
 }
@@ -27,4 +36,4 @@ function projetosComTetoJustificado(planejamentos) {
   return ids;
 }
 
-module.exports = { planejamentoJustificado, projetosComTetoJustificado, PERFIS_DIRETORIA };
+module.exports = { perfilPodeAutorizarTeto, planejamentoJustificado, projetosComTetoJustificado, PERFIS_DIRETORIA };

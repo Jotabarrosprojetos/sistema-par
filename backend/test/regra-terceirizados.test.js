@@ -79,3 +79,15 @@ test('teto justificado: so a autorizacao da Diretoria no planejamento aprovado t
   const ids = projetosComTetoJustificado([plano('p1', aut('Diretoria', longa)), plano('p2', {}), plano('p3', aut('Diretoria', longa), 'Rejeitado'), { ID_Projeto: 'p4', Status: 'Aprovado', Dados_JSON: 'quebrado' }]);
   assert.deepEqual([...ids], ['p1']);
 });
+
+test('autorizar o teto: pelo perfil cadastrado (Diretoria ou Admin), mesmo quando Financeiro entra como Admin pelo acesso total', () => {
+  const { perfilPodeAutorizarTeto } = require('../src/utils/justificativaTeto');
+  const { perfilEfetivo } = require('../src/middleware/seguranca');
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Diretoria' }), true);
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Admin' }), true);
+  assert.equal(perfilEfetivo({ Perfil: 'Financeiro' }), 'Admin', 'o efetivo do Financeiro e Admin');
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Financeiro' }), false, 'Financeiro nao autoriza o teto');
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'PO', perfilCadastro: 'PO' }), false);
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Diretoria' }), true, 'token antigo, sem perfilCadastro');
+  assert.equal(perfilPodeAutorizarTeto(null), false);
+});

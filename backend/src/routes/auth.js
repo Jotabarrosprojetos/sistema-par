@@ -5,6 +5,10 @@ const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
 const router = express.Router();
+const { criarLimiteLogin, perfilEfetivo } = require('../middleware/seguranca');
+const limiteLogin = criarLimiteLogin();
+const GESTAO_USUARIOS = ['Admin', 'Diretoria']; // Comercial removido em 24/11/2026 (auditoria)
+const SENHA_MINIMA = 8;
 
 // POST /api/auth/login
 router.post('/login', async (req, res, next) => {
@@ -13,6 +17,9 @@ router.post('/login', async (req, res, next) => {
 
     if (!email || !senha) {
       return res.status(400).json({ error: 'E-mail e senha são obrigatórios.' });
+    }
+    if (limiteLogin.bloqueado(req)) {
+      return res.status(429).json({ error: 'Muitas tentativas. Aguarde 15 minutos e tente de novo.' });
     }
 
     // Busca tanto na coluna 'Email' (novo padrão) quanto 'Usuario' (tabela antiga do usuário)
@@ -24,6 +31,7 @@ router.post('/login', async (req, res, next) => {
     });
 
     if (!user) {
+      limiteLogin.registrarFalha(req);
       return res.status(401).json({ error: 'Credenciais inválidas.' });
     }
 
@@ -44,8 +52,10 @@ router.post('/login', async (req, res, next) => {
     }
 
     if (!senhaValida) {
+      limiteLogin.registrarFalha(req);
       return res.status(401).json({ error: 'Credenciais inválidas.' });
     }
+    limiteLogin.zerar(req);
 
     // Atualiza último login (tenta salvar a data, se a coluna não existir, o sheet service ignora)
     try {
@@ -57,7 +67,8 @@ router.post('/login', async (req, res, next) => {
         id: user.ID || user.Usuario, 
         nome: user.Nome || user.Usuario, 
         email: user.Email || user.Usuario, 
-        perfil: user.Perfil || 'Admin', 
+        perfil: perfilEfetivo(user), 
+        perfilCadastro: user.Perfil || 'Visualizador', // o efetivo pode ser Admin por acesso total; so o cadastrado diz quem e Diretoria
         empresa: user.Empresa || 'Jota Barros Projetos' 
       },
       process.env.JWT_SECRET,
@@ -70,7 +81,7 @@ router.post('/login', async (req, res, next) => {
         id: user.ID || user.Usuario, 
         nome: user.Nome || user.Usuario, 
         email: user.Email || user.Usuario, 
-        perfil: user.Perfil || 'Admin', 
+        perfil: perfilEfetivo(user), 
         empresa: user.Empresa || 'Jota Barros Projetos',
         deveTrocarSenha: String(user.Deve_Trocar_Senha).toLowerCase() === 'true',
       },
@@ -83,6 +94,10 @@ router.post('/login', async (req, res, next) => {
 // POST /api/auth/setup — cria o primeiro usuário admin (só funciona se não houver nenhum)
 router.post('/setup', async (req, res, next) => {
   try {
+    // Desligado por padrao (auditoria 24/11/2026). Ligar so em banco novo: ALLOW_SETUP=true.
+    if (process.env.ALLOW_SETUP !== 'true') {
+      return res.status(404).json({ error: 'Não encontrado.' });
+    }
     const { nome, email, senha, empresa } = req.body;
 
     if (!nome || !email || !senha) {
@@ -125,7 +140,7 @@ router.put('/me/senha', require('../middleware/auth').authMiddleware, async (req
   try {
     const { senhaAtual, novaSenha } = req.body;
     if (!senhaAtual || !novaSenha) return res.status(400).json({ error: 'Senha atual e nova senha são obrigatórias.' });
-    if (novaSenha.length < 6) return res.status(400).json({ error: 'A nova senha deve ter no mínimo 6 caracteres.' });
+    if (novaSenha.length < SENHA_MINIMA) return res.status(400).json({ error: `A nova senha deve ter no mínimo ${SENHA_MINIMA} caracteres.` });
 
     const user = await db.findOne('USER', u => u.ID === req.user.id);
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
@@ -149,7 +164,7 @@ router.put('/me/senha', require('../middleware/auth').authMiddleware, async (req
 // GET /api/auth/usuarios — lista todos os usuários (só Admin)
 router.get('/usuarios', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Comercial'].includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
     const users = await db.readSheet('USER');
     res.json(users.map(u => ({ id: u.ID, nome: u.Nome, email: u.Email, perfil: u.Perfil, ativo: u.Ativo, criado_em: u.Criado_Em, ultimo_login: u.Ultimo_Login })));
   } catch (err) { next(err); }
@@ -158,9 +173,10 @@ router.get('/usuarios', require('../middleware/auth').authMiddleware, async (req
 // POST /api/auth/usuarios — Admin cria novo usuário
 router.post('/usuarios', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Comercial'].includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
     const { nome, email, senha, perfil } = req.body;
     if (!nome || !email || !senha || !perfil) return res.status(400).json({ error: 'Nome, e-mail, senha e perfil são obrigatórios.' });
+    if (String(senha).length < SENHA_MINIMA) return res.status(400).json({ error: `A senha deve ter no mínimo ${SENHA_MINIMA} caracteres.` });
 
     const existe = await db.findOne('USER', u => (u.Email || '').toLowerCase() === email.toLowerCase().trim());
     if (existe) return res.status(400).json({ error: 'E-mail já cadastrado.' });
@@ -182,7 +198,7 @@ router.post('/usuarios', require('../middleware/auth').authMiddleware, async (re
 // PUT /api/auth/usuarios/:id — Admin atualiza usuário
 router.put('/usuarios/:id', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Comercial'].includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
     const user = await db.findOne('USER', u => u.ID === req.params.id);
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
     const { nome, perfil, ativo, senha } = req.body;
@@ -200,7 +216,7 @@ router.put('/usuarios/:id', require('../middleware/auth').authMiddleware, async 
 // DELETE /api/auth/usuarios/:id — Admin exclui usuário permanentemente
 router.delete('/usuarios/:id', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Comercial'].includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
     if (req.user.id === req.params.id) return res.status(400).json({ error: 'Não é possível excluir o próprio usuário.' });
     const user = await db.findOne('USER', u => u.ID === req.params.id);
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });

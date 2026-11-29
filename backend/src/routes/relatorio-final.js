@@ -1,10 +1,11 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
 
 // Parser numérico BR: trata "43.000,00" (milhar+decimal BR) e "43000.00" (decimal US)
 // igual ao usado em baseline-real.js/dashboard-financeiro.js/planejamento.js — parseFloat()

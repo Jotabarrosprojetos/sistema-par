@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
+const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
@@ -650,7 +651,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     if (acao === 'aprovar') {
       const totaisAprov = calcularTotais(dadosDoPlano);
       if (totaisAprov.terceirosUltrapassouTeto) {
-        if (!['Admin', 'Diretoria'].includes(req.user.perfil)) {
+        if (!perfilPodeAutorizarTeto(req.user)) {
           return res.status(403).json({
             error: `Terceirizados em ${totaisAprov.percTerceiros.toFixed(1)}% do contrato (limite: ${TETO_TERCEIROS_PERC}%). Só a Diretoria pode aprovar, com justificativa.`,
             codigo: 'TETO_SO_DIRETORIA',
@@ -663,7 +664,7 @@ async function handleAprovar(req, res, next, acaoForced) {
           });
         }
         dadosDoPlano._autorizacaoTeto = {
-          por: req.user.nome, perfil: req.user.perfil, em: new Date().toISOString(),
+          por: req.user.nome, perfil: req.user.perfilCadastro || req.user.perfil, em: new Date().toISOString(),
           justificativa: String(comentario).trim(), percTerceiros: totaisAprov.percTerceiros, totalTerceiros: totaisAprov.totalTerceiros,
         };
       } else if (dadosDoPlano._autorizacaoTeto) {

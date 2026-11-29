@@ -3,10 +3,11 @@ const { parseDinheiro } = require('../utils/dinheiro');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
 
 // OrdensCompra_OPP.Valor_Total tem registro antigo em formato EN ("47370.88")
 // e novo em formato BR ("47.370,88") desde a correção de 21/10/2026 no sync
