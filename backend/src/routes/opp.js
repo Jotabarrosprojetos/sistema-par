@@ -1,5 +1,6 @@
 ﻿const express = require('express');
-const { authMiddleware, authorize } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { parseDinheiro } = require('../utils/dinheiro');
 const opp = require('../services/oppService');
 
 const router = express.Router();
@@ -9,7 +10,7 @@ const router = express.Router();
 // sem uso em nenhuma tela.
 
 // ── GET /api/opp/os-para-vincular — projetos PAR + OS do OPP para tela de vínculo ──
-router.get('/os-para-vincular', authMiddleware, async (req, res, next) => {
+router.get('/os-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -50,11 +51,7 @@ router.get('/os-para-vincular', authMiddleware, async (req, res, next) => {
       .replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
     const pBRlocal = v => {
-      const s = String(v || '0').trim()
-      if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0
-      const parts = s.split('.')
-      if (parts.length === 2 && parts[1].length <= 2) return parseFloat(s) || 0
-      return parseFloat(s.replace(/\./g, '')) || 0
+      return parseDinheiro(v);
     }
 
     // Tenta casar automaticamente projeto PAR com OS do OPP
@@ -108,7 +105,7 @@ router.get('/os-para-vincular', authMiddleware, async (req, res, next) => {
 });
 
 // ── POST /api/opp/vincular-os — salva Nr_OS_OPP em um planejamento ───────────
-router.post('/vincular-os', authMiddleware, async (req, res, next) => {
+router.post('/vincular-os', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -126,7 +123,7 @@ router.post('/vincular-os', authMiddleware, async (req, res, next) => {
 });
 
 // ── POST /api/opp/auto-vincular — aplica sugestões automáticas em lote ───────
-router.post('/auto-vincular', authMiddleware, async (req, res, next) => {
+router.post('/auto-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -152,7 +149,7 @@ router.post('/auto-vincular', authMiddleware, async (req, res, next) => {
 });
 
 // ── POST /api/opp/aplicar-mapeamentos — aplica mapeamentos por nome parcial ──
-router.post('/aplicar-mapeamentos', authMiddleware, async (req, res, next) => {
+router.post('/aplicar-mapeamentos', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -239,7 +236,7 @@ router.post('/aplicar-mapeamentos', authMiddleware, async (req, res, next) => {
 // O.S./NF (medicoesService.js) só consegue casar pagamento por centro de
 // custo, perdendo a via mais abrangente. Até então, preencher isso exigia
 // rodar script manual; essa tela deixa isso visual e auto-sugerido.
-router.get('/clientes-para-vincular', authMiddleware, async (req, res, next) => {
+router.get('/clientes-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -316,7 +313,7 @@ router.get('/clientes-para-vincular', authMiddleware, async (req, res, next) => 
 });
 
 // ── POST /api/opp/vincular-cliente — salva ID_OPP_Cliente em Projetos_Contratos ──
-router.post('/vincular-cliente', authMiddleware, async (req, res, next) => {
+router.post('/vincular-cliente', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -334,7 +331,7 @@ router.post('/vincular-cliente', authMiddleware, async (req, res, next) => {
 });
 
 // ── POST /api/opp/auto-vincular-cliente — aplica sugestões de cliente em lote ──
-router.post('/auto-vincular-cliente', authMiddleware, async (req, res, next) => {
+router.post('/auto-vincular-cliente', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -361,6 +358,8 @@ router.post('/auto-vincular-cliente', authMiddleware, async (req, res, next) => 
 });
 
 router.use(authMiddleware);
+// Leitura do OPP: perfis financeiros (24/11/2026). Rotas de escrita e correcao tem authorize proprio.
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA, 'Leitura-Comercial'));
 
 // ── GET /api/opp/status — testa conexão com o OPP ───────────────────────────
 router.get('/status', async (req, res, next) => {
@@ -755,11 +754,7 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
     // menor que o real). Mesmo parser já usado em outras rotas desse mesmo
     // arquivo (linhas ~975 e ~1038) pra esse mesmo campo.
     const pBR = (v) => {
-      const s = String(v || 0).trim();
-      if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-      const parts = s.split('.');
-      if (parts.length === 2 && parts[1].length <= 2) return parseFloat(s) || 0;
-      return parseFloat(s.replace(/\./g, '')) || 0;
+      return parseDinheiro(v);
     };
 
     const [
@@ -1055,7 +1050,7 @@ router.post('/sync', async (req, res, next) => {
 });
 
 // GET /api/opp/debug-categoria — mostra categorias únicas já no banco + amostra bruta da API
-router.get('/debug-categoria', async (req, res, next) => {
+router.get('/debug-categoria', authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -1108,7 +1103,7 @@ router.get('/debug-categoria', async (req, res, next) => {
 });
 
 // GET /api/opp/debug-oc — inspeciona OrdensCompra_OPP e tenta buscar campos de pagamento da API
-router.get('/debug-oc', async (req, res, next) => {
+router.get('/debug-oc', authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
     const ocs = await db.readSheet('OrdensCompra_OPP');
@@ -1153,7 +1148,7 @@ router.get('/debug-oc', async (req, res, next) => {
 });
 
 // POST /api/opp/corrigir-medicoes — corrige valores de medição com decimal errado (×1000) no Dados_JSON + limpa OS incorretas
-router.post('/corrigir-medicoes', authMiddleware, async (req, res, next) => {
+router.post('/corrigir-medicoes', authMiddleware, authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
@@ -1162,7 +1157,7 @@ router.post('/corrigir-medicoes', authMiddleware, async (req, res, next) => {
     // Converte valor: se já for number JS usa direto; se string BR (25.020,00) converte
     const toNum = v => {
       if (typeof v === 'number') return v;
-      return parseFloat(String(v || 0).replace(/\./g, '').replace(',', '.')) || 0;
+      return parseDinheiro(v);
     };
 
     const planejamentos = await db.readSheet('Planejamentos');
@@ -1239,18 +1234,14 @@ router.post('/corrigir-medicoes', authMiddleware, async (req, res, next) => {
 // de valor gravado ÷1000 (ex.: contrato R$ 64.500,00 com medição gravada como R$ 64,50).
 // Diferente de /corrigir-medicoes acima, que só corrige o JSON de planejamento
 // (Planejamentos.Dados_JSON) — este olha a tabela Medicoes de verdade.
-router.get('/diagnostico-medicoes-1000x', authMiddleware, async (req, res, next) => {
+router.get('/diagnostico-medicoes-1000x', authMiddleware, authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
       : require('../services/googleSheetsService');
 
     const pBR = (v) => {
-      const s = String(v || 0).trim();
-      if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-      const parts = s.split('.');
-      if (parts.length === 2 && parts[1].length <= 2) return parseFloat(s) || 0;
-      return parseFloat(s.replace(/\./g, '')) || 0;
+      return parseDinheiro(v);
     };
 
     const [medicoes, planejamentos, projetos] = await Promise.all([
@@ -1302,18 +1293,14 @@ router.get('/diagnostico-medicoes-1000x', authMiddleware, async (req, res, next)
 // POST /api/opp/corrigir-medicoes-1000x — aplica a correção acima na tabela Medicoes.
 // Usa a mesma regra já validada em /corrigir-medicoes (valor<1000 e valor×1000 dentro
 // de 15% do contrato). Não mexe em Terceirizados nem em nenhum outro dado.
-router.post('/corrigir-medicoes-1000x', authMiddleware, async (req, res, next) => {
+router.post('/corrigir-medicoes-1000x', authMiddleware, authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')
       : require('../services/googleSheetsService');
 
     const pBR = (v) => {
-      const s = String(v || 0).trim();
-      if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-      const parts = s.split('.');
-      if (parts.length === 2 && parts[1].length <= 2) return parseFloat(s) || 0;
-      return parseFloat(s.replace(/\./g, '')) || 0;
+      return parseDinheiro(v);
     };
 
     const [medicoes, planejamentos, projetos] = await Promise.all([
@@ -1362,7 +1349,7 @@ router.post('/corrigir-medicoes-1000x', authMiddleware, async (req, res, next) =
 });
 
 // POST /api/opp/fix-especificos — corrige casos específicos que o algoritmo geral não captura
-router.post('/fix-especificos', authMiddleware, async (req, res, next) => {
+router.post('/fix-especificos', authMiddleware, authorize('Admin'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true'
       ? require('../services/postgresService')

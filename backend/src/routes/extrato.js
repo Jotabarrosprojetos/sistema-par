@@ -1,22 +1,20 @@
 const express = require('express');
-const { authMiddleware } = require('../middleware/auth');
+const { parseDinheiro } = require('../utils/dinheiro');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
   : require('../services/googleSheetsService');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
 
 // Financeiro_OPP.Valor tem registro antigo em formato EN ("47370.88") e novo
 // em formato BR ("47.370,88") desde a correção de 21/10/2026 no sync de
 // oppService.js. parseFloat cru só lê o formato EN certo — esse parser lê os
 // dois, mesma lógica já usada em medicoesService.js pro mesmo tipo de campo.
 function pBROpp(v) {
-  const s = String(v || 0).trim();
-  if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-  const partes = s.split('.');
-  if (partes.length === 2 && partes[1].length <= 2) return parseFloat(s) || 0;
-  return parseFloat(s.replace(/\./g, '')) || 0;
+  return parseDinheiro(v);
 }
 
 // Classifica uma categoria OPP em grupo financeiro

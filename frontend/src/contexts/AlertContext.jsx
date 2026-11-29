@@ -25,7 +25,8 @@ export function AlertProvider({ children }) {
   // Conecta WebSocket
   useEffect(() => {
     if (!user) return
-    const wsUrl = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:3001/ws?userId=${user.id}&perfil=${user.perfil}`
+    const tokenWs = localStorage.getItem('par_token') || sessionStorage.getItem('par_token') || ''
+    const wsUrl = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:3001/ws?token=${encodeURIComponent(tokenWs)}`
     const socket = new WebSocket(wsUrl)
 
     socket.onmessage = (e) => {

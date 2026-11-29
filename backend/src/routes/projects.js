@@ -1,7 +1,8 @@
 const express = require('express');
+const { parseDinheiro } = require('../utils/dinheiro');
 const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { auditMiddleware } = require('../middleware/audit');
 
 const router = express.Router();
@@ -11,11 +12,7 @@ const audit = auditMiddleware('Projetos_Contratos');
 // Parser numérico BR: "43.000,00" (milhar+decimal BR) e "43000.00" (decimal US).
 // Sem isso, um Valor_Global digitado no formato BR sai muito menor do que o real.
 const pBR = (v) => {
-  const s = String(v || 0).trim();
-  if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-  const parts = s.split('.');
-  if (parts.length === 2 && parts[1].length <= 2) return parseFloat(s) || 0;
-  return parseFloat(s.replace(/\./g, '')) || 0;
+  return parseDinheiro(v);
 };
 
 // GET /api/projetos — lista todos os projetos com filtros
@@ -273,7 +270,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/projetos — cria novo projeto
-router.post('/', audit, async (req, res, next) => {
+router.post('/', authorize(PERFIS.ESCRITA), audit, async (req, res, next) => {
   try {
     const { nome, cliente, valorGlobal, centroCusto, idClickUp, setor, tipologia, empresa, dataInicio, dataEntregaContrato, dataEntregaPlanejada, linkClickUp } = req.body;
 
@@ -321,7 +318,7 @@ router.post('/', audit, async (req, res, next) => {
 });
 
 // PUT /api/projetos/:id — atualiza projeto
-router.put('/:id', audit, async (req, res, next) => {
+router.put('/:id', authorize(PERFIS.ESCRITA), audit, async (req, res, next) => {
   try {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' });
@@ -351,7 +348,7 @@ router.put('/:id', audit, async (req, res, next) => {
 
 
 // POST /api/projetos/:id/vincular-clickup — força vínculo com ClickUp list ID e atualiza dados
-router.post('/:id/vincular-clickup', async (req, res, next) => {
+router.post('/:id/vincular-clickup', authorize(PERFIS.ESCRITA), async (req, res, next) => {
   try {
     const { clickupId } = req.body;
     if (!clickupId) return res.status(400).json({ error: 'clickupId obrigatório' });
@@ -387,7 +384,7 @@ router.post('/:id/vincular-clickup', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.delete('/:id', audit, async (req, res, next) => {
+router.delete('/:id', authorize(PERFIS.DIRETORIA), audit, async (req, res, next) => {
   try {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' });

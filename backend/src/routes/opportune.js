@@ -2,12 +2,13 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { processOpportuneCSV } = require('../services/csvService');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
 const router = express.Router();
 router.use(authMiddleware);
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
 
 // Configuração do multer para upload de CSV
 const uploadsDir = path.join(__dirname, '../../uploads');
@@ -30,7 +31,7 @@ const upload = multer({
 });
 
 // POST /api/opportune/import — importa CSV do Opportune
-router.post('/import', upload.single('arquivo'), async (req, res, next) => {
+router.post('/import', authorize(PERFIS.GESTAO_FINANCEIRA), upload.single('arquivo'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Nenhum arquivo enviado.' });

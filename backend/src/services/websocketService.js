@@ -1,4 +1,5 @@
 const WebSocket = require('ws');
+const { usuarioDoTokenWs } = require('../middleware/seguranca');
 
 let wss = null;
 // Mapa: userId → ws connection
@@ -11,16 +12,18 @@ function initWebSocket(server) {
   wss = new WebSocket.Server({ server, path: '/ws' });
 
   wss.on('connection', (ws, req) => {
-    const url = new URL(req.url, `http://${req.headers.host}`);
-    const userId = url.searchParams.get('userId');
-    const perfil = url.searchParams.get('perfil');
-
-    if (userId) {
-      ws.userId = userId;
-      ws.perfil = perfil || 'PO';
-      clients.set(userId, ws);
-      console.log(`[WS] Usuário ${userId} (${perfil}) conectado.`);
+    // Identidade vem so do token JWT assinado (?token=). userId/perfil na URL sao ignorados.
+    const usuario = usuarioDoTokenWs(req.url);
+    if (!usuario) {
+      ws.close(4401, 'Não autenticado');
+      return;
     }
+    const userId = usuario.id;
+    const perfil = usuario.perfil;
+    ws.userId = userId;
+    ws.perfil = perfil;
+    clients.set(userId, ws);
+    console.log(`[WS] Usuário ${userId} (${perfil}) conectado.`);
 
     ws.on('message', (message) => {
       try {

@@ -4,7 +4,8 @@ const { authMiddleware, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authMiddleware);
-router.use(authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'));
+// Trilha de auditoria: so Diretoria (e Admin, que sempre passa). Antes liberava 6 perfis.
+router.use(authorize('Diretoria'));
 
 function getPool() {
   return new Pool({
