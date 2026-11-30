@@ -92,8 +92,6 @@ export default function Comercial() {
       "CNPJ/CPF": mascararDocumento(c.cnpj_cliente || c.cpf_cliente),
       "Tipo": c.tipo_cadastro || "",
       "Situação": c.situacao_cliente || "",
-      "Contato": c.contato_cliente || c.email_cliente || "",
-      "Telefone": c.fone_cliente || c.celular_cliente || c.telefone_cliente || "",
       "Cidade/UF": [c.cidade_cliente, c.uf_cliente].filter(Boolean).join("/"),
     }))
   }
@@ -104,7 +102,7 @@ export default function Comercial() {
 
   function exportarExcel() {
     const ws = XLSX.utils.json_to_sheet(linhasExport())
-    ws["!cols"] = [40, 30, 20, 16, 12, 30, 18, 24].map(wch => ({ wch }))
+    ws["!cols"] = [40, 30, 20, 16, 12, 24].map(wch => ({ wch }))
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, "Fornecedores e clientes")
     XLSX.writeFile(wb, `Fornecedores_e_clientes_OPP_${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.xlsx`)
