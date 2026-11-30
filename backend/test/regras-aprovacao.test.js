@@ -58,5 +58,6 @@ test('o cliente é avisado dos campos descartados e do status recusado', () => {
 
 test('o criador é gravado só na primeira vez: salvar de novo não troca o Criado_Por', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
-  assert.match(src, /Criado_Por: existing?.Criado_Por || req.user.id/);
+  assert.ok(src.includes('Criado_Por: existing?.Criado_Por || req.user.id'), 'Criado_Por deve manter o existente');
+  assert.equal(src.includes('Criado_Por: req.user.id,'), false, 'Criado_Por nao pode ser regravado a cada salvamento');
 });
