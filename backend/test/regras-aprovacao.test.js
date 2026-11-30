@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { statusPermitidoNoCorpo, dadosSeguros, bloqueiaAutoAprovacao } = require('../src/utils/regrasAprovacao');
+const { statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao } = require('../src/utils/regrasAprovacao');
 
 test('o corpo do cliente não pode pedir Aprovado nem outros status do servidor', () => {
   for (const s of [undefined, '', 'Rascunho', 'Em Elaboração', 'Pendente Aprovação']) assert.equal(statusPermitidoNoCorpo(s), true, String(s));
@@ -45,4 +45,18 @@ test('as rotas usam as regras: POST / valida status e limpa dados; aprovar bloqu
   assert.match(src, /Dados_JSON: JSON\.stringify\(dadosSeguros\(dados, existing\)\)/);
   assert.match(src, /acao === 'aprovar' && bloqueiaAutoAprovacao\(plan, req\.user\)/);
   assert.equal(/Dados_JSON: JSON\.stringify\(dados\)/.test(src), false, 'Dados_JSON não pode gravar o corpo cru');
+});
+
+test('o cliente é avisado dos campos descartados e do status recusado', () => {
+  assert.deepStrictEqual(camposDescartados({ a: 1, _baseline: {}, _autorizacaoTeto: {} }), ['_autorizacaoTeto', '_baseline']);
+  assert.deepStrictEqual(camposDescartados({ a: 1 }), []);
+  assert.deepStrictEqual(camposDescartados(undefined), []);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
+  assert.match(src, /NÃO foi gravado/);
+  assert.match(src, /Nada foi gravado/);
+});
+
+test('o criador é gravado só na primeira vez: salvar de novo não troca o Criado_Por', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
+  assert.match(src, /Criado_Por: existing?.Criado_Por || req.user.id/);
 });

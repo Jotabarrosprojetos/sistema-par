@@ -2,7 +2,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
-const { statusPermitidoNoCorpo, dadosSeguros, bloqueiaAutoAprovacao } = require('../utils/regrasAprovacao');
+const { statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
@@ -353,7 +353,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
     const status = dados.status || 'Rascunho';
     // Aprovado só nasce em /aprovar (teto, comentário e perfil conferidos lá). Corpo do cliente não aprova plano.
     if (!statusPermitidoNoCorpo(status)) {
-      return res.status(400).json({ error: `Status "${status}" não pode ser enviado aqui. Use Rascunho ou Pendente Aprovação; a aprovação é feita em Aprovações.`, codigo: 'STATUS_INVALIDO' });
+      return res.status(400).json({ error: `Status "${status}" não pode ser enviado aqui. Use Rascunho ou Pendente Aprovação. O plano só passa a Aprovado quando outra pessoa autorizada o aprova em Aprovações. Nada foi gravado.`, codigo: 'STATUS_INVALIDO' });
     }
 
     // ── Validações que só bloqueiam ao submeter para aprovação ───────────────
@@ -446,7 +446,8 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
       Data_Entrega_Planejada: dados.dataEntregaPlanejada || '',
       Status: status,
       Justificativa: dados.justificativa || '',
-      Criado_Por: req.user.id,
+      // Quem criou fica gravado só na primeira vez (decisão do Beto, 30/11/2026): salvar de novo não troca o criador.
+      Criado_Por: existing?.Criado_Por || req.user.id,
       Criado_Em: existing?.Criado_Em || new Date().toISOString(),
       Aprovado_Por: existing?.Aprovado_Por || '',
       Aprovado_Em: existing?.Aprovado_Em || '',
@@ -510,7 +511,8 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
       } catch (errCU) { console.error('[Planejamento] Falha ao comentar no ClickUp (não bloqueante):', errCU.message); }
     }
 
-    res.status(existing ? 200 : 201).json({ ...planData, totais });
+    const avisos = camposDescartados(dados).map((c) => `O campo "${c}" enviado foi ignorado e NÃO foi gravado: ele só é definido pelo servidor, na aprovação.`);
+    res.status(existing ? 200 : 201).json({ ...planData, totais, ...(avisos.length ? { avisos } : {}) });
   } catch (err) {
     next(err);
   }

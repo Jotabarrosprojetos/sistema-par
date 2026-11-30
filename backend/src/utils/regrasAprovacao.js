@@ -30,6 +30,11 @@ function dadosSeguros(corpo, planoExistente) {
   return dados;
 }
 
+/** Campos do servidor que o cliente mandou e que foram descartados (para avisar quem enviou). */
+function camposDescartados(corpo) {
+  return ['_autorizacaoTeto', '_baseline'].filter((c) => corpo && Object.prototype.hasOwnProperty.call(corpo, c));
+}
+
 /** true se o usuário está tentando aprovar o plano que ele mesmo criou e não tem exceção. */
 function bloqueiaAutoAprovacao(plano, user) {
   if (!plano || !user) return false;
@@ -37,4 +42,4 @@ function bloqueiaAutoAprovacao(plano, user) {
   return !perfilPodeAutorizarTeto(user);
 }
 
-module.exports = { STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, bloqueiaAutoAprovacao };
+module.exports = { STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao };
