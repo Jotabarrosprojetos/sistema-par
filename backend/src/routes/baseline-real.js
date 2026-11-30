@@ -1,5 +1,6 @@
 const express = require('express')
 const { parseDinheiro } = require('../utils/dinheiro');
+const { montarRecebimentos } = require('../utils/previstoRecebido');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth')
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService')
 
@@ -22,6 +23,13 @@ async function fetchOppBatch() {
   // Falha de leitura não vai para o cache: senão o zero ficaria valendo por 90 segundos.
   if (!dados.indisponivel) oppBatchCache = { dados, expiraEm: agora + OPP_CACHE_TTL_MS };
   return dados;
+}
+
+// Valores do OPP chegam em dois formatos: "201199.69" (valor_rec) e "201199,69" (valor_pago, valor_baixa).
+function numOpp(v) {
+  if (v === null || v === undefined || v === '') return 0
+  const t = String(v)
+  return t.includes(',') ? parseDinheiro(t) : (parseFloat(t) || 0)
 }
 
 async function fetchOppBatchSemCache() {
@@ -68,6 +76,7 @@ async function fetchOppBatchSemCache() {
     // nunca foi pra Contas a Receber; só é nulo mesmo pra alguns lançamentos
     // avulsos.)
     const recebidoPorCC = {}  // ccId → total liquidado
+    const titulosPorCC = {}   // ccId → títulos a receber (para o Previsto × recebido)
     const pendentePorCC = {}  // ccId → total pendente
 
     // Agrupa também por número de OS (extraído de observacoes_rec) — usado só
@@ -85,6 +94,13 @@ async function fetchOppBatchSemCache() {
 
       const ccId = String(r.id_centro_custos || '')
       if (ccId && ccId !== '0') {
+        if (!titulosPorCC[ccId]) titulosPorCC[ccId] = []
+        titulosPorCC[ccId].push({
+          id: String(r.id_conta_rec || ''), valor: v, vencimento: r.vencimento_rec || '',
+          descricao: r.observacoes_rec || r.nome_conta || '', liquidado,
+          dataPagamento: liquidado ? (r.data_pagamento || '') : '',
+          valorPago: liquidado ? (numOpp(r.valor_pago) || numOpp(r.valor_baixa) || v) : 0,
+        })
         if (liquidado) recebidoPorCC[ccId] = (recebidoPorCC[ccId] || 0) + v
         else           pendentePorCC[ccId] = (pendentePorCC[ccId] || 0) + v
       }
@@ -100,10 +116,10 @@ async function fetchOppBatchSemCache() {
       }
     }
 
-    return { listaCC, porCC, recebidoPorOS, pendentesPorOS, recebidoPorCC, pendentePorCC }
+    return { listaCC, porCC, recebidoPorOS, pendentesPorOS, recebidoPorCC, pendentePorCC, titulosPorCC }
   } catch (e) {
     console.error('[Baseline x Real] Falha ao ler o OPP:', e.message)
-    return { indisponivel: true, listaCC: [], porCC: {}, recebidoPorOS: {}, pendentesPorOS: {}, recebidoPorCC: {}, pendentePorCC: {} }
+    return { indisponivel: true, listaCC: [], porCC: {}, recebidoPorOS: {}, pendentesPorOS: {}, recebidoPorCC: {}, pendentePorCC: {}, titulosPorCC: {} }
   }
 }
 
@@ -132,7 +148,7 @@ router.get('/', async (req, res, next) => {
       horasPorProjeto[id] += parseFloat(h.Horas_Logadas || h.Horas || h.horas || 0)
     })
 
-    const { listaCC, porCC, recebidoPorOS, pendentesPorOS, recebidoPorCC, pendentePorCC } = oppData
+    const { listaCC, porCC, recebidoPorOS, pendentesPorOS, recebidoPorCC, pendentePorCC, titulosPorCC = {} } = oppData
 
     function findCC(nome) {
       if (!nome) return null
@@ -221,12 +237,25 @@ router.get('/', async (req, res, next) => {
         }
       })
 
+      // Previsto x recebido: cada medição do plano contra o título do OPP e a data da baixa
+      const recebimentos = montarRecebimentos({
+        medsPlan: medsPlan.map(mp => ({
+          etapa: mp.etapa || mp.descricao || '', percentual: pBR(mp.percentual),
+          valor: pBR(mp.valor || mp.valorPlanejado), dataPrevisao: mp.dataPrevisao || mp.dataPrevista || '',
+        })),
+        titulos: ccIdConfirmado ? (titulosPorCC[ccIdConfirmado] || []) : [],
+        chave: ccIdConfirmado, nomeProjeto: plan.Nome_Projeto || '',
+      })
+
       return {
         id:          plan.ID,
         idProjeto:   plan.ID_Projeto,
         nome:        plan.Nome_Projeto,
         cliente:     plan.Cliente || '',
         setor:       plan.Setor,
+        responsavel: plan.Resp_Planejamento || '',
+        ccLigado:    !!ccIdConfirmado,
+        recebimentos,
         valorContrato:   Math.round(V),
         receitaLiquida:  Math.round(recLiq),
         // custos planejados (PAR)
