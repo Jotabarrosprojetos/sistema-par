@@ -20,9 +20,10 @@ function iso(d) {
 // Número da medição no texto: "MEDIÇÃO 04", "4ª MEDIÇÃO", "Medição nº 4". null se não houver.
 function numeroDaMedicao(texto) {
   const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  let m = t.match(/(\d{1,2})\s*[aoªº°]?\s*medicao/);
+  // "Medição 3" primeiro (vence "Lote 12 Medição 3"); depois "4ª medição", sem pegar o fim de um número maior ("2026 medição").
+  let m = t.match(/medicao\s*(?:n[oªº°.]*\s*)?0*(\d{1,2})(?!\d)/);
   if (m) return Number(m[1]);
-  m = t.match(/medicao\s*(?:n[oªº°.]*\s*)?0*(\d{1,2})\b/);
+  m = t.match(/(?<!\d)(\d{1,2})\s*[aoªº°]?\s*medicao/);
   return m ? Number(m[1]) : null;
 }
 
@@ -33,7 +34,7 @@ function casarPorDescricao(medicoesLivres, titulosLivres) {
   const pares = [];
   const usados = new Set();
   for (const m of medicoesLivres) {
-    const n = numeroDaMedicao(m.etapa);
+    const n = m.semNome ? null : numeroDaMedicao(m.etapa); // sem nome no plano, a posição não vale como número
     if (n === null || !m.valor) continue;
     const cand = titulosLivres.filter((t) => !usados.has(t.id) && numeroDaMedicao(t.descricao) === n
       && Math.abs(t.valor - m.valor) / m.valor * 100 <= TOLERANCIA_PERCENTUAL);
@@ -55,7 +56,7 @@ function montarRecebimentos({ medsPlan = [], titulos = [], chave = null, nomePro
 
   const medicoes = medsPlan.map((m, i) => ({
     id: i, projeto: nomeProjeto, chave: vinculado ? chave : undefined,
-    etapa: m.etapa || `Medição ${i + 1}`, valor: Number(m.valor) || 0, dataPrevisao: m.dataPrevisao || '',
+    etapa: m.etapa || `Medição ${i + 1}`, semNome: !m.etapa, valor: Number(m.valor) || 0, dataPrevisao: m.dataPrevisao || '',
   }));
   const tits = titulos.map((t) => ({ ...t, chave: vinculado ? chave : undefined }));
   const primeira = vinculado ? casar(medicoes, tits) : { pares: [], semMedicao: [], semTitulo: [] };
@@ -81,7 +82,7 @@ function montarRecebimentos({ medsPlan = [], titulos = [], chave = null, nomePro
     const t = par.titulo;
     const venc = lerData(t.vencimento);
     const diferencaValor = arred2(t.valor - base.valorPrevisto);
-    const comum = { ...base, vencimentoOPP: iso(venc), ligacao: par.via, tituloId: t.id, diferencaValor: diferencaValor === 0 ? null : diferencaValor };
+    const comum = { ...base, vencimentoOPP: iso(venc), ligacao: par.via, tituloId: t.id, diferencaValor: Math.abs(diferencaValor) <= 1 ? null : diferencaValor };
     if (t.liquidado) {
       const pago = lerData(t.dataPagamento);
       return {

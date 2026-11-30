@@ -85,3 +85,21 @@ test('segunda passada não casa acima de 5% nem com número de medição diferen
   const dois = montarRecebimentos({ medsPlan: med, titulos: [{ ...base, id: 'c', valor: 99000, descricao: '4ª MEDIÇÃO' }, { ...base, id: 'd', valor: 98000, descricao: 'MEDIÇÃO 04' }], chave: '9', hoje: HOJE });
   assert.notEqual(dois.linhas[0].ligacao, 'descricao');
 });
+
+test('número da medição: o que vem depois da palavra vence, e número maior não é cortado', () => {
+  const { numeroDaMedicao } = require('../src/utils/previstoRecebido');
+  assert.equal(numeroDaMedicao('Lote 12 Medição 3'), 3);
+  assert.equal(numeroDaMedicao('Contrato 2026 medicao'), null);
+  assert.equal(numeroDaMedicao('Medição 104'), null);
+  assert.equal(numeroDaMedicao('Medição nº4'), 4);
+});
+
+test('etapa sem nome no plano não casa por posição, e diferença de até R$ 1 não aparece como diferença', () => {
+  const HJE = new Date(2026, 10, 30);
+  const base = { vencimento: '2026-12-30', liquidado: false };
+  const semNome = montarRecebimentos({ medsPlan: [{ etapa: '', valor: 100000, dataPrevisao: '2026-12-30' }], titulos: [{ ...base, id: 'a', valor: 99000, descricao: '1ª MEDIÇÃO' }], chave: '9', hoje: HJE });
+  assert.notEqual(semNome.linhas[0].ligacao, 'descricao');
+  const quase = montarRecebimentos({ medsPlan: [{ etapa: 'MEDIÇÃO 01', valor: 1000, dataPrevisao: '2026-12-30' }], titulos: [{ ...base, id: 'b', valor: 1000.5, descricao: 'MEDIÇÃO 01' }], chave: '9', hoje: HJE });
+  assert.equal(quase.linhas[0].ligacao, 'chave');
+  assert.equal(quase.linhas[0].diferencaValor, null);
+});
