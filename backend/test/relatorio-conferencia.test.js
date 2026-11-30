@@ -84,7 +84,9 @@ test('o corte de 15 itens nao esconde os maiores nem os mais antigos', () => {
   const miudos = Array.from({ length: 20 }, (_, i) => achado('DATA_DIVERGENTE', `m${i}`, { valor: 10, desde: '2026-11-20', diasAberto: 10 }));
   const grandes = ['x1', 'x2', 'x3'].map((id) => achado('TITULO_SEM_PLANEJAMENTO', id, { valor: 900000, desde: '2026-10-25', diasAberto: 40 }));
   const { corpo } = gerarRelatorio(retrato({ achados: [...miudos, ...grandes], resolvidos: [] }));
-  for (const id of ['x1', 'x2', 'x3']) assert.match(corpo, new RegExp(`TITULO_SEM_PLANEJAMENTO\|${id}\]`));
+  for (const id of ['x1', 'x2', 'x3']) assert.ok(corpo.includes(`[TITULO_SEM_PLANEJAMENTO|${id}]`), `o item grande ${id} sumiu do corte`);
+  const miudosNoCorpo = miudos.filter((m) => corpo.includes(`[${m.chave}]`)).length;
+  assert.equal(miudosNoCorpo, 12, 'sobram 12 vagas para os miudos (15 menos os 3 grandes)');
   assert.match(corpo, /e mais 8 itens deste grupo/);
 });
 
