@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao } = require('../src/utils/regrasAprovacao');
+const { statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../src/utils/regrasAprovacao');
 
 test('o corpo do cliente não pode pedir Aprovado nem outros status do servidor', () => {
   for (const s of [undefined, '', 'Rascunho', 'Em Elaboração', 'Pendente Aprovação']) assert.equal(statusPermitidoNoCorpo(s), true, String(s));
@@ -60,4 +60,22 @@ test('o criador é gravado só na primeira vez: salvar de novo não troca o Cria
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
   assert.ok(src.includes('Criado_Por: existing?.Criado_Por || req.user.id'), 'Criado_Por deve manter o existente');
   assert.equal(src.includes('Criado_Por: req.user.id,'), false, 'Criado_Por nao pode ser regravado a cada salvamento');
+});
+
+test('aprovar exige o centro de custo do OPP no plano', () => {
+  assert.equal(temCentroDeCusto({ ID_Centro_Custo_OPP: '224819' }), true);
+  assert.equal(temCentroDeCusto({ ID_Centro_Custo_OPP: 224819 }), true);
+  assert.equal(temCentroDeCusto({ ID_Centro_Custo_OPP: '', Dados_JSON: JSON.stringify({ idCentroCustoOpp: '227551' }) }), true);
+  for (const p of [null, undefined, {}, { ID_Centro_Custo_OPP: '' }, { ID_Centro_Custo_OPP: '  ' }, { ID_Centro_Custo_OPP: null, Dados_JSON: '{"idCentroCustoOpp":""}' }, { Dados_JSON: '{quebrado' }]) {
+    assert.equal(temCentroDeCusto(p), false, JSON.stringify(p));
+  }
+});
+
+test('/aprovar recusa plano sem centro de custo antes de qualquer outra regra de aprovação', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
+  const iCC = src.indexOf("acao === 'aprovar' && !temCentroDeCusto(plan)");
+  const iAuto = src.indexOf("acao === 'aprovar' && bloqueiaAutoAprovacao(plan, req.user)");
+  assert.ok(iCC > 0 && iAuto > 0, 'regras presentes');
+  assert.ok(iCC < iAuto, 'centro de custo vem antes da auto-aprovação');
+  assert.ok(src.includes("codigo: 'SEM_CENTRO_DE_CUSTO'"));
 });

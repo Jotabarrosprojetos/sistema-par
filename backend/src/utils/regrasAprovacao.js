@@ -42,4 +42,16 @@ function bloqueiaAutoAprovacao(plano, user) {
   return !perfilPodeAutorizarTeto(user);
 }
 
-module.exports = { STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao };
+/**
+ * Aprovar exige o centro de custo do OPP no plano (decisão do Beto, 25/11/2026; confirmada para publicação em 30/11).
+ * A O.S. não é exigida: ela só nasce depois do planejamento financeiro. Olha a coluna do plano e, por segurança, o Dados_JSON.
+ */
+function temCentroDeCusto(plano) {
+  if (!plano) return false;
+  const coluna = String(plano.ID_Centro_Custo_OPP == null ? '' : plano.ID_Centro_Custo_OPP).trim();
+  if (coluna) return true;
+  const dados = lerJson(plano.Dados_JSON);
+  return String(dados.idCentroCustoOpp == null ? '' : dados.idCentroCustoOpp).trim() !== '';
+}
+
+module.exports = { STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto };
