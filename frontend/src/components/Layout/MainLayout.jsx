@@ -1,10 +1,16 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import SemAcesso from './SemAcesso'
 import { useTheme } from '../../contexts/ThemeContext'
+import { useAuth } from '../../contexts/AuthContext'
+import { perfilPodeAbrir } from '../../utils/acessoTelas'
 
 export default function MainLayout() {
   const { isDark } = useTheme()
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const podeAbrir = perfilPodeAbrir(user?.perfil, pathname)
   const bg = isDark ? '#0F172A' : '#f4f7f9'
 
   return (
@@ -14,7 +20,7 @@ export default function MainLayout() {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Header />
         <main style={{ flex: 1, overflowY: 'auto', padding: '24px', background: bg, transition: 'background 0.3s' }} className="fade-in">
-          <Outlet />
+          {podeAbrir ? <Outlet /> : <SemAcesso />}
         </main>
       </div>
     </div>
