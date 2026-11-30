@@ -79,3 +79,23 @@ test('novos do dia cabem ate 40 antes do corte; parados e resolvidos cortam em 1
   const { corpo } = gerarRelatorio(retrato({ achados: novos, resolvidos: [] }));
   assert.ok(!/e mais \d+ itens/.test(corpo), '40 novos aparecem inteiros');
 });
+
+test('o corte de 15 itens nao esconde os maiores nem os mais antigos', () => {
+  const miudos = Array.from({ length: 20 }, (_, i) => achado('DATA_DIVERGENTE', `m${i}`, { valor: 10, desde: '2026-11-20', diasAberto: 10 }));
+  const grandes = ['x1', 'x2', 'x3'].map((id) => achado('TITULO_SEM_PLANEJAMENTO', id, { valor: 900000, desde: '2026-10-25', diasAberto: 40 }));
+  const { corpo } = gerarRelatorio(retrato({ achados: [...miudos, ...grandes], resolvidos: [] }));
+  for (const id of ['x1', 'x2', 'x3']) assert.match(corpo, new RegExp(`TITULO_SEM_PLANEJAMENTO\|${id}\]`));
+  assert.match(corpo, /e mais 8 itens deste grupo/);
+});
+
+test('texto do corte dos resolvidos nao diz que seguem em aberto', () => {
+  const resolvidos = Array.from({ length: 20 }, (_, i) => ({ chave: `DATA_DIVERGENTE|r${i}`, codigo: 'DATA_DIVERGENTE', projeto: 'P', descricao: 'ok', valor: 5 }));
+  const { corpo } = gerarRelatorio(retrato({ resolvidos }));
+  assert.match(corpo, /e mais 5 itens deste grupo, já resolvidos/);
+});
+
+test('valor em texto brasileiro nao vira NaN', () => {
+  const { corpo } = gerarRelatorio(retrato({ achados: [achado('DATA_DIVERGENTE', 'v1', { valor: '1.234,56', novo: true, desde: '2026-12-04' })] }));
+  assert.doesNotMatch(corpo, /NaN/);
+  assert.match(corpo, /R\$\s?1\.234,56/);
+});

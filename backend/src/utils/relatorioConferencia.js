@@ -3,9 +3,12 @@
  * fixo, sem numero inventado: o que nao foi conferido aparece como "sem conferencia". Funcoes puras.
  */
 const { CODIGOS } = require('./conferenciaDiaria');
+const { parseDinheiro, somarDinheiro, formatarMoeda } = require('./dinheiro');
 
 const brData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
-const brReais = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Valor pode vir como numero ou como texto em formato brasileiro; o que nao der para ler vira 0 (nunca "R$ NaN").
+const numero = (v) => { const n = typeof v === 'number' ? v : parseDinheiro(v); return Number.isFinite(n) ? n : 0; };
+const brReais = (n) => formatarMoeda(numero(n));
 const MAX_NOVOS = 40; // o que mudou hoje precisa caber quase inteiro; o resto e estoque
 const MAX_POR_GRUPO = 15; // formato enxuto aprovado pelo Beto em 29/11/2026: lista so o que mudou e o que esta parado
 
@@ -23,16 +26,22 @@ function diasUteis(desde, ate) {
 
 const linhaAchado = (a) => `- ${a.projeto || 'sem projeto'}: ${a.descricao}${a.valor ? ` (${brReais(a.valor)})` : ''} [${a.chave}]`;
 
-function grupo(titulo, itens, extra = '', max = MAX_POR_GRUPO) {
+/**
+ * Escolhe os `max` itens que mais importam (criterio) e so depois os agrupa por tipo para leitura:
+ * o corte nunca esconde o item maior ou mais antigo. `criterio` ordena do mais importante para o menos.
+ */
+function grupo(titulo, itens, { max = MAX_POR_GRUPO, criterio = porValor, textoCorte = 'que seguem no retrato do dia', porTipo = true } = {}) {
   if (!itens.length) return [];
-  const L = [`${titulo} (${itens.length})${extra}`];
-  // Dentro do grupo, por tipo de achado e do maior valor para o menor, para a Roberta ler um tipo de cada vez.
-  const ordenados = [...itens].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '') || (b.valor || 0) - (a.valor || 0));
-  ordenados.slice(0, max).forEach((a) => L.push(linhaAchado(a)));
-  if (itens.length > max) L.push(`- e mais ${itens.length - max} itens deste grupo, que seguem no retrato do dia`);
+  const L = [`${titulo} (${itens.length})`];
+  let escolhidos = [...itens].sort(criterio).slice(0, max);
+  if (porTipo) escolhidos = escolhidos.sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '') || criterio(a, b));
+  escolhidos.forEach((a) => L.push(linhaAchado(a)));
+  if (itens.length > max) L.push(`- e mais ${itens.length - max} itens deste grupo, ${textoCorte}`);
   L.push('');
   return L;
 }
+const porValor = (a, b) => numero(b.valor) - numero(a.valor);
+const porIdade = (a, b) => (b.diasAberto || 0) - (a.diasAberto || 0) || numero(b.valor) - numero(a.valor);
 
 /**
  * retrato: { data, status, erro, resumo, achados, resolvidos } como devolve GET /api/conferencia-diaria/AAAA-MM-DD
@@ -60,17 +69,17 @@ function gerarRelatorio(entrada, { diasSemConferencia = [] } = {}) {
     L.push('');
 
     if (!retrato.achados.length && !retrato.resolvidos.length) L.push('Nenhum achado hoje.', '');
-    L.push(...grupo('Novos hoje', novos, '', MAX_NOVOS));
-    L.push(...grupo('Abertos há mais de 2 dias úteis', parados.sort((a, b) => b.diasAberto - a.diasAberto)));
+    L.push(...grupo('Novos hoje', novos, { max: MAX_NOVOS }));
+    L.push(...grupo('Abertos há mais de 2 dias úteis', parados, { criterio: porIdade }));
     const demais = antigos.filter((a) => !parados.includes(a));
     if (demais.length) {
       L.push(`Continuam em aberto, sem mudança, com até 2 dias úteis (${demais.length}), por tipo`);
       const porTipo = {};
-      demais.forEach((a) => { const t = (porTipo[a.codigo] = porTipo[a.codigo] || { n: 0, v: 0 }); t.n += 1; t.v += Number(a.valor || 0); });
-      Object.keys(porTipo).sort().forEach((c) => L.push(`- ${CODIGOS[c]?.titulo || c}: ${porTipo[c].n} (${brReais(porTipo[c].v)}). Quem resolve: ${CODIGOS[c]?.dono || 'a definir'}.`));
+      demais.forEach((a) => { const t = (porTipo[a.codigo] = porTipo[a.codigo] || { n: 0, valores: [] }); t.n += 1; t.valores.push(numero(a.valor)); });
+      Object.keys(porTipo).sort().forEach((c) => L.push(`- ${CODIGOS[c]?.titulo || c}: ${porTipo[c].n} (${brReais(somarDinheiro(porTipo[c].valores))}). Quem resolve: ${CODIGOS[c]?.dono || 'a definir'}.`));
       L.push('');
     }
-    L.push(...grupo('Resolvidos desde o dia anterior', retrato.resolvidos.map((x) => ({ ...x, descricao: x.descricao, chave: x.chave }))));
+    L.push(...grupo('Resolvidos desde o dia anterior', retrato.resolvidos, { textoCorte: 'já resolvidos e registrados no retrato do dia' }));
 
     const codigos = [...new Set(retrato.achados.map((a) => a.codigo))];
     if (codigos.length) {
