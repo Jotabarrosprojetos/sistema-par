@@ -422,7 +422,8 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
       // que já estiver gravado manualmente na medição; só usa a do OPP como
       // reserva.
       Data_Vencimento: m.Data_Vencimento || vencimentoDoNF(nrNF),
-      Data_Recebimento: dataRecebimentoDoNF(nrNF) || m.Data_Recebimento || '',
+      // Só com a NF da própria medição: a NF aproximada do projeto (nfPorProjeto) pode ser de outra parcela e traria a data da baixa errada.
+      Data_Recebimento: dataRecebimentoDoNF(m.Nr_NF || nfDoOSReal || '') || m.Data_Recebimento || '',
       // ID interno da Conta a Receber — pro link direto dela no OPP.
       ID_Conta_Receber_OPP: idContaReceberDoNF(nrNF),
       // Só preenche o motivo quando realmente não achou nenhuma data (se já
