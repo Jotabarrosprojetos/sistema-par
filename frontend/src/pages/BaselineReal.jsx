@@ -6,7 +6,11 @@ import { useTheme } from '../contexts/ThemeContext'
 
 const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const fN  = (v, d = 1) => Number(v || 0).toFixed(d)
-const fDt = (s) => s ? new Date(s).toLocaleDateString('pt-BR') : '—'
+const fDt = (s) => {
+  if (!s) return '—'
+  const d = new Date(s)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR')
+}
 
 function ProgressBar({ value, max, color = '#7C3AED', height = 8 }) {
   const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0
@@ -34,12 +38,14 @@ export default function BaselineReal() {
   const [loading, setLoading]   = useState(true)
   const [selected, setSelected] = useState(null)
   const [busca, setBusca]       = useState('')
+  const [oppIndisponivel, setOppIndisponivel] = useState(false)
 
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
       const r = await api.get('/baseline-real')
       setProjetos(r.data?.projetos || [])
+      setOppIndisponivel(!!r.data?.oppIndisponivel)
     } catch { toast.error('Erro ao carregar dados') }
     finally { setLoading(false) }
   }, [])
@@ -54,9 +60,14 @@ export default function BaselineReal() {
 
   return (
     <div className="space-y-5 fade-in">
+      {oppIndisponivel && (
+        <div style={{ background: '#FEF3C7', border: '1.5px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600 }}>
+          Não foi possível ler o OPP agora. Os valores de recebido e de custo pago abaixo estão zerados por falha de leitura, e não porque nada foi recebido. Tente de novo em alguns minutos.
+        </div>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
         <ScaleIcon style={{ width: 24, height: 24, color: '#7C3AED' }} />
-        <h1 className="page-title">Baseline x Real</h1>
+        <h1 className="page-title">Previsto × recebido</h1>
         <span style={{ fontSize: 12, color: T.text3, marginLeft: 4 }}>planejado vs. executado por projeto</span>
       </div>
 

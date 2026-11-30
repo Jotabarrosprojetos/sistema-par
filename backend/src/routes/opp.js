@@ -944,7 +944,7 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
         const totalOC_entregue = valorPorTerc.filter(x => x.t.Status === 'Entregue').reduce((s, x) => s + x.valor, 0);
         const totalOC_pendente = totalOC_contratado - totalOC_entregue;
 
-        const budgetTerceiros = (dadosPlan.terceirizados || []).reduce((s, t) => s + parseFloat(t.custo || 0), 0);
+        const budgetTerceiros = (dadosPlan.terceirizados || []).reduce((s, t) => s + pBR(t.custo || 0), 0);
         const horasEquipe = (dadosPlan.equipe || []).reduce((s, e) => s + parseFloat(e.horas || 0), 0);
         const custoEquipePlan = horasEquipe * CUSTO_HORA;
         const valorGlobalNum = pBR(p.Valor_Global || 0);

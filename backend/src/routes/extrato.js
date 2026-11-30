@@ -1,5 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { lancamentoDoCentroDeCusto } = require('../utils/centroCusto');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
@@ -120,10 +121,7 @@ router.get('/:idProjeto', async (req, res, next) => {
     // 3. Financeiro OPP filtrado pelo centro de custo
     const financeiro = await db.readSheet('Financeiro_OPP');
     const ccLower = centroCusto.toLowerCase().trim();
-    const lancamentos = !ccLower ? [] : financeiro.filter(r => {
-      const prof = (r.Profissional || '').toLowerCase().trim();
-      return prof === ccLower || prof.includes(ccLower) || ccLower.includes(prof);
-    });
+    const lancamentos = !ccLower ? [] : financeiro.filter(r => lancamentoDoCentroDeCusto(r.Profissional, centroCusto));
 
     // 4. Agrupa por categoria
     const gruposExec = {};

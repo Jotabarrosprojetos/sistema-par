@@ -460,7 +460,7 @@ async function autoImportProjects(items) {
       if (campos.Nome && planejamentosAtual) {
         const plans = planejamentosAtual.filter(p => p.ID_Projeto === ID_Projeto);
         for (const plan of plans) {
-          await db.updateRowById('Planejamentos', 'ID_Planejamento', plan.ID_Planejamento, { ...plan, Nome_Projeto: campos.Nome });
+          await db.updateRowById('Planejamentos', 'ID', plan.ID, { Nome_Projeto: campos.Nome });
         }
       }
     } catch (e) {

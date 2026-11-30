@@ -19,7 +19,8 @@ async function fetchOppBatch() {
   const agora = Date.now();
   if (oppBatchCache && oppBatchCache.expiraEm > agora) return oppBatchCache.dados;
   const dados = await fetchOppBatchSemCache();
-  oppBatchCache = { dados, expiraEm: agora + OPP_CACHE_TTL_MS };
+  // Falha de leitura não vai para o cache: senão o zero ficaria valendo por 90 segundos.
+  if (!dados.indisponivel) oppBatchCache = { dados, expiraEm: agora + OPP_CACHE_TTL_MS };
   return dados;
 }
 
@@ -100,8 +101,9 @@ async function fetchOppBatchSemCache() {
     }
 
     return { listaCC, porCC, recebidoPorOS, pendentesPorOS, recebidoPorCC, pendentePorCC }
-  } catch {
-    return { listaCC: [], porCC: {}, recebidoPorOS: {}, pendentesPorOS: {}, recebidoPorCC: {}, pendentePorCC: {} }
+  } catch (e) {
+    console.error('[Baseline x Real] Falha ao ler o OPP:', e.message)
+    return { indisponivel: true, listaCC: [], porCC: {}, recebidoPorOS: {}, pendentesPorOS: {}, recebidoPorCC: {}, pendentePorCC: {} }
   }
 }
 
@@ -147,9 +149,11 @@ router.get('/', async (req, res, next) => {
       const d = dados._baseline || dados
 
       const V  = pBR(d.valorContrato  || plan.Valor_Contrato)
-      const ip = Math.max(pBR(d.impostosPerc) || 20, 16.33)
+      // Imposto: vale o percentual do plano, com mínimo de 16,33% (decisão de 30/11); vazio usa o mínimo.
+      const ip = Math.max(pBR(d.impostosPerc) || 16.33, 16.33)
       const ta = Math.max(pBR(d.taxaAdmPerc)  || 12, 5)
-      const co = pBR(d.comissaoPerc) || 7.5
+      // Comissão é fixa em 7,5% (3 diretores a 2%, PO 1%, líder técnico 0,5%); o valor gravado no plano não manda.
+      const co = 7.5
       const recLiq       = V * (1 - (ip + ta + co) / 100)
       const totalTercs   = (d.terceirizados    || []).reduce((s, t) => s + pBR(t.custo), 0)
       const totalEq      = (d.equipe           || []).reduce((s, e) => s + pBR(e.horas) * (pBR(e.mediaHora) || 36.4), 0)
@@ -250,7 +254,7 @@ router.get('/', async (req, res, next) => {
       }
     }).sort((a, b) => b.valorContrato - a.valorContrato)
 
-    res.json({ projetos })
+    res.json({ projetos, oppIndisponivel: !!oppData.indisponivel })
   } catch (err) {
     next(err)
   }

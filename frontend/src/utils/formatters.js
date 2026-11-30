@@ -21,6 +21,7 @@ export function formatDate(dateStr) {
   if (!dateStr) return '—'
   try {
     const d = new Date(dateStr + (dateStr.length === 10 ? 'T12:00:00' : ''))
+    if (Number.isNaN(d.getTime())) return String(dateStr).trim() || '—'
     return d.toLocaleDateString('pt-BR')
   } catch {
     return dateStr
@@ -33,7 +34,9 @@ export function formatDate(dateStr) {
 export function formatDateTime(dateStr) {
   if (!dateStr) return '—'
   try {
-    return new Date(dateStr).toLocaleString('pt-BR')
+    const d = new Date(dateStr)
+    if (Number.isNaN(d.getTime())) return String(dateStr).trim() || '—'
+    return d.toLocaleString('pt-BR')
   } catch {
     return dateStr
   }

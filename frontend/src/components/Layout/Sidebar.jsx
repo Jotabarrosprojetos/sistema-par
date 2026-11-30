@@ -14,31 +14,45 @@ import api from '../../utils/api'
 
 const NAV_GROUPS = [
   {
-    label: 'Principal',
+    label: '',
     items: [
       { to: '/dashboard',    label: 'Dashboard',               icon: HomeIcon },
+    ],
+  },
+  {
+    label: 'Planejamento físico',
+    items: [
       { to: '/projetos',     label: 'Planejamento Físico',      icon: FolderIcon },
+    ],
+  },
+  {
+    label: 'Planejamento financeiro',
+    items: [
+      { to: '/planejamento', label: 'Plan. Financeiro',         icon: CalculatorIcon,           perfis: ['PO','Coordenador','Admin','Diretoria','Comercial','Financeiro','Leitura-Financeiro'] },
+      { to: '/aprovacao',    label: 'Aprovações & Baseline',    icon: ShieldCheckIcon,          perfis: ['PO','Coordenador','Admin','Diretoria','Leitura-Financeiro'], badge: 'aprovacao' },
+    ],
+  },
+  {
+    label: 'Acompanhamento',
+    items: [
+      { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO','Financeiro','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
+      { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
+      { to: '/relatorios-gerenciais', label: 'Relatórios Gerenciais',    icon: DocumentChartBarIcon,        perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
     ],
   },
   {
     label: 'Financeiro',
     items: [
-      { to: '/planejamento', label: 'Plan. Financeiro',         icon: CalculatorIcon,           perfis: ['PO','Coordenador','Admin','Diretoria','Comercial','Financeiro','Leitura-Financeiro'] },
-      { to: '/aprovacao',    label: 'Aprovações & Baseline',    icon: ShieldCheckIcon,          perfis: ['PO','Coordenador','Admin','Diretoria','Leitura-Financeiro'], badge: 'aprovacao' },
-      { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO','Financeiro','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
-      { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
       { to: '/dashboard-financeiro',  label: 'Dashboard Financeiro',     icon: PresentationChartLineIcon,   perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/baseline-real',         label: 'Baseline x Real',          icon: ScaleIcon,                   perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/relatorios-gerenciais', label: 'Relatórios Gerenciais',    icon: DocumentChartBarIcon,        perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
+      { to: '/baseline-real',         label: 'Previsto × recebido',      icon: ScaleIcon,                   perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
       { to: '/mudancas-de-data',      label: 'Mudanças de data',         icon: CalendarDaysIcon,            perfis: ['Financeiro','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
     ],
   },
   {
-    label: 'Operacional',
+    label: 'Comercial',
     items: [
       { to: '/terceirizados',  label: 'Terceirizados',          icon: UsersIcon,                perfis: ['PO','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
       { to: '/comercial',      label: 'Comercial / OPP',        icon: BuildingOffice2Icon,      perfis: ['Comercial','Financeiro','Admin','Diretoria','Leitura-Financeiro','Leitura-Comercial'] },
-      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro','Admin','Coordenador','Diretoria'] },
     ],
   },
   {
@@ -47,6 +61,7 @@ const NAV_GROUPS = [
       { to: '/alertas',        label: 'Central de Alertas',     icon: BellAlertIcon },
       { to: '/auditoria',      label: 'Auditoria',              icon: ClockIcon,                perfis: ['Admin','Diretoria'] },
       { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
+      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro','Admin','Coordenador','Diretoria'] },
       { to: '/configuracoes',  label: 'Configurações',          icon: Cog6ToothIcon,            perfis: ['Admin','Coordenador','Diretoria'] },
     ],
   },
@@ -55,7 +70,7 @@ const NAV_GROUPS = [
 const W_COLLAPSED = 68
 const W_EXPANDED  = 248
 
-export default function Sidebar() {
+export default function Sidebar({ modo = 'auto', onTrocarModo = () => {} }) {
   const { user } = useAuth()
   const { unreadCount } = useAlerts()
   const { isDark } = useTheme()
@@ -72,7 +87,10 @@ export default function Sidebar() {
     cardBorder: 'rgba(14,39,72,.07)', cardHover: 'rgba(14,39,72,.055)', thumb: '#D8E4EE', thumbHover: '#B7C9DC',
     activeText: '#00879A', shadow: 'rgba(14,39,72,.12)',
   }
-  const [expanded, setExpanded] = useState(false)
+  const [hover, setHover] = useState(false)
+  // modo: 'auto' abre ao passar o mouse; 'aberta' fica sempre aberta; 'recolhida' nunca abre sozinha
+  const expanded = modo === 'aberta' || (modo === 'auto' && hover)
+  const setExpanded = setHover
   const [showSenhaModal, setShowSenhaModal] = useState(false)
   const [senhaForm, setSenhaForm] = useState({ senhaAtual: '', novaSenha: '', confirmar: '' })
   const [salvandoSenha, setSalvandoSenha] = useState(false)
@@ -109,7 +127,7 @@ export default function Sidebar() {
         .par-user-card:hover { background:${S.cardHover} !important; border-color:${S.cardBorder} !important; }
       `}</style>
 
-      {expanded && <div onClick={() => setExpanded(false)} style={{ position:'fixed', inset:0, zIndex:9 }} />}
+      {expanded && modo === 'auto' && <div onClick={() => setExpanded(false)} style={{ position:'fixed', inset:0, zIndex:9 }} />}
 
       <aside
         onMouseEnter={() => setExpanded(true)}
@@ -146,6 +164,21 @@ export default function Sidebar() {
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={onTrocarModo}
+          title={modo === 'auto' ? 'Fixar aberta' : modo === 'aberta' ? 'Fixar recolhida' : 'Voltar ao automático (abre ao passar o mouse)'}
+          style={{
+            alignSelf:'center', marginBottom:6, border:`1px solid ${S.border}`, background:'transparent', color:S.muted,
+            borderRadius:8, fontSize:9.5, fontWeight:700, padding:'3px 8px', cursor:'pointer', whiteSpace:'nowrap', overflow:'hidden',
+            maxWidth: expanded ? 200 : 52,
+          }}
+        >
+          {expanded
+            ? (modo === 'auto' ? 'Menu: automático' : modo === 'aberta' ? 'Menu: fixo aberto' : 'Menu: fixo recolhido')
+            : (modo === 'auto' ? 'auto' : modo === 'aberta' ? 'aberto' : 'fixo')}
+        </button>
+
         {/* Divider */}
         <div style={{ height:1, background:`linear-gradient(90deg,transparent,${S.divider},transparent)`, margin:'0 14px 10px', flexShrink:0 }} />
 
@@ -156,7 +189,7 @@ export default function Sidebar() {
               {/* Group label */}
               <div style={{
                 fontSize:9, fontWeight:800, color:S.faint, textTransform:'uppercase',
-                letterSpacing:'.13em', padding: gi === 0 ? '2px 10px 6px' : '10px 10px 6px',
+                letterSpacing:'.13em', padding: gi === 0 ? '0 10px' : '10px 10px 6px', height: group.label ? undefined : 0, overflow: 'hidden',
                 opacity: expanded ? 1 : 0, transition:'opacity .18s',
                 whiteSpace:'nowrap', pointerEvents:'none',
               }}>{group.label}</div>
@@ -166,7 +199,7 @@ export default function Sidebar() {
                   key={item.to}
                   to={item.to}
                   title={!expanded ? item.label : undefined}
-                  onClick={() => setExpanded(false)}
+                  onClick={() => modo === 'auto' && setExpanded(false)}
                   className="par-link"
                   style={({ isActive }) => ({
                     background: isActive
