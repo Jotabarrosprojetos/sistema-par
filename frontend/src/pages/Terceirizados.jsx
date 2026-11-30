@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState, useCallback, useMemo } from 'react'
 import { toast } from 'react-hot-toast'
-import { PlusIcon, TrashIcon, ArrowPathIcon, UsersIcon, DocumentIcon, LinkIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, TrashIcon, ArrowPathIcon, UsersIcon, DocumentIcon, LinkIcon, XMarkIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
+import * as XLSX from 'xlsx'
+import { valoresDaLinha, ehConcluidoEPago, ehCancelado, linkTarefaClickUp, nomeResponsavel, somarLinhas } from '../utils/terceirizadosRegras'
 import api from '../utils/api'
 import { formatDate, formatBRL, parseBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
@@ -57,6 +59,30 @@ function getEtapaKey(etapa) {
 
 const SETORES_PAR = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
 
+function linhasParaExportar(linhas) {
+  return linhas.map(t => {
+    const v = valoresDaLinha(t)
+    return {
+      'Projeto': t.nomeProjeto || '',
+      'Cliente': t.Cliente || '',
+      'Fornecedor': t.Fornecedor || '',
+      'Responsável': nomeResponsavel(t.Responsavel),
+      'Serviço': t.Descricao_Servico || t.Servico || '',
+      'Vencimento': formatDate(t.Data_Vencimento) === '—' ? '' : formatDate(t.Data_Vencimento),
+      'Valor contratado': v.contratado,
+      'Valor pago': v.pago,
+      'Saldo': v.saldo,
+      'Setor': t.Setor || '',
+      'Status (ClickUp)': t.Status_ClickUp || '',
+      'Tarefa no ClickUp': linkTarefaClickUp(t),
+    }
+  })
+}
+
+function escaparHtml(x) {
+  return String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 export default function Terceirizados() {
   const { isDark } = useTheme()
   const T = {
@@ -83,6 +109,7 @@ export default function Terceirizados() {
   const [filtroVencimentoAte, setFiltroVencimentoAte] = useState('')
   const [filtroEtapa, setFiltroEtapa] = useState('')
   const [filtroStatusClickUp, setFiltroStatusClickUp] = useState('')
+  const [mostrarConcluidosPagos, setMostrarConcluidosPagos] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -143,8 +170,51 @@ export default function Terceirizados() {
     if (filtroVencimentoAte && t.Data_Vencimento && t.Data_Vencimento > filtroVencimentoAte) return false
     if (filtroEtapa && getEtapaKey(t.Etapa_ClickUp) !== filtroEtapa) return false
     if (filtroStatusClickUp && (t.Status_ClickUp || '').toLowerCase() !== filtroStatusClickUp.toLowerCase()) return false
+    if (!mostrarConcluidosPagos && ehConcluidoEPago(t)) return false
     return true
-  }), [terceirizadosVisiveis, filtroSetor, filtroFornecedor, filtroCliente, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp])
+  }), [terceirizadosVisiveis, filtroSetor, filtroFornecedor, filtroCliente, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp, mostrarConcluidosPagos])
+
+  const qtdConcluidosPagosOcultos = useMemo(() =>
+    mostrarConcluidosPagos ? 0 : terceirizadosVisiveis.filter(ehConcluidoEPago).length,
+    [terceirizadosVisiveis, mostrarConcluidosPagos])
+
+  const totais = useMemo(() => somarLinhas(tercFiltrados), [tercFiltrados])
+
+  function exportarExcel() {
+    const dados = linhasParaExportar(tercFiltrados)
+    const total = {
+      'Projeto': 'TOTAL (filtrado)', 'Cliente': '', 'Fornecedor': '', 'Responsável': '', 'Serviço': '', 'Vencimento': '',
+      'Valor contratado': totais.contratado, 'Valor pago': totais.pago, 'Saldo': totais.saldo,
+      'Setor': '', 'Status (ClickUp)': '', 'Tarefa no ClickUp': '',
+    }
+    const ws = XLSX.utils.json_to_sheet([...dados, total])
+    ws['!cols'] = [30, 26, 26, 20, 40, 12, 16, 16, 16, 14, 24, 40].map(wch => ({ wch }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Terceirizados')
+    XLSX.writeFile(wb, `Terceirizados_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`)
+  }
+
+  function exportarPdf() {
+    const dados = linhasParaExportar(tercFiltrados)
+    const cols = Object.keys(dados[0] || { Projeto: '' })
+    const fmt = (c, v) => (typeof v === 'number' ? formatBRL(v) : escaparHtml(v))
+    const linhas = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${fmt(c, d[c])}</td>`).join('')}</tr>`).join('')
+    const filtros = [
+      filtroSetor && `Setor: ${filtroSetor}`, filtroFornecedor && `Fornecedor: ${filtroFornecedor}`, filtroCliente && `Cliente: ${filtroCliente}`,
+      filtroStatusClickUp && `Status: ${filtroStatusClickUp}`, !mostrarConcluidosPagos && 'sem concluídos e pagos',
+    ].filter(Boolean).join(' · ') || 'sem filtro'
+    const w = window.open('', '_blank')
+    if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
+    w.document.write(`<html><head><meta charset="utf-8"><title>Terceirizados</title><style>
+      body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#0F172A}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:#475569}
+      table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 5px;text-align:left}th{background:#F1F5F9}td.n{text-align:right;white-space:nowrap}
+      tfoot td{font-weight:700;background:#F1F5F9}@page{size:A4 landscape;margin:10mm}</style></head><body>
+      <h1>Serviços terceirizados</h1><p>${escaparHtml(filtros)} · ${tercFiltrados.length} registros · ${new Date().toLocaleDateString('pt-BR')}</p>
+      <table><thead><tr>${cols.map(c => `<th>${escaparHtml(c)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>
+      <tfoot><tr><td colspan="6">TOTAL (filtrado)</td><td class="n">${formatBRL(totais.contratado)}</td><td class="n">${formatBRL(totais.pago)}</td><td class="n">${formatBRL(totais.saldo)}</td><td colspan="3"></td></tr></tfoot></table>
+      <script>window.onload=function(){window.print()}<\/script></body></html>`)
+    w.document.close()
+  }
 
   function selecionarEtapaStatus(etapaKey, status) {
     if (filtroEtapa === etapaKey && filtroStatusClickUp === status) {
@@ -177,6 +247,7 @@ export default function Terceirizados() {
 
   const ativoEtapaBadge = filtroEtapa || filtroStatusClickUp
   const temFiltroAtivo = filtroSetor || filtroFornecedor || filtroCliente || filtroVencimentoDe || filtroVencimentoAte || filtroStatusClickUp
+  const totalEhFiltrado = !!temFiltroAtivo || !!ativoEtapaBadge || filtroStatus !== '' || !mostrarConcluidosPagos
 
   return (
     <div style={{ padding: "28px 32px" }}>
@@ -189,7 +260,19 @@ export default function Terceirizados() {
           </div>
           <p style={{ margin: 0, fontSize: 13, color: T.text2 }}>{tercFiltrados.length} registros</p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button onClick={() => setMostrarConcluidosPagos(v => !v)} title="Concluídos no ClickUp e já pagos por inteiro ficam escondidos; com saldo, aparecem sempre"
+            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: mostrarConcluidosPagos ? '#ECFDF5' : T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            {mostrarConcluidosPagos ? 'Ocultar concluídos e pagos' : `Mostrar concluídos e pagos${qtdConcluidosPagosOcultos ? ` (${qtdConcluidosPagosOcultos})` : ''}`}
+          </button>
+          <button onClick={exportarExcel} disabled={!tercFiltrados.length}
+            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            <ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel
+          </button>
+          <button onClick={exportarPdf} disabled={!tercFiltrados.length}
+            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            <PrinterIcon style={{ width: 15, height: 15 }} /> PDF
+          </button>
           <button onClick={load} style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
             <ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar
           </button>
@@ -343,14 +426,15 @@ export default function Terceirizados() {
                     { h: "Projeto",         align: "left"   },
                     { h: "Cliente",         align: "left"   },
                     { h: "Fornecedor",      align: "left"   },
+                    { h: "Responsável",     align: "left"   },
                     { h: "Serviço",         align: "left"   },
                     { h: "Vencimento",      align: "center" },
                     { h: "Valor Cont.",     align: "right"  },
-                    { h: "Valor Liquid.",   align: "right"  },
+                    { h: "Valor pago",      align: "right"  },
                     { h: "Saldo",           align: "right"  },
                     { h: "Setor",           align: "center" },
                     { h: "Status",          align: "center" },
-                    { h: "Doc.",            align: "center" },
+                    { h: "Tarefa",          align: "center" },
                   ].map(({ h, align }) => (
                     <th key={h} style={{ padding: "12px 14px", fontSize: 11, fontWeight: 700, color: T.text2, textAlign: align, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: `1px solid ${T.border}` }}>{h}</th>
                   ))}
@@ -359,17 +443,16 @@ export default function Terceirizados() {
               <tbody>
                 {tercFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={11} style={{ textAlign: "center", padding: 48, color: T.text2, fontSize: 13 }}>
+                    <td colSpan={12} style={{ textAlign: "center", padding: 48, color: T.text2, fontSize: 13 }}>
                       <UsersIcon style={{ width: 36, height: 36, margin: "0 auto 10px", opacity: 0.3 }} />
                       <div>Nenhum registro encontrado</div>
                     </td>
                   </tr>
                 ) : tercFiltrados.map(t => {
-                  const valorC = parseBRL(t.Valor_Contratado || 0)
-                  const valorL = parseBRL(t.Valor_Liquidado || 0)
-                  const saldo  = parseBRL(t.Saldo ?? (valorC - valorL))
+                  const { contratado: valorC, pago: valorL, saldo } = valoresDaLinha(t)
                   const saldoNeg = saldo < 0
-                  const sCUp = t.Status_ClickUp || t.Status || ''
+                  // Só o status do ClickUp: o rótulo "Confirmado" era derivado pelo Par e não existe lá (decisão de 30/11).
+                  const sCUp = t.Status_ClickUp || ''
                   const sSt = statusStyle(sCUp)
                   const ek = getEtapaKey(t.Etapa_ClickUp)
                   const etapaCfg = ETAPAS.find(e => e.key === ek)
@@ -403,6 +486,11 @@ export default function Terceirizados() {
                           {t.Fornecedor || <span style={{ color: "#CBD5E1" }}>—</span>}
                         </div>
                         {t.CNPJ_CPF && <div style={{ fontSize: 11, color: "#94A3B8" }}>{t.CNPJ_CPF}</div>}
+                      </td>
+
+                      {/* Responsável */}
+                      <td style={{ padding: "11px 14px", fontSize: 12, color: T.text1, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }} title={nomeResponsavel(t.Responsavel)}>
+                        {nomeResponsavel(t.Responsavel) || <span style={{ color: "#CBD5E1" }}>—</span>}
                       </td>
 
                       {/* Serviço */}
@@ -457,8 +545,8 @@ export default function Terceirizados() {
 
                       {/* Doc */}
                       <td style={{ padding: "11px 14px", textAlign: "center" }}>
-                        {t.Link_Contrato ? (
-                          <a href={t.Link_Contrato} target="_blank" rel="noopener noreferrer" title="Ver documento" style={{ color: "#7C3AED", display: "inline-flex", alignItems: "center" }}>
+                        {linkTarefaClickUp(t) ? (
+                          <a href={linkTarefaClickUp(t)} target="_blank" rel="noopener noreferrer" title="Abrir a tarefa no ClickUp" style={{ color: "#7C3AED", display: "inline-flex", alignItems: "center" }}>
                             <DocumentIcon style={{ width: 16, height: 16 }} />
                           </a>
                         ) : <span style={{ color: "#E2E8F0" }}>—</span>}
@@ -468,6 +556,20 @@ export default function Terceirizados() {
                   )
                 })}
               </tbody>
+              {tercFiltrados.length > 0 && (
+                <tfoot>
+                  <tr style={{ background: T.cardAlt, borderTop: `2px solid ${T.border}` }}>
+                    <td colSpan={6} style={{ padding: "12px 14px", fontSize: 12, fontWeight: 800, color: T.text1 }}>
+                      {totalEhFiltrado ? 'Total (filtrado)' : 'Total'} · {totais.linhas} registros
+                      {totais.canceladosFora > 0 && <span style={{ fontWeight: 600, color: T.text2 }}> · {totais.canceladosFora} cancelado(s) fora da soma</span>}
+                    </td>
+                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: T.text1 }}>{formatBRL(totais.contratado)}</td>
+                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: "#15803D" }}>{formatBRL(totais.pago)}</td>
+                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: T.text1 }}>{formatBRL(totais.saldo)}</td>
+                    <td colSpan={3} />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         </div>
