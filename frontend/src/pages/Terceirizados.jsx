@@ -110,6 +110,7 @@ export default function Terceirizados() {
   const [filtroEtapa, setFiltroEtapa] = useState('')
   const [filtroStatusClickUp, setFiltroStatusClickUp] = useState('')
   const [mostrarConcluidosPagos, setMostrarConcluidosPagos] = useState(false)
+  const [sincronizando, setSincronizando] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -128,6 +129,18 @@ export default function Terceirizados() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // Traz do ClickUp responsável, fornecedor e status (o botão ficava na aba interna do Comercial, que saiu).
+  async function sincronizarClickUp() {
+    setSincronizando(true)
+    try {
+      const res = await api.post('/clickup/sync-terceirizados')
+      toast.success(res.data?.message || 'Sincronização concluída')
+      await load()
+    } catch (e) {
+      toast.error(e.response?.status === 403 ? 'Seu perfil não pode sincronizar com o ClickUp.' : 'Erro ao sincronizar com o ClickUp')
+    } finally { setSincronizando(false) }
+  }
 
   // Terceirizados arquivados no ClickUp (status "Arquivada" na lista de
   // Solicitação) não representam demanda real nenhuma — são pedidos que
@@ -272,6 +285,10 @@ export default function Terceirizados() {
           <button onClick={exportarPdf} disabled={!tercFiltrados.length}
             style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
             <PrinterIcon style={{ width: 15, height: 15 }} /> PDF
+          </button>
+          <button onClick={sincronizarClickUp} disabled={sincronizando} title="Busca no ClickUp responsável, fornecedor e status"
+            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: sincronizando ? "wait" : "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            <ArrowPathIcon style={{ width: 15, height: 15, animation: sincronizando ? "spin 1s linear infinite" : "none" }} /> {sincronizando ? "Sincronizando..." : "Sincronizar ClickUp"}
           </button>
           <button onClick={load} style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
             <ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar
