@@ -1,6 +1,8 @@
-﻿import { useState, useEffect, useCallback, useMemo } from "react"
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { toast } from "react-hot-toast"
-import { ArrowPathIcon, XMarkIcon, BuildingOffice2Icon, BanknotesIcon, FolderIcon } from "@heroicons/react/24/outline"
+import { ArrowPathIcon, XMarkIcon, BuildingOffice2Icon, BanknotesIcon, FolderIcon, ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline"
+import * as XLSX from "xlsx"
+import { mascararDocumento } from "../utils/mascaraDocumento"
 import api from "../utils/api"
 import { useAuth } from "../contexts/AuthContext"
 import { parseDinheiro } from '../utils/dinheiro'
@@ -18,7 +20,7 @@ function Chip({ label, active, onClick }) {
   )
 }
 
-function StatCard({ label, value, color = "#7C3AED" }) {
+function StatCard({ label, value, color = "#7C3AED" }) { // mantido para uso futuro nos totais
   return (
     <div style={{ background: "#fff", borderRadius: 12, padding: "16px 20px", border: "1px solid #E2E8F0", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 6 }}>{label}</div>
@@ -27,29 +29,21 @@ function StatCard({ label, value, color = "#7C3AED" }) {
   )
 }
 
-const STATUS_TERC_WORKFLOW = ["Backlog", "Autorizado", "Em Negociação", "Ordem de Compra", "Em Andamento", "Análise Técnica", "Aguardando Aprovação Externa", "Contas a Pagar", "Concluído", "Solicitado", "Confirmado", "Entregue", "Cancelado"]
-
 export default function Comercial() {
   const { user } = useAuth()
-  const podeVerTerceirizados = user?.perfil !== "Leitura-Comercial"
   const [clientes, setClientes] = useState([])
-  const [terceirizados, setTerceirizados] = useState([])
   const [loading, setLoading] = useState(true)
-  const [loadingTerc, setLoadingTerc] = useState(false)
   const [syncLoading, setSyncLoading] = useState(false)
-  const [aba, setAba] = useState("clientes")
   const [clienteSelecionado, setClienteSelecionado] = useState(null)
   const [detalhe, setDetalhe] = useState(null)
   const [detalheLoading, setDetalheLoading] = useState(false)
 
   // Clientes filters
   const [busca, setBusca] = useState("")
-  const [filtroSituacao, setFiltroSituacao] = useState("")
+  const [filtroSituacao, setFiltroSituacao] = useState("Ativo")
   const [filtroTipo, setFiltroTipo] = useState("")
 
-  // Terceirizados filters
-  const [buscaTerc, setBuscaTerc] = useState("")
-  const [filtroStatusTerc, setFiltroStatusTerc] = useState("")
+  const padraoAplicado = useRef(false)
 
   const carregarClientes = useCallback(async () => {
     setLoading(true)
@@ -57,23 +51,18 @@ export default function Comercial() {
       const r = await api.get("/opp/clientes")
       const lista = Array.isArray(r.data) ? r.data : r.data?.data || []
       setClientes(lista)
+      // Padrão de abertura: Ativo + Fornecedor (decisão de 30/11), só se a base tiver esse tipo
+      if (!padraoAplicado.current) {
+        padraoAplicado.current = true
+        const tipos = new Set(lista.map(c => c.tipo_cadastro).filter(Boolean))
+        const forn = [...tipos].find(t => String(t).toLowerCase() === "fornecedor")
+        if (forn) setFiltroTipo(forn)
+      }
     } catch { toast.error("Erro ao carregar clientes OPP") }
     finally { setLoading(false) }
   }, [])
 
-  const carregarTerceirizados = useCallback(async () => {
-    setLoadingTerc(true)
-    try {
-      const r = await api.get("/terceirizados")
-      setTerceirizados(r.data?.terceirizados || r.data || [])
-    } catch { toast.error("Erro ao carregar terceirizados") }
-    finally { setLoadingTerc(false) }
-  }, [])
-
   useEffect(() => { carregarClientes() }, [carregarClientes])
-  useEffect(() => { if (aba === "terceirizados") carregarTerceirizados() }, [aba, carregarTerceirizados])
-
-  const [syncTercLoading, setSyncTercLoading] = useState(false)
 
   async function syncOPP() {
     setSyncLoading(true)
@@ -82,16 +71,6 @@ export default function Comercial() {
       toast.success(`Sync concluido: ${res.data.totalReceitas || 0} receitas, ${res.data.totalDespesas || 0} despesas`)
     } catch { toast.error("Erro ao sincronizar OPP") }
     finally { setSyncLoading(false) }
-  }
-
-  async function syncTerceirizados() {
-    setSyncTercLoading(true)
-    try {
-      const res = await api.post("/clickup/sync-terceirizados")
-      toast.success(res.data.message)
-      await carregarTerceirizados()
-    } catch { toast.error("Erro ao sincronizar terceirizados") }
-    finally { setSyncTercLoading(false) }
   }
 
   const tiposCadastro = useMemo(() => [...new Set(clientes.map(c => c.tipo_cadastro).filter(Boolean))].sort(), [clientes])
@@ -104,20 +83,48 @@ export default function Comercial() {
     return matchBusca && matchSituacao && matchTipo
   }), [clientes, busca, filtroSituacao, filtroTipo])
 
-  const tercFiltrados = useMemo(() => terceirizados.filter(t => {
-    const q = buscaTerc.toLowerCase()
-    const matchBusca = !q || (t.nomeProjeto || "").toLowerCase().includes(q) || (t.Fornecedor || "").toLowerCase().includes(q) || (t.Descricao_Servico || "").toLowerCase().includes(q)
-    const matchStatus = !filtroStatusTerc || t.Status === filtroStatusTerc
-    return matchBusca && matchStatus
-  }), [terceirizados, buscaTerc, filtroStatusTerc])
-
-  const statusTercOptions = useMemo(() => {
-    const presentes = [...new Set(terceirizados.map(t => t.Status).filter(Boolean))]
-    return STATUS_TERC_WORKFLOW.filter(s => presentes.includes(s)).concat(presentes.filter(s => !STATUS_TERC_WORKFLOW.includes(s)))
-  }, [terceirizados])
-  const statusTercCount = (status) => terceirizados.filter(t => t.Status === status).length
   const hasClienteFilters = busca || filtroSituacao || filtroTipo
-  const hasTercFilters = buscaTerc || filtroStatusTerc
+
+  function linhasExport() {
+    return clientesFiltrados.map(c => ({
+      "Razão social": c.razao_cliente || "",
+      "Fantasia": c.fantasia_cliente || "",
+      "CNPJ/CPF": mascararDocumento(c.cnpj_cliente || c.cpf_cliente),
+      "Tipo": c.tipo_cadastro || "",
+      "Situação": c.situacao_cliente || "",
+      "Contato": c.contato_cliente || c.email_cliente || "",
+      "Telefone": c.fone_cliente || c.celular_cliente || c.telefone_cliente || "",
+      "Cidade/UF": [c.cidade_cliente, c.uf_cliente].filter(Boolean).join("/"),
+    }))
+  }
+
+  function descricaoFiltro() {
+    return [filtroSituacao && `Situação: ${filtroSituacao}`, filtroTipo && `Tipo: ${filtroTipo}`, busca && `Busca: ${busca}`].filter(Boolean).join(" · ") || "sem filtro"
+  }
+
+  function exportarExcel() {
+    const ws = XLSX.utils.json_to_sheet(linhasExport())
+    ws["!cols"] = [40, 30, 20, 16, 12, 30, 18, 24].map(wch => ({ wch }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, "Fornecedores e clientes")
+    XLSX.writeFile(wb, `Fornecedores_e_clientes_OPP_${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.xlsx`)
+  }
+
+  function exportarPdf() {
+    const dados = linhasExport()
+    const cols = Object.keys(dados[0] || { "Razão social": "" })
+    const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    const linhas = dados.map(d => `<tr>${cols.map(c => `<td>${esc(d[c])}</td>`).join("")}</tr>`).join("")
+    const w = window.open("", "_blank")
+    if (!w) { toast.error("O navegador bloqueou a janela. Libere pop-ups para este site."); return }
+    w.document.write(`<html><head><meta charset="utf-8"><title>Fornecedores e clientes (OPP)</title><style>
+      body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#0F172A}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:#475569}
+      table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 5px;text-align:left}th{background:#F1F5F9}@page{size:A4 landscape;margin:10mm}</style></head><body>
+      <h1>Fornecedores e clientes (OPP)</h1><p>${esc(descricaoFiltro())} · ${dados.length} registros · CPF mascarado · ${new Date().toLocaleDateString("pt-BR")}</p>
+      <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${linhas}</tbody></table>
+      <script>window.onload=function(){window.print()}<\/script></body></html>`)
+    w.document.close()
+  }
 
   async function abrirDetalhe(cliente) {
     setClienteSelecionado(cliente)
@@ -160,30 +167,25 @@ export default function Comercial() {
       {/* Header */}
       <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#0F172A" }}>Comercial / OPP</h1>
-          <p style={{ margin: "6px 0 0", fontSize: 13, color: "#64748B" }}>Clientes e demandas de terceirizacao</p>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#0F172A" }}>Fornecedores e clientes (OPP)</h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13, color: "#64748B" }}>Cadastro do OPP. As demandas de terceirização estão em Comercial &gt; Terceirizados.</p>
         </div>
+        <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={exportarExcel} disabled={!clientesFiltrados.length} style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+          <ArrowDownTrayIcon style={{ width: 16, height: 16 }} /> Excel
+        </button>
+        <button onClick={exportarPdf} disabled={!clientesFiltrados.length} style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+          <PrinterIcon style={{ width: 16, height: 16 }} /> PDF
+        </button>
         <button onClick={syncOPP} disabled={syncLoading} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: syncLoading ? "wait" : "pointer" }}>
           <ArrowPathIcon style={{ width: 16, height: 16, animation: syncLoading ? "spin 1s linear infinite" : "none" }} />
           {syncLoading ? "Sincronizando..." : "Sync OPP"}
         </button>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: "flex", gap: 4, background: "#F1F5F9", borderRadius: 10, padding: 4, width: "fit-content", marginBottom: 20 }}>
-        {[{ key: "clientes", label: "Clientes OPP" }, podeVerTerceirizados && { key: "terceirizados", label: "Demandas de Terceirizacao" }].filter(Boolean).map(tab => (
-          <button key={tab.key} onClick={() => setAba(tab.key)} style={{
-            padding: "8px 20px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 13,
-            background: aba === tab.key ? "#fff" : "transparent",
-            color: aba === tab.key ? "#7C3AED" : "#64748B",
-            boxShadow: aba === tab.key ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
-            transition: "all 0.18s",
-          }}>{tab.label}</button>
-        ))}
+        </div>
       </div>
 
       {/* CLIENTES TAB */}
-      {aba === "clientes" && (
+      {(
         <>
           {/* Search & Filters */}
           <div style={{ background: "#fff", borderRadius: 14, padding: "16px 20px", border: "1px solid #E2E8F0", marginBottom: 16 }}>
@@ -219,7 +221,7 @@ export default function Comercial() {
                 <table style={{ width: "100%", borderCollapse: "collapse" }}>
                   <thead>
                     <tr style={{ background: "#F8FAFC" }}>
-                      {["Razao Social", "Fantasia", "Tipo", "Situacao", "Contato", "Cidade/UF"].map(h => (
+                      {["Razão social", "Fantasia", "Tipo", "Situação", "Contato", "Cidade/UF"].map(h => (
                         <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
                       ))}
                     </tr>
@@ -252,83 +254,6 @@ export default function Comercial() {
                   </tbody>
                 </table>
                 {clientesFiltrados.length > 100 && <div style={{ padding: "12px 20px", fontSize: 12, color: "#94A3B8" }}>Exibindo 100 de {clientesFiltrados.length} clientes</div>}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* TERCEIRIZADOS TAB */}
-      {aba === "terceirizados" && (
-        <>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-            <button onClick={syncTerceirizados} disabled={syncTercLoading} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: syncTercLoading ? "wait" : "pointer" }}>
-              <ArrowPathIcon style={{ width: 15, height: 15, animation: syncTercLoading ? "spin 1s linear infinite" : "none" }} />
-              {syncTercLoading ? "Sincronizando..." : "Sync Terceirizados"}
-            </button>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(statusTercOptions.length, 5)},1fr)`, gap: 12, marginBottom: 16 }}>
-            {statusTercOptions.map(s => {
-              const color = s === "Cancelado" ? "#DC2626" : s === "Concluído" || s === "Entregue" ? "#15803D" : s === "Em Andamento" || s === "Confirmado" ? "#2563EB" : s === "Contas a Pagar" ? "#D97706" : "#64748B"
-              return <StatCard key={s} label={s} value={statusTercCount(s)} color={color} />
-            })}
-          </div>
-
-          {/* Terceirizados Filters */}
-          <div style={{ background: "#fff", borderRadius: 14, padding: "16px 20px", border: "1px solid #E2E8F0", marginBottom: 16 }}>
-            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-              <div style={{ flex: 1, position: "relative" }}>
-                <svg style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", width: 15, height: 15, color: "#94A3B8" }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <input value={buscaTerc} onChange={e => setBuscaTerc(e.target.value)} placeholder="Buscar por projeto, fornecedor ou servico..." style={{ width: "100%", padding: "9px 12px 9px 34px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 13, color: "#0F172A", fontFamily: "inherit", outline: "none", background: "#F8FAFC", boxSizing: "border-box" }} />
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#94A3B8", marginRight: 2 }}>STATUS:</span>
-              <Chip label="Todos" active={!filtroStatusTerc} onClick={() => setFiltroStatusTerc("")} />
-              {statusTercOptions.map(s => <Chip key={s} label={s} active={filtroStatusTerc === s} onClick={() => setFiltroStatusTerc(filtroStatusTerc === s ? "" : s)} />)}
-              {hasTercFilters && (
-                <button onClick={() => { setBuscaTerc(""); setFiltroStatusTerc("") }} style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: "#DC2626", background: "none", border: "none", cursor: "pointer" }}>✕ Limpar</button>
-              )}
-              <span style={{ marginLeft: "auto", fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>{tercFiltrados.length} de {terceirizados.length}</span>
-            </div>
-          </div>
-
-          <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #E2E8F0", overflow: "hidden" }}>
-            {loadingTerc ? (
-              <div style={{ padding: 48, textAlign: "center", color: "#94A3B8" }}>Carregando demandas...</div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr style={{ background: "#F8FAFC" }}>
-                      {["Setor", "Projeto", "Serviço", "Fornecedor", "Responsável", "Valor", "Status"].map(h => (
-                        <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tercFiltrados.length === 0 ? (
-                      <tr><td colSpan={7} style={{ padding: "48px 0", textAlign: "center", color: "#94A3B8" }}>Nenhuma demanda encontrada</td></tr>
-                    ) : tercFiltrados.map((t, i) => (
-                      <tr key={i} style={{ borderTop: "1px solid #F1F5F9" }}>
-                        <td style={{ padding: "12px 16px", fontSize: 11, fontWeight: 700, color: "#7C3AED" }}>
-                          {/^(ARQ|INF|SAN)/i.test(t.nomeProjeto || '') ? (t.nomeProjeto || '').match(/^(ARQ|INF|SAN)/i)?.[0].toUpperCase() : "—"}
-                        </td>
-                        <td style={{ padding: "12px 16px", fontSize: 12, fontWeight: 700, color: "#0F172A", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.nomeProjeto}>{t.nomeProjeto || t.ID_Projeto || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 12, color: "#475569", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.Descricao_Servico}>{t.Descricao_Servico || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#334155" }}>{t.Fornecedor || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569" }}>{t.Responsavel || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, fontWeight: 700, color: "#7C3AED" }}>{fmt(t.Valor_Contratado || t.Valor_Estimado)}</td>
-                        <td style={{ padding: "12px 16px" }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
-                            background: ["Concluído","Entregue"].includes(t.Status) ? "#DCFCE7" : t.Status === "Cancelado" ? "#FEE2E2" : ["Backlog","Solicitado"].includes(t.Status) ? "#FEF3C7" : ["Em Andamento","Confirmado"].includes(t.Status) ? "#DBEAFE" : t.Status === "Contas a Pagar" ? "#FEF9C3" : "#EEF2FF",
-                            color: ["Concluído","Entregue"].includes(t.Status) ? "#15803D" : t.Status === "Cancelado" ? "#DC2626" : ["Backlog","Solicitado"].includes(t.Status) ? "#D97706" : ["Em Andamento","Confirmado"].includes(t.Status) ? "#1D4ED8" : t.Status === "Contas a Pagar" ? "#854D0E" : "#4338CA"
-                          }}>{t.Status || "—"}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
             )}
           </div>
