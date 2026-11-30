@@ -156,3 +156,15 @@ test('todo arquivo de rota, exceto auth e o webhook, usa authMiddleware', () => 
     assert.match(ler(f), /authMiddleware/, f);
   }
 });
+
+test('aprovar e rejeitar planejamento: Comercial fora (decisao de 30/11), PO, Financeiro, Coordenador e Diretoria dentro', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const linhas = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8').split('\n');
+  for (const rota of ["'/:id/aprovar'", "'/:id/rejeitar'"]) {
+    const l = linhas.find((x) => x.includes(`router.post(${rota}`));
+    assert.ok(l, rota);
+    assert.equal(l.includes("'Comercial'"), false, rota + ' nao deve incluir Comercial');
+    for (const p of ['PO', 'Financeiro', 'Coordenador', 'Diretoria']) assert.ok(l.includes(`'${p}'`), `${rota} deve incluir ${p}`);
+  }
+});

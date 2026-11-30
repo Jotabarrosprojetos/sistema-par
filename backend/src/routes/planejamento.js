@@ -825,10 +825,10 @@ async function handleAprovar(req, res, next, acaoForced) {
 }
 
 // POST /api/planejamento/:id/aprovar — aprova um planejamento
-router.post('/:id/aprovar', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), (req, res, next) => handleAprovar(req, res, next, 'aprovar'));
+router.post('/:id/aprovar', authMiddleware, authorize('PO','Financeiro','Coordenador','Diretoria'), (req, res, next) => handleAprovar(req, res, next, 'aprovar'));
 
 // POST /api/planejamento/:id/rejeitar — rejeita um planejamento
-router.post('/:id/rejeitar', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), (req, res, next) => handleAprovar(req, res, next, 'rejeitar'));
+router.post('/:id/rejeitar', authMiddleware, authorize('PO','Financeiro','Coordenador','Diretoria'), (req, res, next) => handleAprovar(req, res, next, 'rejeitar'));
 
 // GET /api/planejamento/pendentes — planejamentos aguardando aprovação
 router.get('/pendentes/lista', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {

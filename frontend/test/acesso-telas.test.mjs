@@ -40,3 +40,10 @@ test('telas fora da lista ficam abertas a quem está logado', () => {
 test('Admin abre todas as telas da lista', () => {
   for (const c of Object.keys(ACESSO_TELAS)) assert.equal(perfilPodeAbrir('Admin', c), true, c)
 })
+
+test('Coordenador e Financeiro abrem Vincular OS (decisão de 30/11); Comercial e PO não', () => {
+  assert.equal(perfilPodeAbrir('Coordenador', '/vincular-os'), true)
+  assert.equal(perfilPodeAbrir('Financeiro', '/vincular-os'), true)
+  assert.equal(perfilPodeAbrir('Comercial', '/vincular-os'), false)
+  assert.equal(perfilPodeAbrir('PO', '/vincular-os'), false)
+})

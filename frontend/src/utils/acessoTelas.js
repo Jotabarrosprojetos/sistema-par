@@ -16,7 +16,7 @@ export const ACESSO_TELAS = {
   '/comercial': ['Comercial', 'Financeiro', 'Admin', 'Diretoria', 'Leitura-Financeiro', 'Leitura-Comercial'],
   '/importacao-opp': ['Financeiro', 'Admin', 'Coordenador', 'Diretoria'],
   '/auditoria': ['Admin', 'Diretoria'],
-  '/vincular-os': ['Admin', 'Diretoria'],
+  '/vincular-os': ['Financeiro', 'Coordenador', 'Admin', 'Diretoria'],
   '/configuracoes': ['Admin', 'Coordenador', 'Diretoria'],
 }
 
