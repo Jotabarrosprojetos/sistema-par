@@ -1,5 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { COMISSAO_FIXA_PERC } = require('../utils/regrasAprovacao');
 const { lancamentoDoCentroDeCusto } = require('../utils/centroCusto');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true'
@@ -147,7 +148,7 @@ router.get('/:idProjeto', async (req, res, next) => {
       const valorContrato = pBROpp(baseline.valorContrato || plano?.Valor_Contrato || projeto?.Valor_Global || 0);
       const impostosPerc  = parseFloat(baseline.impostosPerc || 16.33) / 100;
       const taxaAdmPerc   = parseFloat(baseline.taxaAdmPerc  || 12)    / 100;
-      const comissaoPerc  = parseFloat(baseline.comissaoPerc || 7.5)   / 100;
+      const comissaoPerc  = COMISSAO_FIXA_PERC / 100;
 
       planejado.receitas              = valorContrato;
       planejado.impostos              = valorContrato * impostosPerc;

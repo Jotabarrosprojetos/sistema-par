@@ -24,7 +24,7 @@ test('dadosSeguros descarta _autorizacaoTeto e _baseline do cliente e preserva o
 });
 
 test('dadosSeguros aguenta Dados_JSON inválido e corpo vazio', () => {
-  assert.deepStrictEqual(dadosSeguros(undefined, { Dados_JSON: '{quebrado' }), {});
+  assert.deepStrictEqual(dadosSeguros(undefined, { Dados_JSON: '{quebrado' }), { comissaoPerc: 7.5 });
 });
 
 test('quem criou o plano não o aprova, salvo Diretoria ou Admin cadastrado', () => {
@@ -78,4 +78,17 @@ test('/aprovar recusa plano sem centro de custo antes de qualquer outra regra de
   assert.ok(iCC > 0 && iAuto > 0, 'regras presentes');
   assert.ok(iCC < iAuto, 'centro de custo vem antes da auto-aprovação');
   assert.ok(src.includes("codigo: 'SEM_CENTRO_DE_CUSTO'"));
+});
+
+test('a comissão é fixa em 7,5%: dadosSeguros ignora o valor enviado e as rotas não leem mais a comissão gravada', () => {
+  const { COMISSAO_FIXA_PERC } = require('../src/utils/regrasAprovacao');
+  assert.equal(COMISSAO_FIXA_PERC, 7.5);
+  for (const enviado of [75, '75', 0, 100, undefined, '7,5']) {
+    assert.equal(dadosSeguros({ idProjeto: 'p', comissaoPerc: enviado }, null).comissaoPerc, 7.5, String(enviado));
+  }
+  const raiz = path.join(__dirname, '..', 'src', 'routes');
+  for (const arq of ['planejamento.js', 'extrato.js', 'relatorios.js']) {
+    const txt = fs.readFileSync(path.join(raiz, arq), 'utf8');
+    assert.doesNotMatch(txt, /dados\.comissaoPerc|baseline\.comissaoPerc|plan\.Comissao_Perc/, arq);
+  }
 });

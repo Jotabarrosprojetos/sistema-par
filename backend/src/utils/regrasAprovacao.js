@@ -21,8 +21,13 @@ function lerJson(texto) {
  * Dados que vão para Dados_JSON: o corpo do cliente sem os campos do servidor. `_baseline` é preservado do que já
  * estava gravado (se houver); `_autorizacaoTeto` não passa adiante, porque o plano editado precisa de nova aprovação.
  */
+// Comissão é regra fixa de 7,5% (3 diretores a 2%, PO 1%, líder técnico 0,5%), decisão do Beto em 30/11/2026.
+// O servidor grava sempre este valor: nenhum cliente, tela antiga ou chamada direta muda a comissão.
+const COMISSAO_FIXA_PERC = 7.5;
+
 function dadosSeguros(corpo, planoExistente) {
   const dados = { ...(corpo || {}) };
+  dados.comissaoPerc = COMISSAO_FIXA_PERC;
   delete dados._autorizacaoTeto;
   delete dados._baseline;
   const anterior = planoExistente ? lerJson(planoExistente.Dados_JSON) : {};
@@ -54,4 +59,4 @@ function temCentroDeCusto(plano) {
   return String(dados.idCentroCustoOpp == null ? '' : dados.idCentroCustoOpp).trim() !== '';
 }
 
-module.exports = { STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto };
+module.exports = { COMISSAO_FIXA_PERC, STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto };

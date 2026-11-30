@@ -2,7 +2,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
-const { statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
+const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
@@ -262,7 +262,7 @@ router.post('/migrar-baselines', authMiddleware, authorize('PO','Comercial','Fin
           valorContrato: parseBRLocal(dados.valorContrato || plan.Valor_Contrato || 0),
           impostosPerc: parseBRLocal(dados.impostosPerc || plan.Impostos_Perc || 16.33),
           taxaAdmPerc: parseBRLocal(dados.taxaAdmPerc || plan.Taxa_Adm_Perc || 12),
-          comissaoPerc: parseBRLocal(dados.comissaoPerc || plan.Comissao_Perc || 7.5),
+          comissaoPerc: COMISSAO_FIXA_PERC,
         };
         const historicoBaselines = dados._historicoBaselines || [];
         if (dados._baseline) historicoBaselines.push({ ...dados._baseline, arquivadoEm: new Date().toISOString() });
@@ -439,7 +439,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
       Valor_Contrato: formatarBR(parseBR(dados.valorContrato || 0)),
       Impostos_Perc: String(dados.impostosPerc || 16.33),
       Taxa_Adm_Perc: String(dados.taxaAdmPerc || 12),
-      Comissao_Perc: String(dados.comissaoPerc || 7.50),
+      Comissao_Perc: String(COMISSAO_FIXA_PERC),
       Data_Inicio_OS: dados.dataInicioOS || '',
       Data_OS_Externa: dados.dataOsExterna || '',
       Data_Entrega_Contrato: dados.dataEntregaContrato || '',
@@ -731,7 +731,7 @@ async function handleAprovar(req, res, next, acaoForced) {
             valorContrato: parseBRLocal(dados.valorContrato || plan.Valor_Contrato || 0),
             impostosPerc: parseBRLocal(dados.impostosPerc || plan.Impostos_Perc || 16.33),
             taxaAdmPerc: parseBRLocal(dados.taxaAdmPerc || plan.Taxa_Adm_Perc || 12),
-            comissaoPerc: parseBRLocal(dados.comissaoPerc || plan.Comissao_Perc || 7.5),
+            comissaoPerc: COMISSAO_FIXA_PERC,
           };
           const historicoBaselines = dados._historicoBaselines || [];
           if (dados._baseline) historicoBaselines.push({ ...dados._baseline, arquivadoEm: new Date().toISOString() });
@@ -978,7 +978,7 @@ router.post('/:id/baseline', authMiddleware, authorize('PO','Comercial','Finance
       valorContrato: parseBR(dados.valorContrato || plan.Valor_Contrato || 0),
       impostosPerc: parseBR(dados.impostosPerc || plan.Impostos_Perc || 16.33),
       taxaAdmPerc: parseBR(dados.taxaAdmPerc || plan.Taxa_Adm_Perc || 12),
-      comissaoPerc: parseBR(dados.comissaoPerc || plan.Comissao_Perc || 7.5),
+      comissaoPerc: COMISSAO_FIXA_PERC,
     };
 
     // ── Versionamento de Baseline ─────────────────────────────────────────────
@@ -1697,7 +1697,7 @@ router.post('/migrar-baselines-dup', authMiddleware, authorize('PO','Comercial',
           valorContrato: parseBRLocal(dados.valorContrato || plan.Valor_Contrato || 0),
           impostosPerc: parseBRLocal(dados.impostosPerc || plan.Impostos_Perc || 16.33),
           taxaAdmPerc: parseBRLocal(dados.taxaAdmPerc || plan.Taxa_Adm_Perc || 12),
-          comissaoPerc: parseBRLocal(dados.comissaoPerc || plan.Comissao_Perc || 7.5),
+          comissaoPerc: COMISSAO_FIXA_PERC,
         };
         const historicoBaselines = dados._historicoBaselines || [];
         if (dados._baseline) historicoBaselines.push({ ...dados._baseline, arquivadoEm: new Date().toISOString() });

@@ -1,5 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { COMISSAO_FIXA_PERC } = require('../utils/regrasAprovacao');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
@@ -79,7 +80,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
       ['Valor Total do Contrato', formatBRL(plan.Valor_Contrato)],
       ['Impostos %', formatPerc(plan.Impostos_Perc)],
       ['Taxa Adm %', formatPerc(plan.Taxa_Adm_Perc)],
-      ['Comissão %', formatPerc(plan.Comissao_Perc)],
+      ['Comissão %', formatPerc(COMISSAO_FIXA_PERC)],
       ['Data Início OS', plan.Data_Inicio_OS],
       ['Data Entrega Contrato', plan.Data_Entrega_Contrato],
       ['Data Entrega Planejada', plan.Data_Entrega_Planejada],
@@ -101,7 +102,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
     const V = pBR(plan.Valor_Contrato || 0);
     const ip = pBR(plan.Impostos_Perc || 16.33);
     const ta = pBR(plan.Taxa_Adm_Perc || 12);
-    const co = pBR(plan.Comissao_Perc || 7.5);
+    const co = COMISSAO_FIXA_PERC;
     const impostos = V * ip / 100;
     const taxaAdm = V * ta / 100;
     const comissao = V * co / 100;
@@ -242,7 +243,7 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
     const V = pBR(plan.Valor_Contrato || 0);
     const ip = pBR(plan.Impostos_Perc || 16.33);
     const ta = pBR(plan.Taxa_Adm_Perc || 12);
-    const co = pBR(plan.Comissao_Perc || 7.5);
+    const co = COMISSAO_FIXA_PERC;
     const impostos = V * ip / 100;
     const taxaAdm = V * ta / 100;
     const comissao = V * co / 100;
