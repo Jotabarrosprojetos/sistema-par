@@ -51,6 +51,7 @@ const NAV_GROUPS = [
   {
     label: 'Comercial',
     items: [
+      { to: '/terceirizados-dashboard', label: 'Dashboard de terceirizados', icon: PresentationChartLineIcon, perfis: ['PO','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
       { to: '/terceirizados',  label: 'Terceirizados',          icon: UsersIcon,                perfis: ['PO','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
       { to: '/comercial',      label: 'Fornecedores e clientes (OPP)', icon: BuildingOffice2Icon,      perfis: ['Comercial','Financeiro','Admin','Diretoria','Leitura-Financeiro','Leitura-Comercial'] },
     ],

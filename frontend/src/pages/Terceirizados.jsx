@@ -1,8 +1,10 @@
 ﻿import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import { PlusIcon, TrashIcon, ArrowPathIcon, UsersIcon, DocumentIcon, LinkIcon, XMarkIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import * as XLSX from 'xlsx'
 import { valoresDaLinha, ehConcluidoEPago, ehCancelado, linkTarefaClickUp, nomeResponsavel, somarLinhas } from '../utils/terceirizadosRegras'
+import { FILTROS_PAINEL, setorNormalizado } from '../utils/terceirizadosPainel'
 import api from '../utils/api'
 import { formatDate, formatBRL, parseBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
@@ -57,7 +59,7 @@ function getEtapaKey(etapa) {
   return null
 }
 
-const SETORES_PAR = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
+const SETORES_PAR = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo', 'Sem setor']
 
 function linhasParaExportar(linhas) {
   return linhas.map(t => {
@@ -101,7 +103,10 @@ export default function Terceirizados() {
   const [showModal, setShowModal] = useState(false)
   const [editItem, setEditItem] = useState(null)
   const [projetos, setProjetos] = useState([])
-  const [filtroSetor, setFiltroSetor] = useState('')
+  const [params, setParams] = useSearchParams()
+  const filtroPainel = FILTROS_PAINEL[params.get('filtro')] ? params.get('filtro') : ''
+  const filtroProjetoUrl = params.get('projeto') || ''
+  const [filtroSetor, setFiltroSetor] = useState(() => params.get('setor') || '')
   const [filtroStatus, setFiltroStatus] = useState('ativos')
   const [filtroFornecedor, setFiltroFornecedor] = useState('')
   const [filtroCliente, setFiltroCliente] = useState('')
@@ -173,7 +178,9 @@ export default function Terceirizados() {
     [terceirizadosVisiveis])
 
   const tercFiltrados = useMemo(() => terceirizadosVisiveis.filter(t => {
-    if (filtroSetor && !(t.Setor || '').toLowerCase().includes(filtroSetor.toLowerCase())) return false
+    if (filtroSetor && setorNormalizado(t).toLowerCase() !== filtroSetor.toLowerCase()) return false
+    if (filtroProjetoUrl && t.ID_Projeto !== filtroProjetoUrl) return false
+    if (filtroPainel && !FILTROS_PAINEL[filtroPainel].vale(t, new Date())) return false
     if (filtroFornecedor && t.Fornecedor !== filtroFornecedor) return false
     if (filtroCliente && t.Cliente !== filtroCliente) return false
     if (filtroStatus === 'ativos' && (t.Status === 'Solicitado' || t.Status === 'Cancelado')) return false
@@ -185,7 +192,7 @@ export default function Terceirizados() {
     if (filtroStatusClickUp && (t.Status_ClickUp || '').toLowerCase() !== filtroStatusClickUp.toLowerCase()) return false
     if (!mostrarConcluidosPagos && ehConcluidoEPago(t)) return false
     return true
-  }), [terceirizadosVisiveis, filtroSetor, filtroFornecedor, filtroCliente, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp, mostrarConcluidosPagos])
+  }), [terceirizadosVisiveis, filtroPainel, filtroProjetoUrl, filtroSetor, filtroFornecedor, filtroCliente, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp, mostrarConcluidosPagos])
 
   const qtdConcluidosPagosOcultos = useMemo(() =>
     mostrarConcluidosPagos ? 0 : terceirizadosVisiveis.filter(ehConcluidoEPago).length,
@@ -248,6 +255,7 @@ export default function Terceirizados() {
   }
 
   function limparFiltros() {
+    setParams({})
     setFiltroSetor(''); setFiltroFornecedor(''); setFiltroCliente('')
     setFiltroVencimentoDe(''); setFiltroVencimentoAte('')
     setFiltroEtapa(''); setFiltroStatusClickUp('')
@@ -355,6 +363,19 @@ export default function Terceirizados() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Filtro vindo do dashboard de terceirizados (endereço) */}
+      {(filtroPainel || filtroProjetoUrl) && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, padding: "8px 14px", background: "#FEF3C7", borderRadius: 8, border: "1px solid #F59E0B" }}>
+          <span style={{ fontSize: 12, color: "#92400E", fontWeight: 700 }}>
+            {filtroPainel ? FILTROS_PAINEL[filtroPainel].rotulo : 'Projeto escolhido no dashboard'}{filtroSetor ? ` · ${filtroSetor}` : ''}
+          </span>
+          <button onClick={() => { setParams({}); setFiltroSetor('') }}
+            style={{ marginLeft: 4, background: "none", border: "none", cursor: "pointer", color: "#92400E", fontWeight: 700, fontSize: 12, padding: "2px 6px", borderRadius: 4 }}>
+            × Tirar este filtro
+          </button>
         </div>
       )}
 

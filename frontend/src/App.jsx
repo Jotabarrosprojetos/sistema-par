@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import PlanejamentoFinanceiro from './pages/PlanejamentoFinanceiro'
 import GestaoProjetos from './pages/GestaoProjetos'
 import Terceirizados from './pages/Terceirizados'
+import TerceirizadosDashboard from './pages/TerceirizadosDashboard'
 import Medicoes from './pages/Medicoes'
 import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
@@ -64,6 +65,7 @@ export default function App() {
               <Route path="planejamento/:id" element={<PlanejamentoFinanceiro />} />
               <Route path="aprovacao" element={<Aprovacao />} />
               <Route path="terceirizados" element={<Terceirizados />} />
+              <Route path="terceirizados-dashboard" element={<TerceirizadosDashboard />} />
               <Route path="medicoes" element={<Medicoes />} />
               <Route path="comercial" element={<Comercial />} />
               <Route path="acompanhamento" element={<Acompanhamento />} />
