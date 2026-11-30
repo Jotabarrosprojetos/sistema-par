@@ -91,13 +91,13 @@ export default function BaselineReal() {
     return linhas.map(l => ({
       'Medição': l.etapa, '% previsto': l.percentualPrevisto ?? '', 'Valor previsto': l.valorPrevisto, 'Data prevista': fD(l.dataPrevista),
       'Vencimento (OPP)': fD(l.vencimentoOPP), 'Valor recebido': l.valorRecebido ?? '', 'Data do recebimento': fD(l.dataRecebimento),
-      'Dias após a previsão': l.diasAposPrevisao ?? '', 'Dias após o vencimento': l.diasAposVencimento ?? '',
+      'Diferença de valor (título − plano)': l.diferencaValor ?? '', 'Dias após a previsão': l.diasAposPrevisao ?? '', 'Dias após o vencimento': l.diasAposVencimento ?? '',
       'Situação': (SITUACOES[l.situacao] || {}).rotulo || l.situacao,
     }))
   }
   function exportarExcel() {
     const ws = XLSX.utils.json_to_sheet(linhasExport())
-    ws['!cols'] = [24, 12, 16, 14, 16, 16, 18, 18, 20, 22].map(wch => ({ wch }))
+    ws['!cols'] = [24, 12, 16, 14, 16, 16, 18, 22, 18, 20, 22].map(wch => ({ wch }))
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Previsto x recebido')
     const nome = String(p.nome || 'projeto').replace(/[^\w\- ]+/g, '').slice(0, 40).trim()
@@ -106,7 +106,7 @@ export default function BaselineReal() {
   function exportarPdf() {
     const dados = linhasExport()
     const cols = Object.keys(dados[0] || { 'Medição': '' })
-    const corpo = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${typeof d[c] === 'number' && /Valor/.test(c) ? esc(fmt(d[c])) : esc(d[c])}</td>`).join('')}</tr>`).join('')
+    const corpo = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${typeof d[c] === 'number' && /[Vv]alor/.test(c) ? esc(fmt(d[c])) : esc(d[c])}</td>`).join('')}</tr>`).join('')
     const r = p.recebimentos.resumo
     const w = window.open('', '_blank')
     if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
@@ -118,7 +118,7 @@ export default function BaselineReal() {
       <p>${esc(p.cliente)} · ${esc(p.setor || '')} · Responsável: ${esc(p.responsavel || '—')} · ${new Date().toLocaleDateString('pt-BR')}</p>
       <p>Contrato ${esc(fmt(p.valorContrato))} · Recebido (OPP) ${esc(fmt(p.totalRecebido))} · A receber ${esc(fmt(p.saldoReceber))} · Prazo médio após a previsão: ${r.prazoMedioAposPrevisaoDias ?? '—'} dias · após o vencimento: ${r.prazoMedioAposVencimentoDias ?? '—'} dias</p>
       <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${corpo}</tbody>
-      <tfoot><tr><td>${temFiltroLinha ? 'TOTAL (filtrado)' : 'TOTAL'}</td><td></td><td class="n">${esc(fmt(totais.previsto))}</td><td></td><td></td><td class="n">${esc(fmt(totais.recebido))}</td><td colspan="4"></td></tr></tfoot></table>
+      <tfoot><tr><td>${temFiltroLinha ? 'TOTAL (filtrado)' : 'TOTAL'}</td><td></td><td class="n">${esc(fmt(totais.previsto))}</td><td></td><td></td><td class="n">${esc(fmt(totais.recebido))}</td><td colspan="5"></td></tr></tfoot></table>
       <script>window.onload=function(){window.print()}<\/script></body></html>`)
     w.document.close()
   }
@@ -220,7 +220,7 @@ export default function BaselineReal() {
                     <Td>{fD(l.dataPrevista)}</Td><Td>{fD(l.vencimentoOPP)}</Td>
                     <Td right cor="#15803D">{l.valorRecebido != null ? fmt(l.valorRecebido) : '—'}</Td><Td>{fD(l.dataRecebimento)}</Td>
                     <Td right>{fDias(l.diasAposPrevisao)}</Td><Td right>{fDias(l.diasAposVencimento)}</Td>
-                    <td style={{ padding: '10px 12px' }}><Selo s={l.situacao} />{l.diasEmAtraso ? <span style={{ fontSize: 11, color: '#DC2626', marginLeft: 6 }}>{l.diasEmAtraso} d em atraso</span> : null}</td>
+                    <td style={{ padding: '10px 12px' }}><Selo s={l.situacao} />{l.diferencaValor ? <span title="O valor do título no OPP é diferente do valor previsto no plano" style={{ fontSize: 11, color: '#B45309', marginLeft: 6 }}>título {l.diferencaValor > 0 ? '+' : ''}{fmt(l.diferencaValor)} vs. plano</span> : null}{l.diasEmAtraso ? <span style={{ fontSize: 11, color: '#DC2626', marginLeft: 6 }}>{l.diasEmAtraso} d em atraso</span> : null}</td>
                   </tr>
                 ))}
               </tbody>

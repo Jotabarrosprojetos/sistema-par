@@ -56,3 +56,32 @@ test('medição sem título e já vencida pela previsão é apontada como vencid
   assert.equal(r.linhas[0].situacao, 'sem_titulo_vencida');
   assert.equal(r.linhas[0].diasEmAtraso, 112); // 10/08 -> 30/11
 });
+
+test('número da medição é lido de "MEDIÇÃO 04", "4ª MEDIÇÃO" e "Medição nº 4"', () => {
+  const { numeroDaMedicao } = require('../src/utils/previstoRecebido');
+  assert.equal(numeroDaMedicao('MEDIÇÃO 04'), 4);
+  assert.equal(numeroDaMedicao('4ª MEDIÇÃO'), 4);
+  assert.equal(numeroDaMedicao('Medição nº 12'), 12);
+  assert.equal(numeroDaMedicao('PLANO DE TRABALHO'), null);
+});
+
+test('segunda passada: mesmo número de medição e valor até 5% casam, e a diferença aparece', () => {
+  const med = [{ etapa: 'MEDIÇÃO 04', percentual: 21.53, valor: 76465.53, dataPrevisao: '2026-12-30' }];
+  const tit = [{ id: 'x4', valor: 74906.01, vencimento: '2026-12-30', descricao: '4ª MEDIÇÃO', liquidado: false }];
+  const r = montarRecebimentos({ medsPlan: med, titulos: tit, chave: '9', nomeProjeto: 'INF-2026-1', hoje: HOJE });
+  assert.equal(r.linhas[0].situacao, 'a_receber');
+  assert.equal(r.linhas[0].ligacao, 'descricao');
+  assert.equal(r.linhas[0].diferencaValor, -1559.52);
+  assert.equal(r.semMedicaoPrevista.length, 0);
+});
+
+test('segunda passada não casa acima de 5% nem com número de medição diferente nem com dois candidatos', () => {
+  const med = [{ etapa: 'MEDIÇÃO 04', percentual: 20, valor: 100000, dataPrevisao: '2026-12-30' }];
+  const base = { vencimento: '2026-12-30', liquidado: false };
+  const longe = montarRecebimentos({ medsPlan: med, titulos: [{ ...base, id: 'a', valor: 90000, descricao: '4ª MEDIÇÃO' }], chave: '9', hoje: HOJE });
+  assert.notEqual(longe.linhas[0].ligacao, 'descricao');
+  const outra = montarRecebimentos({ medsPlan: med, titulos: [{ ...base, id: 'b', valor: 99000, descricao: '3ª MEDIÇÃO' }], chave: '9', hoje: HOJE });
+  assert.notEqual(outra.linhas[0].ligacao, 'descricao');
+  const dois = montarRecebimentos({ medsPlan: med, titulos: [{ ...base, id: 'c', valor: 99000, descricao: '4ª MEDIÇÃO' }, { ...base, id: 'd', valor: 98000, descricao: 'MEDIÇÃO 04' }], chave: '9', hoje: HOJE });
+  assert.notEqual(dois.linhas[0].ligacao, 'descricao');
+});
