@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
@@ -57,7 +57,7 @@ function BarOC({ contratado, budget, entregue }) {
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: 10, color: "#94A3B8" }}>
         <span>Entregue: {fmt(entregue)}</span>
-        <span style={{ color: over ? "#F87171" : "#94A3B8" }}>Contratado: {fmt(contratado)} / Budget: {fmt(budget)}</span>
+        <span style={{ color: over ? "#F87171" : "#94A3B8" }}>Contratado: {fmt(contratado)} / Previsto no plano: {fmt(budget)}</span>
       </div>
     </div>
   )
@@ -112,14 +112,16 @@ function PvECard({ grupo, c }) {
   const [open, setOpen] = useState(false)
   const { label, cor, planejado, executado, variacao, percExec, detalhes, tipo } = grupo
   const isReceita = tipo === 'receita'
+  // variacao = executado - planejado. Para o usuário: "falta gastar" (ou "falta receber") = planejado - executado.
+  // Só fica vermelho quando o gasto passa do previsto; executado zero significa "ainda não gastou", não economia.
   const overBudget = !isReceita && variacao > 0
-  const underReceita = isReceita && variacao < 0
-  const alert = overBudget || underReceita
-  const ok = !alert && (planejado > 0 || executado > 0)
+  const alert = overBudget
+  const ok = false
+  const falta = -variacao
   const execPct = percExec != null ? Math.min(percExec, 200) : 0
 
-  const cardBg    = alert ? '#7F1D1D' : ok ? '#14532D' : c.surface2
-  const cardBorder= alert ? '#991B1B' : ok ? '#166534' : c.border
+  const cardBg    = alert ? '#7F1D1D' : c.surface2
+  const cardBorder= alert ? '#991B1B' : c.border
 
   return (
     <div style={{ borderRadius: 12, border: `1.5px solid ${cardBorder}`, overflow: 'hidden', marginBottom: 8 }}>
@@ -129,17 +131,17 @@ function PvECard({ grupo, c }) {
         <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: c.text, minWidth: 120 }}>{label}</span>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>Planejado</div>
+            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>Previsto no plano</div>
             <div style={{ fontSize: 12, fontWeight: 700, color: c.textMuted }}>{fmt(planejado)}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>Executado</div>
+            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>{isReceita ? 'Recebido (OPP)' : 'Gasto (OPP)'}</div>
             <div style={{ fontSize: 12, fontWeight: 800, color: executado > 0 ? c.text : c.textFaint }}>{fmt(executado)}</div>
           </div>
           <div style={{ textAlign: 'right', minWidth: 80 }}>
-            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>Variação</div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: alert ? '#F87171' : ok ? '#4ADE80' : c.textMuted }}>
-              {variacao >= 0 ? '+' : ''}{fmt(variacao)}
+            <div style={{ fontSize: 10, color: c.textFaint, fontWeight: 600, textTransform: 'uppercase' }}>{alert ? 'Passou do previsto' : isReceita ? 'Falta receber' : 'Falta gastar'}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: alert ? '#F87171' : c.textMuted }}>
+              {alert ? `+${fmt(variacao)}` : fmt(Math.max(0, falta))}{!alert && isReceita && falta < 0 ? ' (recebeu a mais)' : ''}
             </div>
           </div>
           <div style={{ width: 48, textAlign: 'right' }}>
@@ -195,11 +197,21 @@ function PvECard({ grupo, c }) {
 export default function ExtratoProjeto() {
   const navigate = useNavigate()
   const c = useColors()
+  // Projeto e filtros ficam no endereço da página: o botão "voltar" do navegador devolve a tela como estava.
+  const [params, setParams] = useSearchParams()
+  const projetoSel = params.get("projeto") || null
+  const busca = params.get("busca") || ""
+  const filtroStatus = params.get("status") || ""
+  const atualizaParam = (chave, valor, substituir = true) => {
+    const p = new URLSearchParams(params)
+    if (valor) p.set(chave, valor); else p.delete(chave)
+    setParams(p, { replace: substituir })
+  }
+  const setProjetoSel = (id) => atualizaParam("projeto", id, false)
+  const setBusca = (v) => atualizaParam("busca", v)
+  const setFiltroStatus = (v) => atualizaParam("status", v)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [projetoSel, setProjetoSel] = useState(null)
-  const [busca, setBusca] = useState("")
-  const [filtroStatus, setFiltroStatus] = useState("")
   const [syncing, setSyncing] = useState(false)
   const [pve, setPve] = useState(null)
   const [pveLoading, setPveLoading] = useState(false)
@@ -300,7 +312,7 @@ export default function ExtratoProjeto() {
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 800 }}>
                 <thead>
                   <tr style={{ background: c.surface2 }}>
-                    {["Projeto", "Centro de Custo", "Status", "1.0 Receitas", "2.0 Custos Dir.", "3.0 Desp. Op.", "Saldo", "O.C. Budget", "O.C. Contratado", "Margem"].map(h => (
+                    {["Projeto", "Centro de Custo", "Status", "1.0 Receitas", "2.0 Custos Dir.", "3.0 Desp. Op.", "Saldo", "Terceirizados previsto no plano", "Terceirizados contratado", "Margem"].map(h => (
                       <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 10, fontWeight: 700, color: c.textFaint, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
                     ))}
                   </tr>
@@ -323,7 +335,7 @@ export default function ExtratoProjeto() {
                         onFocus={e => e.currentTarget.style.background = c.hover}
                         onBlur={e => e.currentTarget.style.background = rowBg}>
                         <td style={{ padding: "11px 14px", maxWidth: 240 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
+                          <div title={p.nome} style={{ fontSize: 13, fontWeight: 700, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
                           <div style={{ fontSize: 11, color: c.textFaint }}>{p.cliente}</div>
                         </td>
                         <td style={{ padding: "11px 14px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>
@@ -380,9 +392,9 @@ export default function ExtratoProjeto() {
                 </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, minWidth: 260 }}>
-                <KpiCard c={c} label="Receitas (1.0)" value={fmt(proj.financeiro.receitas10.total)} style="ok" />
-                <KpiCard c={c} label="Despesas" value={fmt(proj.financeiro.totalDespesas)} style="bad" />
-                <KpiCard c={c} label="Saldo" value={fmt(proj.financeiro.saldo)} style={proj.financeiro.saldo >= 0 ? "ok" : "bad"} />
+                <KpiCard c={c} label="Receber: lançado no OPP" value={fmt(proj.financeiro.receitas10.total)} sub="recebido e a receber" style="ok" />
+                <KpiCard c={c} label="Gastar: lançado no OPP" value={fmt(proj.financeiro.totalDespesas)} sub="pago e a pagar" style="bad" />
+                <KpiCard c={c} label="Resultado do lançado" value={fmt(proj.financeiro.saldo)} sub="receber menos gastar" style={proj.financeiro.saldo >= 0 ? "ok" : "bad"} />
                 <KpiCard c={c} label="Margem Real" value={proj.financeiro.margemReal != null ? `${fmtN(proj.financeiro.margemReal)}%` : "—"}
                   style={proj.financeiro.margemReal >= 23 ? "ok" : proj.financeiro.margemReal != null ? "bad" : "none"}
                   sub={proj.financeiro.margemReal != null ? (proj.financeiro.margemReal >= 23 ? "✓ Conforme PAR" : "⚠ Abaixo de 23%") : "Sem dados"} />
@@ -416,8 +428,8 @@ export default function ExtratoProjeto() {
           <div style={{ background: c.surface, borderRadius: 14, padding: "20px 24px", border: `1px solid ${c.border}`, marginBottom: 20 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 15, color: c.text }}>Planejado × Executado</div>
-                <div style={{ fontSize: 12, color: c.textFaint, marginTop: 2 }}>Baseline do PAR vs. lançamentos reais no OPP</div>
+                <div style={{ fontWeight: 800, fontSize: 15, color: c.text }}>Previsto no plano × efetivado no OPP</div>
+                <div style={{ fontSize: 12, color: c.textFaint, marginTop: 2 }}>Previsto = baseline aprovado no Par. Efetivado = o que já foi recebido ou pago no OPP. "Falta" é o previsto menos o efetivado.</div>
               </div>
               {pve && (
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -448,9 +460,9 @@ export default function ExtratoProjeto() {
               <>
                 <div style={{ display: "flex", gap: 8, padding: "0 16px 10px", borderBottom: `1px solid ${c.border}`, marginBottom: 10 }}>
                   <span style={{ flex: 1, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase" }}>Categoria</span>
-                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Planejado</span>
-                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Executado</span>
-                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Variação</span>
+                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Previsto</span>
+                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Efetivado</span>
+                  <span style={{ width: 110, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>Falta</span>
                   <span style={{ width: 50, fontSize: 11, fontWeight: 700, color: c.textMuted, textTransform: "uppercase", textAlign: "right" }}>%</span>
                   <span style={{ width: 60 }} />
                   <span style={{ width: 36 }} />
@@ -489,15 +501,15 @@ export default function ExtratoProjeto() {
                   <BarOC contratado={proj.ocs.contratado} budget={proj.ocs.budget} entregue={proj.ocs.entregue} />
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 14 }}>
-                  <KpiCard c={c} label="Budget Terceirizados" value={fmt(proj.ocs.budget)} />
-                  <KpiCard c={c} label="O.C.s Contratadas" value={fmt(proj.ocs.contratado)} style={proj.ocs.percBudget > 100 ? "bad" : proj.ocs.percBudget > 80 ? "warn" : "ok"} sub={`${fmtN(proj.ocs.percBudget)}% do budget`} />
+                  <KpiCard c={c} label="Terceirizados previsto no plano" value={fmt(proj.ocs.budget)} />
+                  <KpiCard c={c} label="O.C.s Contratadas" value={fmt(proj.ocs.contratado)} style={proj.ocs.percBudget > 100 ? "bad" : proj.ocs.percBudget > 80 ? "warn" : "ok"} sub={`${fmtN(proj.ocs.percBudget)}% do previsto`} />
                   <KpiCard c={c} label="Pendente Entrega" value={fmt(proj.ocs.pendente)} style={proj.ocs.pendente > 0 ? "warn" : "ok"} />
                 </div>
                 <div style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse" }}>
                     <thead>
                       <tr style={{ background: c.surface2 }}>
-                        {["Fornecedor", "Serviço", "O.C.", "Valor", "Status"].map(h => (
+                        {["Fornecedor", "Serviço", "O.C.", "Valor", "Status no ClickUp"].map(h => (
                           <th key={h} style={{ padding: "9px 14px", textAlign: "left", fontSize: 10, fontWeight: 700, color: c.textFaint, textTransform: "uppercase" }}>{h}</th>
                         ))}
                       </tr>
@@ -510,10 +522,8 @@ export default function ExtratoProjeto() {
                           <td style={{ padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#A78BFA" }}>{oc.oc}</td>
                           <td style={{ padding: "10px 14px", fontSize: 13, fontWeight: 700, color: c.text }}>{fmt(oc.valor)}</td>
                           <td style={{ padding: "10px 14px" }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
-                              background: oc.status === "Entregue" ? "#14532D" : oc.status === "Cancelado" ? "#7F1D1D" : oc.status === "Solicitado" ? "#78350F" : "#1E1B4B",
-                              color:      oc.status === "Entregue" ? "#4ADE80"  : oc.status === "Cancelado" ? "#F87171"  : oc.status === "Solicitado" ? "#FCD34D"  : "#A5B4FC"
-                            }}>{oc.status || "—"}</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: "#1E1B4B", color: "#A5B4FC" }}>{oc.statusClickUp || "—"}</span>
+                            {oc.etapaClickUp && <span style={{ fontSize: 10, color: c.textFaint, marginLeft: 6 }}>{oc.etapaClickUp}</span>}
                           </td>
                         </tr>
                       ))}
@@ -526,17 +536,13 @@ export default function ExtratoProjeto() {
 
           {/* Ações */}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button onClick={() => navigate(`/planejamento/${proj.id}`)}
+            <button onClick={() => window.open(`/planejamento/${proj.id}`, "_blank", "noopener")}
               style={{ padding: "10px 20px", borderRadius: 10, border: "1px solid #3730A3", background: "#1E1B4B", color: "#A5B4FC", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               Ver Planejamento
             </button>
-            <button onClick={() => navigate(`/acompanhamento?projeto=${proj.id}`)}
+            <button onClick={() => window.open(`/acompanhamento?projeto=${proj.id}`, "_blank", "noopener")}
               style={{ padding: "10px 20px", borderRadius: 10, border: "1px solid #166534", background: "#14532D", color: "#4ADE80", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               Ver Acompanhamento
-            </button>
-            <button onClick={() => navigate(`/checklist`)}
-              style={{ padding: "10px 20px", borderRadius: 10, border: "1px solid #92400E", background: "#78350F", color: "#FCD34D", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-              Checklist
             </button>
           </div>
         </>

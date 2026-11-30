@@ -988,6 +988,8 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
               servico: t.Servico,
               valor,
               status: t.Status,
+              statusClickUp: t.Status_ClickUp || '',
+              etapaClickUp: t.Etapa_ClickUp || '',
               oc: t.OC || t.Nr_OC || '—',
             })),
           },
