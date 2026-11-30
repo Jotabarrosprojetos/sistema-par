@@ -45,3 +45,6 @@ backend/levantamento-resultado-completo.json
 *.xls
 *.csv
 backend/ref-*.json
+
+# Cópias de segurança de correções de dado (Dados_JSON dos planos)
+backend/backups/
