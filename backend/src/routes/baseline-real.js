@@ -28,8 +28,10 @@ async function fetchOppBatch() {
 // Valores do OPP chegam em dois formatos: "201199.69" (valor_rec) e "201199,69" (valor_pago, valor_baixa).
 function numOpp(v) {
   if (v === null || v === undefined || v === '') return 0
-  const t = String(v)
-  return t.includes(',') ? parseDinheiro(t) : (parseFloat(t) || 0)
+  const t = String(v).trim()
+  // Com vírgula é BR; ponto seguido de exatamente 3 dígitos é milhar ("1.500"); o resto é decimal EN ("1500.5").
+  if (t.includes(',') || /\.\d{3}$/.test(t)) return parseDinheiro(t)
+  return parseFloat(t) || 0
 }
 
 async function fetchOppBatchSemCache() {

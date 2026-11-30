@@ -147,8 +147,8 @@ export default function BaselineReal() {
         <span style={{ fontSize: 12, color: T.text2 }}>o que o plano previu por medição contra o que o OPP mostra como recebido</span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button style={btn} onClick={carregar}><ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar</button>
-          {p && <button style={btn} onClick={exportarExcel} disabled={!linhas.length}><ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel</button>}
-          {p && <button style={btn} onClick={exportarPdf} disabled={!linhas.length}><PrinterIcon style={{ width: 15, height: 15 }} /> PDF</button>}
+          {p && <button style={btn} onClick={exportarExcel} disabled={!linhas.length || oppIndisponivel} title={oppIndisponivel ? 'Indisponível: o OPP não respondeu' : undefined}><ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel</button>}
+          {p && <button style={btn} onClick={exportarPdf} disabled={!linhas.length || oppIndisponivel} title={oppIndisponivel ? 'Indisponível: o OPP não respondeu' : undefined}><PrinterIcon style={{ width: 15, height: 15 }} /> PDF</button>}
         </div>
       </div>
 
@@ -161,6 +161,7 @@ export default function BaselineReal() {
         <select style={inp} value={fCliente} onChange={e => { setFCliente(e.target.value); setIdSel('') }}><option value="">Cliente: todos</option>{opcoes('cliente').map(o => <option key={o}>{o}</option>)}</select>
         <select style={inp} value={fSetor} onChange={e => { setFSetor(e.target.value); setIdSel('') }}><option value="">Setor: todos</option>{opcoes('setor').map(o => <option key={o}>{o}</option>)}</select>
         <select style={inp} value={fResp} onChange={e => { setFResp(e.target.value); setIdSel('') }}><option value="">Responsável: todos</option>{opcoes('responsavel').map(o => <option key={o}>{o}</option>)}</select>
+        {p && <>
         <select style={inp} value={fSituacao} onChange={e => setFSituacao(e.target.value)}>
           <option value="">Situação: todas</option><option value="recebida">Recebida</option><option value="a_receber">A receber</option><option value="atrasada">Atrasada</option><option value="sem_titulo">Sem título no OPP</option>
         </select>
@@ -168,6 +169,7 @@ export default function BaselineReal() {
         <span style={{ fontSize: 12, color: T.text2 }}>até</span><input type="date" style={inp} value={prevAte} onChange={e => setPrevAte(e.target.value)} />
         <span style={{ fontSize: 12, color: T.text2 }}>Recebida de</span><input type="date" style={inp} value={recDe} onChange={e => setRecDe(e.target.value)} />
         <span style={{ fontSize: 12, color: T.text2 }}>até</span><input type="date" style={inp} value={recAte} onChange={e => setRecAte(e.target.value)} />
+        </>}
         {(fCliente || fSetor || fResp || temFiltroLinha) && <button onClick={limpar} style={{ ...btn, color: '#DC2626', borderColor: '#FEE2E2' }}>Limpar filtros</button>}
       </div>
 
