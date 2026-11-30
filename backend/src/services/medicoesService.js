@@ -226,9 +226,12 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
   // diferente do número da NF (n_documento_rec) que a gente mostra na
   // tela.
   const idContaReceberPorNF = {};
+  // Data da baixa (data_pagamento) da conta já liquidada: é a data do recebimento (decisão de 30/11/2026).
+  const dataBaixaPorNF = {};
   for (const r of receitasOPP) {
     const nf = String(r.n_documento_rec || '').trim();
     if (!nf) continue;
+    if (r.liquidado_rec === 'Sim' && !dataBaixaPorNF[nf] && r.data_pagamento) dataBaixaPorNF[nf] = r.data_pagamento;
     if (r.liquidado_rec === 'Sim') receitaPorNF[nf] = true;
     else if (!(nf in receitaPorNF)) receitaPorNF[nf] = false;
     if (!vencimentoPorNF[nf] && r.vencimento_rec) vencimentoPorNF[nf] = r.vencimento_rec;
@@ -269,6 +272,13 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
     if (vencimentoPorNF[nf]) return vencimentoPorNF[nf];
     const r = resolverPorBaseNF(nf);
     return r ? (r.vencimento_rec || '') : '';
+  }
+  // Só devolve a data quando a conta está liquidada; na busca por número-base só quando há uma conta segura.
+  function dataRecebimentoDoNF(nf) {
+    if (!nf) return '';
+    if (dataBaixaPorNF[nf]) return dataBaixaPorNF[nf];
+    const r = resolverPorBaseNF(nf);
+    return r && r.liquidado_rec === 'Sim' ? (r.data_pagamento || '') : '';
   }
   function idContaReceberDoNF(nf) {
     if (!nf) return '';
@@ -347,6 +357,7 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
         ID_Ordem_OPP: o.ID_Ordem_OPP || '',
         Nr_NF: nf,
         Data_Vencimento: vencimentoDoNF(nf),
+        Data_Recebimento: dataRecebimentoDoNF(nf),
         ID_Conta_Receber_OPP: idContaReceberDoNF(nf),
         NF_Sem_Vencimento_Motivo: motivoSemVencimentoDoNF(nf),
         Status_Financeiro: statusFin,
@@ -411,6 +422,7 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
       // que já estiver gravado manualmente na medição; só usa a do OPP como
       // reserva.
       Data_Vencimento: m.Data_Vencimento || vencimentoDoNF(nrNF),
+      Data_Recebimento: dataRecebimentoDoNF(nrNF) || m.Data_Recebimento || '',
       // ID interno da Conta a Receber — pro link direto dela no OPP.
       ID_Conta_Receber_OPP: idContaReceberDoNF(nrNF),
       // Só preenche o motivo quando realmente não achou nenhuma data (se já
@@ -491,6 +503,7 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
         valorRecebidoOPP: cobertoPeloOPP ? valorMed : 0,
         Nr_NF: nfDaEtapa,
         Data_Vencimento: vencimentoDoNF(nfDaEtapa),
+        Data_Recebimento: dataRecebimentoDoNF(nfDaEtapa),
         ID_Conta_Receber_OPP: idContaReceberDoNF(nfDaEtapa),
         NF_Sem_Vencimento_Motivo: motivoSemVencimentoDoNF(nfDaEtapa),
         // Mesma regra da linha "enriched" acima: nunca cola mais de uma
