@@ -22,7 +22,7 @@ export const ACESSO_TELAS = {
 
 /** true se o perfil pode abrir o caminho (ex.: '/planejamento/123' vale como '/planejamento'). */
 export function perfilPodeAbrir(perfil, caminho) {
-  const base = '/' + String(caminho || '').split('?')[0].split('#')[0].split('/').filter(Boolean)[0]
+  const base = '/' + String(caminho || '').split('?')[0].split('#')[0].split('/').filter(Boolean)[0]?.toLowerCase()
   const lista = ACESSO_TELAS[base]
   if (!lista) return true
   return lista.includes(perfil)

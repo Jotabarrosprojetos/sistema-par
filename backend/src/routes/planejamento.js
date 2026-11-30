@@ -2,6 +2,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
+const { statusPermitidoNoCorpo, dadosSeguros, bloqueiaAutoAprovacao } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
@@ -350,6 +351,10 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
     const medicoes = dados.medicoes || [];
     const somaMedicoes = medicoes.reduce((s, m) => s + parseBR(m.percentual), 0);
     const status = dados.status || 'Rascunho';
+    // Aprovado só nasce em /aprovar (teto, comentário e perfil conferidos lá). Corpo do cliente não aprova plano.
+    if (!statusPermitidoNoCorpo(status)) {
+      return res.status(400).json({ error: `Status "${status}" não pode ser enviado aqui. Use Rascunho ou Pendente Aprovação; a aprovação é feita em Aprovações.`, codigo: 'STATUS_INVALIDO' });
+    }
 
     // ── Validações que só bloqueiam ao submeter para aprovação ───────────────
     // temRessalva=true indica que o Gerente reconheceu os desvios PAR e forneceu justificativa
@@ -445,7 +450,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
       Criado_Em: existing?.Criado_Em || new Date().toISOString(),
       Aprovado_Por: existing?.Aprovado_Por || '',
       Aprovado_Em: existing?.Aprovado_Em || '',
-      Dados_JSON: JSON.stringify(dados),
+      Dados_JSON: JSON.stringify(dadosSeguros(dados, existing)),
     };
 
     if (existing) {
@@ -642,6 +647,11 @@ async function handleAprovar(req, res, next, acaoForced) {
 
     if (!['aprovar', 'rejeitar'].includes(acao)) {
       return res.status(400).json({ error: 'Campo "acao" deve ser "aprovar" ou "rejeitar".' });
+    }
+
+    // Quem criou o plano não o aprova (decisão do Beto, 30/11/2026); Diretoria e Admin cadastrado ficam de fora da regra.
+    if (acao === 'aprovar' && bloqueiaAutoAprovacao(plan, req.user)) {
+      return res.status(403).json({ error: 'Você criou este planejamento e não pode aprová-lo. Peça a outra pessoa ou à Diretoria.', codigo: 'AUTO_APROVACAO' });
     }
 
     // Terceirizar mais de 20% do valor do contrato: só a Diretoria aprova, com justificativa (decisão do Beto, 29/11/2026).

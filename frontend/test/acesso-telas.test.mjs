@@ -47,3 +47,9 @@ test('Coordenador e Financeiro abrem Vincular OS (decisão de 30/11); Comercial 
   assert.equal(perfilPodeAbrir('Comercial', '/vincular-os'), false)
   assert.equal(perfilPodeAbrir('PO', '/vincular-os'), false)
 })
+
+test('maiúsculas no endereço não escapam da guarda', () => {
+  assert.equal(perfilPodeAbrir('PO', '/Auditoria'), false)
+  assert.equal(perfilPodeAbrir('Comercial', '/VINCULAR-OS'), false)
+  assert.equal(perfilPodeAbrir('Admin', '/Auditoria'), true)
+})

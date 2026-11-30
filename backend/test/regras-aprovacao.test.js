@@ -1,0 +1,48 @@
+// Regras de aprovação do planejamento (revisão de 30/11/2026). node --test
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { statusPermitidoNoCorpo, dadosSeguros, bloqueiaAutoAprovacao } = require('../src/utils/regrasAprovacao');
+
+test('o corpo do cliente não pode pedir Aprovado nem outros status do servidor', () => {
+  for (const s of [undefined, '', 'Rascunho', 'Em Elaboração', 'Pendente Aprovação']) assert.equal(statusPermitidoNoCorpo(s), true, String(s));
+  for (const s of ['Aprovado', 'Rejeitado', 'Arquivado', 'Pendente Replanejamento', 'aprovado']) assert.equal(statusPermitidoNoCorpo(s), false, s);
+});
+
+test('dadosSeguros descarta _autorizacaoTeto e _baseline do cliente e preserva o _baseline já gravado', () => {
+  const corpo = { idProjeto: 'p1', _autorizacaoTeto: { por: 'fraude' }, _baseline: { x: 1 }, valorContrato: 10 };
+  const sem = dadosSeguros(corpo, null);
+  assert.equal('_autorizacaoTeto' in sem, false);
+  assert.equal('_baseline' in sem, false);
+  assert.equal(sem.idProjeto, 'p1');
+  const existente = { Dados_JSON: JSON.stringify({ _baseline: { real: 2 }, _autorizacaoTeto: { por: 'Diretoria' } }) };
+  const com = dadosSeguros(corpo, existente);
+  assert.deepStrictEqual(com._baseline, { real: 2 });
+  assert.equal('_autorizacaoTeto' in com, false);
+  assert.deepStrictEqual(corpo._baseline, { x: 1 }); // não altera o corpo original
+});
+
+test('dadosSeguros aguenta Dados_JSON inválido e corpo vazio', () => {
+  assert.deepStrictEqual(dadosSeguros(undefined, { Dados_JSON: '{quebrado' }), {});
+});
+
+test('quem criou o plano não o aprova, salvo Diretoria ou Admin cadastrado', () => {
+  const plano = { Criado_Por: 'u1' };
+  for (const perfil of ['PO', 'Financeiro', 'Coordenador', 'Comercial']) assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil, perfilCadastro: perfil }), true, perfil);
+  // Financeiro entra como Admin no login, mas o perfil cadastrado manda
+  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Financeiro' }), true);
+  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Diretoria' }), false);
+  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Admin' }), false);
+  // outra pessoa aprova normalmente
+  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u2', perfil: 'PO', perfilCadastro: 'PO' }), false);
+  assert.equal(bloqueiaAutoAprovacao({}, { id: 'u1', perfil: 'PO' }), false);
+});
+
+test('as rotas usam as regras: POST / valida status e limpa dados; aprovar bloqueia o próprio plano', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'planejamento.js'), 'utf8');
+  assert.match(src, /statusPermitidoNoCorpo\(status\)/);
+  assert.match(src, /Dados_JSON: JSON\.stringify\(dadosSeguros\(dados, existing\)\)/);
+  assert.match(src, /acao === 'aprovar' && bloqueiaAutoAprovacao\(plan, req\.user\)/);
+  assert.equal(/Dados_JSON: JSON\.stringify\(dados\)/.test(src), false, 'Dados_JSON não pode gravar o corpo cru');
+});
