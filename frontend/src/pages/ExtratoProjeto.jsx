@@ -114,7 +114,7 @@ function PvECard({ grupo, c }) {
   const isReceita = tipo === 'receita'
   // variacao = executado - planejado. Para o usuário: "falta gastar" (ou "falta receber") = planejado - executado.
   // Só fica vermelho quando o gasto passa do previsto; executado zero significa "ainda não gastou", não economia.
-  const overBudget = !isReceita && variacao > 0
+  const overBudget = tipo === 'despesa' && variacao > 0 // movimentações e outros (neutros) nunca ficam vermelhos
   const alert = overBudget
   const ok = false
   const falta = -variacao
@@ -229,7 +229,7 @@ export default function ExtratoProjeto() {
   useEffect(() => {
     if (!projetoSel) { setPve(null); return }
     setPveLoading(true)
-    api.get(`/extrato/${projetoSel}`)
+    api.get(`/extrato/${encodeURIComponent(projetoSel)}`)
       .then(r => setPve(r.data))
       .catch(() => setPve(null))
       .finally(() => setPveLoading(false))
@@ -470,17 +470,17 @@ export default function ExtratoProjeto() {
                 {pve.grupos.map(g => <PvECard key={g.key} grupo={g} c={c} />)}
                 <div style={{ marginTop: 14, display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <div style={{ padding: "8px 14px", borderRadius: 8, background: "#14532D", border: "1px solid #166534", fontSize: 12, color: "#4ADE80", fontWeight: 700 }}>
-                    Receita exec.: {fmt(pve.totais.totalReceita)}
+                    Receita efetivada: {fmt(pve.totais.totalReceita)}
                   </div>
                   <div style={{ padding: "8px 14px", borderRadius: 8, background: "#7F1D1D", border: "1px solid #991B1B", fontSize: 12, color: "#F87171", fontWeight: 700 }}>
-                    Custos exec.: {fmt(pve.totais.totalCustos)}
+                    Custos efetivados: {fmt(pve.totais.totalCustos)}
                   </div>
                   <div style={{ padding: "8px 14px", borderRadius: 8,
                     background: pve.totais.totalReceita - pve.totais.totalCustos >= 0 ? "#14532D" : "#7F1D1D",
                     border: `1px solid ${pve.totais.totalReceita - pve.totais.totalCustos >= 0 ? "#166534" : "#991B1B"}`,
                     fontSize: 12, fontWeight: 700,
                     color: pve.totais.totalReceita - pve.totais.totalCustos >= 0 ? "#4ADE80" : "#F87171" }}>
-                    Saldo real: {fmt(pve.totais.totalReceita - pve.totais.totalCustos)}
+                    Saldo efetivado: {fmt(pve.totais.totalReceita - pve.totais.totalCustos)}
                   </div>
                   <div style={{ padding: "8px 14px", borderRadius: 8, background: c.surface2, border: `1px solid ${c.border}`, fontSize: 12, color: c.textFaint }}>
                     {pve.totalLancamentos} lançamentos OPP vinculados
