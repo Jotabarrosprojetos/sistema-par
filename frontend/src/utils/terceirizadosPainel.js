@@ -18,6 +18,7 @@ export function setorNormalizado(t) {
   if (s.startsWith('arq')) return 'Arquitetura'
   if (s.startsWith('inf')) return 'Infraestrutura'
   if (s.startsWith('san')) return 'Saneamento'
+  if (s.startsWith('adm')) return 'Administrativo'
   const p = norm(t.nomeProjeto)
   if (p.startsWith('arq')) return 'Arquitetura'
   if (p.startsWith('inf')) return 'Infraestrutura'
@@ -67,7 +68,7 @@ export function resumoPorSetor(rows, hoje = new Date()) {
   for (const t of rows) {
     const sit = situacaoNoPainel(t, hoje)
     const setor = setorNormalizado(t)
-    const alvo = porSetor[setor]
+    const alvo = porSetor[setor] || porSetor['Sem setor'] // setor fora da lista do painel (ex.: Administrativo) soma em "Sem setor"
     if (sit === 'atrasada_fornecedor') { alvo.atrasados++; total.atrasados++ }
     if (sit === 'aguardando_cliente') {
       const v = valoresDoTerceirizado(t)

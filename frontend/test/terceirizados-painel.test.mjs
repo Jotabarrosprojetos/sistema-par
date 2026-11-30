@@ -67,3 +67,10 @@ test('os filtros do painel usam as mesmas regras', () => {
   assert.equal(FILTROS_PAINEL.aguardando_cliente.vale(t({ Status_ClickUp: 'análise externa' }), HOJE), true)
   assert.equal(FILTROS_PAINEL.pago_em_analise.vale(t({ Status_ClickUp: 'análise externa' }), HOJE), false)
 })
+
+test('setor Administrativo é reconhecido e, no painel, soma em "Sem setor" sem quebrar', () => {
+  assert.equal(setorNormalizado({ Setor: 'Administrativo' }), 'Administrativo')
+  const r = resumoPorSetor([t({ Setor: 'Administrativo', nomeProjeto: '' })], HOJE)
+  assert.equal(r.porSetor['Sem setor'].atrasados, 1)
+  assert.equal(r.total.atrasados, 1)
+})

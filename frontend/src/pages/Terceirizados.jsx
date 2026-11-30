@@ -183,7 +183,8 @@ export default function Terceirizados() {
     if (filtroPainel && !FILTROS_PAINEL[filtroPainel].vale(t, new Date())) return false
     if (filtroFornecedor && t.Fornecedor !== filtroFornecedor) return false
     if (filtroCliente && t.Cliente !== filtroCliente) return false
-    if (filtroStatus === 'ativos' && (t.Status === 'Solicitado' || t.Status === 'Cancelado')) return false
+    // Vindo do dashboard, a lista usa as mesmas regras do painel (que não olha o status derivado do Par): sem o filtro "Contratos ativos"
+    if (filtroStatus === 'ativos' && !filtroPainel && !filtroProjetoUrl && (t.Status === 'Solicitado' || t.Status === 'Cancelado')) return false
     if (filtroStatus === 'solicitado' && t.Status !== 'Solicitado') return false
     if (filtroStatus === 'cancelado' && t.Status !== 'Cancelado') return false
     if (filtroVencimentoDe && t.Data_Vencimento && t.Data_Vencimento < filtroVencimentoDe) return false
