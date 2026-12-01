@@ -9,6 +9,7 @@ import {
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
+import { perfilDecideAprovacao, perfilPodeReplanejar } from "../utils/acessoTelas"
 import * as XLSX from "xlsx"
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
@@ -281,7 +282,8 @@ export default function PlanejamentoFinanceiro() {
   const [planComentario, setPlanComentario] = useState("")
   const [planJustificativaReplan, setPlanJustificativaReplan] = useState("")
   const [planTravado, setPlanTravado] = useState(false)
-  const isDiretor = ['Diretoria', 'Admin'].includes(user?.perfil)
+  const isDiretor = perfilDecideAprovacao(user)
+  const podeReplanejar = perfilPodeReplanejar(user)
   const [travandoOPP, setTravandoOPP] = useState(false)
   const [showEstornoModal, setShowEstornoModal] = useState(false)
   const [motivoEstorno, setMotivoEstorno] = useState("")
@@ -1893,10 +1895,12 @@ export default function PlanejamentoFinanceiro() {
                 )}
               </div>
             ) : planStatus === "Aprovado" ? (
+              podeReplanejar ? (
               <button onClick={solicitarReplanejamento}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 20px", borderRadius: 10, border: "1.5px solid #7C3AED", background: "#EDE9FE", color: "#7C3AED", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
                 <RefreshCw size={16} /> Replanejar
               </button>
+              ) : null
             ) : (
               <>
                 <button onClick={() => salvar("Rascunho")} disabled={saving}

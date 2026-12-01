@@ -82,6 +82,7 @@ router.post('/login', async (req, res, next) => {
         nome: user.Nome || user.Usuario, 
         email: user.Email || user.Usuario, 
         perfil: perfilEfetivo(user), 
+        perfilCadastro: user.Perfil || 'Visualizador',
         empresa: user.Empresa || 'Jota Barros Projetos',
         deveTrocarSenha: String(user.Deve_Trocar_Senha).toLowerCase() === 'true',
       },

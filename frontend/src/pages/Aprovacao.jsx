@@ -4,6 +4,8 @@ import { toast } from 'react-hot-toast'
 import { ShieldCheckIcon, LockClosedIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
+import { useAuth } from '../contexts/AuthContext'
+import { perfilDecideAprovacao } from '../utils/acessoTelas'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -106,6 +108,8 @@ export default function Aprovacao() {
   }
 
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const podeDecidir = perfilDecideAprovacao(user)
   const [planejamentos, setPlanejamentos] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -564,7 +568,12 @@ export default function Aprovacao() {
                       </div>
                     )}
 
-                    {/* ── Justificativa + Botões ── */}
+                    {/* ── Justificativa + Botões (só Diretoria decide) ── */}
+                    {!podeDecidir ? (
+                      <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16, color: T.text2, fontSize: 13 }}>
+                        Só a Diretoria aprova ou rejeita planejamento financeiro. Aqui você acompanha o que está pendente.
+                      </div>
+                    ) : (
                     <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16 }}>
                       <label style={{ fontWeight: 600, fontSize: 13, color: T.text2, display: "block", marginBottom: 6 }}>Justificativa (opcional)</label>
                       <textarea value={justificativa} onChange={e => setJustificativa(e.target.value)} rows={3}
@@ -580,6 +589,7 @@ export default function Aprovacao() {
                         </button>
                       </div>
                     </div>
+                    )}
 
                   </div>
                 </>

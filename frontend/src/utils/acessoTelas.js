@@ -28,3 +28,25 @@ export function perfilPodeAbrir(perfil, caminho) {
   if (!lista) return true
   return lista.includes(perfil)
 }
+
+/**
+ * Aprovar ou rejeitar planejamento financeiro: só a Diretoria (decisão do Beto, 01/12/2026). Vale o perfil CADASTRADO
+ * (`perfilCadastro`, devolvido no login), porque Financeiro e Diretoria entram como "Admin" no perfil efetivo. Sessão
+ * antiga, sem `perfilCadastro`, cai no perfil do token (Diretoria ou Admin); ao entrar de novo passa a valer o cadastrado.
+ * O servidor confere de qualquer forma: isto só evita botão que daria 403.
+ */
+export function perfilDecideAprovacao(user) {
+  if (!user) return false
+  if (user.perfilCadastro) return user.perfilCadastro === 'Diretoria'
+  return ['Diretoria', 'Admin'].includes(user.perfil)
+}
+
+/**
+ * Replanejar (reabrir) plano aprovado: só PO e Diretoria (decisão do Beto, 01/12/2026). Mesmo critério do servidor:
+ * perfil cadastrado; sessão antiga sem `perfilCadastro` cai no perfil do token (Admin pode ser Financeiro; o servidor decide).
+ */
+export function perfilPodeReplanejar(user) {
+  if (!user) return false
+  if (user.perfilCadastro) return ['PO', 'Diretoria'].includes(user.perfilCadastro)
+  return ['PO', 'Diretoria', 'Admin'].includes(user.perfil)
+}

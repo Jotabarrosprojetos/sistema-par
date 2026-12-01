@@ -2,6 +2,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
+const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir } = require('../utils/perfis');
 const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
@@ -398,7 +399,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
 
       if ((totais.terceirosUltrapassouTeto || totais.itensAcimaDoRef.length > 0) && !enviadoComRessalva) {
         const bypasAutorizado = dados.bypassDiretoria === true;
-        const ehDiretoria = ['Admin', 'Diretoria'].includes(req.user.perfil);
+        const ehDiretoria = podeDecidirPlanejamento(req.user); // perfil cadastrado: Financeiro e Diretoria entram como Admin no token
         if (!bypasAutorizado || !ehDiretoria) {
           return res.status(400).json({
             error: totais.terceirosUltrapassouTeto
@@ -541,6 +542,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // só entra no fim, quando o PO encaminhar o replanejamento editado pra
     // aprovação (mesmo fluxo de "Encaminhar para Aprovação" normal).
     if (acao === 'replanejamento') {
+      if (negarSeNaoPodeReabrir(req, res)) return;
       if (plan.Status !== 'Aprovado') {
         return res.status(409).json({ error: 'Somente planejamentos "Aprovados" podem ser replanejados.' });
       }
@@ -574,7 +576,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // dessa mudança de fluxo (novos pedidos já liberam a edição na hora, ver
     // acao==='replanejamento' acima).
     if (acao === 'aprovar_replanejamento') {
-      if (!['Admin', 'Diretoria'].includes(req.user.perfil)) {
+      if (!podeDecidirPlanejamento(req.user)) {
         return res.status(403).json({ error: 'Somente Diretoria pode aprovar o replanejamento.' });
       }
       if (plan.Status !== 'Pendente Replanejamento') {
@@ -603,7 +605,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // Legado: rejeita um pedido de replanejamento que ficou pendente antes
     // dessa mudança de fluxo (restaura o estado aprovado anterior)
     if (acao === 'rejeitar_replanejamento') {
-      if (!['Admin', 'Diretoria'].includes(req.user.perfil)) {
+      if (!podeDecidirPlanejamento(req.user)) {
         return res.status(403).json({ error: 'Somente Diretoria pode rejeitar o replanejamento.' });
       }
       if (plan.Status !== 'Pendente Replanejamento') {
@@ -635,6 +637,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // edição direto, sem gate de pré-aprovação — mesmo comportamento do
     // acao==='replanejamento' acima).
     if (plan.Status === 'Aprovado') {
+      if (negarSeNaoPodeReabrir(req, res)) return;
       const snapshot = plan.Snapshot_Anterior || plan.Dados_JSON || '';
       const updated = { ...plan, Status: 'Em Elaboração', Comentario_Aprovacao: comentario, Justificativa_Replanejamento: comentario, Snapshot_Anterior: snapshot };
       await db.updateRowById('Planejamentos', 'ID', plan.ID, updated);
@@ -645,7 +648,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // dessa mudança — mantém a liberação via aprovação da diretoria pra não
     // travar quem já estava nesse status.
     if (plan.Status === 'Pendente Replanejamento') {
-      if (!['Admin', 'Diretoria'].includes(req.user.perfil)) {
+      if (!podeDecidirPlanejamento(req.user)) {
         return res.status(403).json({ error: 'Somente Diretoria pode aprovar o replanejamento.' });
       }
       const updated = { ...plan, Status: 'Em Elaboração', Aprovado_Por: req.user.nome, Aprovado_Em: new Date().toISOString(), Snapshot_Anterior: '' };
@@ -660,6 +663,9 @@ async function handleAprovar(req, res, next, acaoForced) {
     if (!['aprovar', 'rejeitar'].includes(acao)) {
       return res.status(400).json({ error: 'Campo "acao" deve ser "aprovar" ou "rejeitar".' });
     }
+
+    // Só a Diretoria cadastrada aprova ou rejeita planejamento (decisão do Beto, 01/12/2026). Replanejamento iniciado por PO é outro caminho, acima.
+    if (negarSeNaoDiretoria(req, res)) return;
 
     // Quem criou o plano não o aprova (decisão do Beto, 30/11/2026); Diretoria e Admin cadastrado ficam de fora da regra.
     // Sem o centro de custo do OPP o plano não liga ao financeiro e a conferência diária não casa por vínculo (decisão de 25/11/2026).
