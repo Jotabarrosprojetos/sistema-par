@@ -2,6 +2,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
+const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
@@ -368,6 +369,15 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
         });
       }
 
+      const confMed = conferirMedicoesContrato(dados);
+      if (!confMed.ok) {
+        return res.status(400).json({
+          error: mensagemMedicoesContrato(confMed),
+          codigo: 'MEDICOES_DIFERENTES_DO_CONTRATO',
+          valorContrato: confMed.contrato, somaMedicoes: confMed.soma, diferenca: confMed.diferenca,
+        });
+      }
+
       if (totais.margemAbaixoMinimo && !enviadoComRessalva) {
         return res.status(400).json({
           error: `Margem de lucro (${totais.lucroPerc.toFixed(1)}%) está abaixo do mínimo obrigatório de ${MARGEM_MINIMA_PERC}%. Ajuste os custos antes de enviar para aprovação.`,
@@ -655,6 +665,15 @@ async function handleAprovar(req, res, next, acaoForced) {
     // Sem o centro de custo do OPP o plano não liga ao financeiro e a conferência diária não casa por vínculo (decisão de 25/11/2026).
     if (acao === 'aprovar' && !temCentroDeCusto(plan)) {
       return res.status(409).json({ error: 'Este planejamento não tem o centro de custo do OPP. Informe o centro de custo na tela de planejamento (ou vincule em Vincular OPP) e envie de novo para aprovação. Nada foi aprovado.', codigo: 'SEM_CENTRO_DE_CUSTO' });
+    }
+
+    if (acao === 'aprovar') {
+      let dadosMed = {};
+      try { dadosMed = JSON.parse(plan.Dados_JSON || '{}'); } catch { dadosMed = {}; }
+      const confMed = conferirMedicoesContrato(dadosMed);
+      if (!confMed.ok) {
+        return res.status(409).json({ error: mensagemMedicoesContrato(confMed).replace('antes de enviar para aprovação', 'e reenvie o plano'), codigo: 'MEDICOES_DIFERENTES_DO_CONTRATO', valorContrato: confMed.contrato, somaMedicoes: confMed.soma, diferenca: confMed.diferenca });
+      }
     }
 
     if (acao === 'aprovar' && bloqueiaAutoAprovacao(plan, req.user)) {

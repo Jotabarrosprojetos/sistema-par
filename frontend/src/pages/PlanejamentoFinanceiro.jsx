@@ -60,7 +60,9 @@ function sincronizarMedicoes(medicoes, vc) {
   const restoValC = vcC - vals.reduce((a, b) => a + b, 0)
   // folga: ate 1 centavo por medicao + 0,05% do contrato
   if (restoValC !== 0 && Math.abs(restoValC) <= lista.length + Math.max(5, Math.round(vcC * 0.0005))) {
-    out[ult] = { ...out[ult], valor: paraBR((vals[ult] + restoValC) / 100) }
+    // Ajuste fica registrado na própria medição (soma com o anterior, se houver) para a tela avisar e a auditoria ver.
+    const jaAjustado = Math.round(parseBR(out[ult].ajusteArredondamento) * 100)
+    out[ult] = { ...out[ult], valor: paraBR((vals[ult] + restoValC) / 100), ajusteArredondamento: paraBR((jaAjustado + restoValC) / 100) }
   }
   const percs = out.map(m => Math.round(parseBR(m.percentual) * 100))
   const restoPerc = 10000 - percs.reduce((a, b) => a + b, 0)
@@ -568,8 +570,9 @@ export default function PlanejamentoFinanceiro() {
         // se valor não definido, calcula pelo percentual
         return s + (val > 0 ? val : parseBR(m.percentual) * vc / 100)
       }, 0)
-      const diff = Math.abs(somaMed - vc)
-      if (vc > 0 && diff > 0.05) {
+      // Linha de corte de 01/12/2026: tem de bater até o centavo (o servidor confere igual).
+      const diff = Math.abs(Math.round(somaMed * 100) - Math.round(vc * 100)) / 100
+      if (vc > 0 && diff > 0) {
         toast.error(
           <div>
             <div style={{ fontWeight: 700, marginBottom: 4 }}>Soma das medições diverge do contrato</div>
@@ -1658,11 +1661,16 @@ export default function PlanejamentoFinanceiro() {
                           const percAuto = vc > 0 && vNum > 0 ? (vNum / vc * 100).toFixed(2).replace('.', ',') : m.percentual
                           setForm(prev => {
                             const updated = [...prev.medicoes]
-                            updated[i] = { ...updated[i], valor: novoValor, percentual: percAuto }
+                            updated[i] = { ...updated[i], valor: novoValor, percentual: percAuto, ajusteArredondamento: '' }
                             return { ...prev, medicoes: updated }
                           })
                         }} onBlur={e => { const v = parseBR(e.target.value); if (v > 0) { const fmt2 = v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); setForm(prev => { const updated = [...prev.medicoes]; updated[i] = { ...updated[i], valor: fmt2 }; return { ...prev, medicoes: updated } }) } }} style={INPUT} placeholder="ex: 1.500,00" />
-                      : <div style={CELL}>{m.valor ? fmt(parseBR(m.valor)) : <span style={{ color: "#CBD5E1" }}>—</span>}</div>}
+                      : <div style={CELL}>{m.valor ? fmt(parseBR(m.valor)) : <span style={{ color: "#CBD5E1" }}>—</span>}
+                          {parseBR(m.ajusteArredondamento) !== 0 && (
+                            <div title="Os percentuais não somavam exatamente 100%; a diferença de arredondamento foi colocada na última medição para a soma bater com o contrato." style={{ fontSize: 10, fontWeight: 700, color: "#B45309", marginTop: 2 }}>
+                              ajustada em {parseBR(m.ajusteArredondamento) > 0 ? "+" : "−"}{fmt(Math.abs(parseBR(m.ajusteArredondamento)))} por arredondamento
+                            </div>
+                          )}</div>}
                   </Field>
                   <Field label={i === 0 ? "%" : ""}>
                     {isEditing
@@ -1673,7 +1681,7 @@ export default function PlanejamentoFinanceiro() {
                           const valorAuto = vc > 0 && pNum > 0 ? (vc * pNum / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : m.valor
                           setForm(prev => {
                             const updated = [...prev.medicoes]
-                            updated[i] = { ...updated[i], percentual: novoPerc, valor: valorAuto }
+                            updated[i] = { ...updated[i], percentual: novoPerc, valor: valorAuto, ajusteArredondamento: '' }
                             return { ...prev, medicoes: updated }
                           })
                         }} style={{ ...INPUT, background: '#F0FDF4', color: '#15803D' }} placeholder="ex: 50" />
