@@ -184,3 +184,20 @@ test('rota de diagnóstico de rede exige login e não devolve o IP inteiro dos s
   assert.match(srv, /app\.get\('\/api\/diagnostico-rede', require\('\.\/src\/middleware\/auth'\)\.authMiddleware/);
   assert.match(srv, /xffMascarado/);
 });
+
+test('trust proxy em 2 (Railway: cliente + borda): o req.ip é o cliente e entradas falsas à esquerda não valem', () => {
+  const express = require('express');
+  const app = express();
+  app.set('trust proxy', 2);
+  const fs = require('fs'); const path = require('path');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), /app\.set\('trust proxy', 2\)/);
+  const ipDe = (xff, remoto) => {
+    const req = { headers: { 'x-forwarded-for': xff }, socket: { remoteAddress: remoto }, app, get(n) { return this.headers[n.toLowerCase()]; } };
+    return require('proxy-addr')(req, app.get('trust proxy fn'));
+  };
+  // cliente real 191.190.1.1, borda 46.151.194.129, hop interno 100.64.0.5
+  assert.equal(ipDe('191.190.1.1, 46.151.194.129', '100.64.0.5'), '191.190.1.1');
+  assert.equal(ipDe('191.190.1.1, 46.151.194.130', '100.64.0.5'), '191.190.1.1'); // a borda alterna e o IP não muda
+  // cliente tenta se passar por outro IP incluindo uma entrada falsa no começo: continua valendo o IP real
+  assert.equal(ipDe('9.9.9.9, 191.190.1.1, 46.151.194.129', '100.64.0.5'), '191.190.1.1');
+});

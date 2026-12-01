@@ -48,7 +48,9 @@ const app = express();
 const server = http.createServer(app);
 
 // ── Middlewares globais ──────────────────────────────────────────────────────
-app.set('trust proxy', 1);
+// 2 saltos na Railway (medido em 01/12/2026): o X-Forwarded-For traz [cliente, borda da Railway]. Com 1 o req.ip virava o IP da borda,
+// que alterna, e os limites de login por IP nunca acumulavam. Com 2 o req.ip e o cliente real.
+app.set('trust proxy', 2);
 app.disable('x-powered-by');
 app.use(cabecalhosSeguranca);
 const corsCfg = criarOpcoesCors();
