@@ -81,13 +81,19 @@ function auditMiddleware(tabela) {
 function registrarRecusa(tabela) {
   return function recusa(req, res, next) {
     res.on('finish', () => {
-      if (res.statusCode !== 403) return;
-      const quem = req.user ? `${req.user.nome || req.user.email || req.user.id} (${req.user.perfil})` : 'não identificado';
-      console.warn(`[Recusado] ${req.method} ${req.originalUrl} por ${quem}`);
-      registrarAuditoria({
-        tabela, acao: 'RECUSADO', idRegistro: req.params?.id || null,
-        nomeRegistro: `${req.method} ${req.originalUrl}`, dadosAntes: null, dadosDepois: null, usuario: req.user,
-      });
+      try {
+        if (res.statusCode !== 403) return;
+        // Só o caminho, sem a query string (pode trazer token) e com tamanho limitado.
+        const caminho = String(req.originalUrl || '').split('?')[0].slice(0, 200);
+        const quem = req.user ? `${req.user.nome || req.user.email || req.user.id} (${req.user.perfil})` : 'não identificado';
+        console.warn(`[Recusado] ${req.method} ${caminho} por ${quem}`);
+        registrarAuditoria({
+          tabela, acao: 'RECUSADO', idRegistro: req.params?.id || null,
+          nomeRegistro: `${req.method} ${caminho}`, dadosAntes: null, dadosDepois: null, usuario: req.user,
+        });
+      } catch (e) {
+        console.warn('[Recusado] Falha ao anotar a recusa:', e.message);
+      }
     });
     next();
   };

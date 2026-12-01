@@ -55,3 +55,30 @@ test('as duas rotas de escrita registram a recusa antes de checar o perfil', () 
     assert.ok(linha.indexOf("registrarRecusa('Medicoes')") > -1 && linha.indexOf("registrarRecusa('Medicoes')") < linha.indexOf("authorize('Admin')"));
   }
 });
+
+test('a recusa grava só o caminho: a query string (que pode ter token) e o excesso de tamanho ficam de fora', () => {
+  const { registrarRecusa } = require('../src/middleware/audit');
+  const avisos = [];
+  const original = console.warn;
+  console.warn = (m) => avisos.push(String(m));
+  try {
+    let aoTerminar = null;
+    const req = { method: 'POST', originalUrl: '/api/medicoes?token=SEGREDO123&x=' + 'a'.repeat(500), params: {}, user: { id: 'u1', nome: 'Fulano', perfil: 'PO' } };
+    registrarRecusa('Medicoes')(req, { statusCode: 403, on: (ev, fn) => { if (ev === 'finish') aoTerminar = fn; } }, () => {});
+    aoTerminar();
+    assert.doesNotMatch(avisos[0], /SEGREDO123|token=/);
+    assert.match(avisos[0], /\[Recusado\] POST \/api\/medicoes por Fulano \(PO\)/);
+  } finally { console.warn = original; }
+});
+
+test('uma falha ao anotar a recusa nunca derruba o processo', () => {
+  const { registrarRecusa } = require('../src/middleware/audit');
+  const original = console.warn;
+  console.warn = () => {};
+  try {
+    let aoTerminar = null;
+    const req = { method: 'PUT', originalUrl: '/api/medicoes/x', params: {}, get user() { throw new Error('quebrou'); } };
+    registrarRecusa('Medicoes')(req, { statusCode: 403, on: (ev, fn) => { if (ev === 'finish') aoTerminar = fn; } }, () => {});
+    assert.doesNotThrow(() => aoTerminar());
+  } finally { console.warn = original; }
+});
