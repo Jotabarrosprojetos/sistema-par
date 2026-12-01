@@ -4,7 +4,7 @@ const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { createAlert } = require('../services/alertService');
-const { auditMiddleware } = require('../middleware/audit');
+const { auditMiddleware, registrarRecusa } = require('../middleware/audit');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -50,7 +50,7 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
 // POST /api/medicoes — cria medição
 // Escrita fechada em 30/11/2026: a tela de Medições não edita mais (a edição à mão criava uma terceira versão da verdade).
 // Só Admin (que inclui o Financeiro e a Diretoria logados como Admin) mantém acesso, para correções pontuais.
-router.post('/', authMiddleware, authorize('Admin'), audit, async (req, res, next) => {
+router.post('/', authMiddleware, registrarRecusa('Medicoes'), authorize('Admin'), audit, async (req, res, next) => {
   try {
     const { idProjeto, etapa, percentual, valor, dataPrevisao, idTarefaClickUp, observacao } = req.body;
 
@@ -87,7 +87,7 @@ router.post('/', authMiddleware, authorize('Admin'), audit, async (req, res, nex
 });
 
 // PUT /api/medicoes/:id — atualiza medição (NF, datas, status)
-router.put('/:id', authMiddleware, authorize('Admin'), audit, async (req, res, next) => {
+router.put('/:id', authMiddleware, registrarRecusa('Medicoes'), authorize('Admin'), audit, async (req, res, next) => {
   try {
     const medicao = await db.findOne('Medicoes', (m) => m.ID_Medicao === req.params.id);
     if (!medicao) return res.status(404).json({ error: 'Medição não encontrada.' });

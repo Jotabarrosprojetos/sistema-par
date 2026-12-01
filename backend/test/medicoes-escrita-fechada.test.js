@@ -27,3 +27,31 @@ test('o middleware authorize deixa passar o Admin e barra os demais', () => {
   assert.equal(roda('Admin'), 'ok');
   for (const p of ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro']) assert.equal(roda(p), 403, p);
 });
+
+test('a recusa é anotada no log com quem, método e rota, e só quando a resposta é 403', () => {
+  const { registrarRecusa } = require('../src/middleware/audit');
+  const avisos = [];
+  const original = console.warn;
+  console.warn = (m) => avisos.push(String(m));
+  try {
+    const roda = (statusCode, perfil) => {
+      let aoTerminar = null;
+      const req = { method: 'PUT', originalUrl: '/api/medicoes/abc', params: { id: 'abc' }, user: { id: 'u1', nome: 'Fulano', perfil } };
+      const res = { statusCode, on: (ev, fn) => { if (ev === 'finish') aoTerminar = fn; } };
+      let seguiu = false;
+      registrarRecusa('Medicoes')(req, res, () => { seguiu = true; });
+      assert.equal(seguiu, true); // nunca bloqueia
+      aoTerminar();
+    };
+    roda(403, 'PO');
+    roda(200, 'Admin');
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0], /\[Recusado\] PUT \/api\/medicoes\/abc por Fulano \(PO\)/);
+  } finally { console.warn = original; }
+});
+
+test('as duas rotas de escrita registram a recusa antes de checar o perfil', () => {
+  for (const linha of [fonte.match(/router\.post\('\/',[^\n]*/)[0], fonte.match(/router\.put\('\/:id',[^\n]*/)[0]]) {
+    assert.ok(linha.indexOf("registrarRecusa('Medicoes')") > -1 && linha.indexOf("registrarRecusa('Medicoes')") < linha.indexOf("authorize('Admin')"));
+  }
+});

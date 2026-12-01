@@ -75,4 +75,22 @@ function auditMiddleware(tabela) {
   };
 }
 
-module.exports = { auditMiddleware, registrarAuditoria };
+// Tentativa recusada (403) numa rota de escrita: anota quem, quando e qual rota, sem guardar o corpo da requisição.
+// Serve para descobrir se alguém ainda usa uma rota que foi fechada (ex.: escrita em /medicoes, 30/11/2026).
+// Vem ANTES do authorize na cadeia; só observa o resultado e nunca bloqueia nem altera a resposta.
+function registrarRecusa(tabela) {
+  return function recusa(req, res, next) {
+    res.on('finish', () => {
+      if (res.statusCode !== 403) return;
+      const quem = req.user ? `${req.user.nome || req.user.email || req.user.id} (${req.user.perfil})` : 'não identificado';
+      console.warn(`[Recusado] ${req.method} ${req.originalUrl} por ${quem}`);
+      registrarAuditoria({
+        tabela, acao: 'RECUSADO', idRegistro: req.params?.id || null,
+        nomeRegistro: `${req.method} ${req.originalUrl}`, dadosAntes: null, dadosDepois: null, usuario: req.user,
+      });
+    });
+    next();
+  };
+}
+
+module.exports = { auditMiddleware, registrarAuditoria, registrarRecusa };
