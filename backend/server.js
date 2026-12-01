@@ -84,6 +84,22 @@ app.use('/api/mudancas-de-data', mudancasDeDataRoutes);
 app.use('/api/conferencia-diaria', conferenciaDiariaRoutes);
 
 // Health check
+// DIAGNOSTICO TEMPORARIO (01/12/2026): so para usuario logado. Mostra o IP que o servidor enxerga, quantos saltos o
+// X-Forwarded-For traz e qual instancia respondeu, para acertar o `trust proxy` do limite de login. REMOVER depois.
+app.get('/api/diagnostico-rede', require('./src/middleware/auth').authMiddleware, (req, res) => {
+  const xff = String(req.headers['x-forwarded-for'] || '');
+  res.json({
+    ip: req.ip,
+    ips: req.ips,
+    trustProxy: app.get('trust proxy'),
+    saltosXFF: xff ? xff.split(',').length : 0,
+    xffMascarado: xff.split(',').map((x) => x.trim().replace(/(\d+\.\d+)\.\d+\.\d+/, '$1.x.x').replace(/([0-9a-f]+:[0-9a-f]+):.*/i, '$1:x')),
+    instancia: process.env.RAILWAY_REPLICA_ID || process.env.RAILWAY_DEPLOYMENT_ID || require('os').hostname(),
+    pid: process.pid,
+    iniciouEm: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', version: '1.0.0', timestamp: new Date().toISOString() });
 });

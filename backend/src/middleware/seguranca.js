@@ -46,8 +46,8 @@ function criarOpcoesCors(env = process.env) {
 // Tres contadores de falha, para ninguem travar a conta de outra pessoa de fora (por ex. a conta de automacao Par-conferencia):
 //  - par IP + e-mail: `max` falhas (10): o limite que protege uma conta, a partir de um mesmo lugar;
 //  - IP sozinho: `maxIp` (3x): quem erra em muitas contas a partir do mesmo lugar;
-//  - e-mail sozinho: `maxEmail` (10x): so como retaguarda contra ataque vindo de muitos IPs; alto de proposito.
-function criarLimiteLogin({ max = 10, maxIp = max * 3, maxEmail = max * 10, janelaMs = 15 * 60 * 1000, agora = () => Date.now() } = {}) {
+//  - e-mail sozinho: `maxEmail` (3x, 30 falhas em 15 min desde 01/12/2026): nao depende do IP, entao vale mesmo se o IP visto pelo servidor mudar a cada requisicao ou houver varias instancias.
+function criarLimiteLogin({ max = 10, maxIp = max * 3, maxEmail = max * 3, janelaMs = 15 * 60 * 1000, agora = () => Date.now() } = {}) {
   const falhas = new Map();
   const limpar = (chave) => {
     const reg = falhas.get(chave);

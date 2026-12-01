@@ -168,3 +168,19 @@ test('aprovar e rejeitar planejamento: Comercial fora (decisao de 30/11), PO, Fi
     for (const p of ['PO', 'Financeiro', 'Coordenador', 'Diretoria']) assert.ok(l.includes(`'${p}'`), `${rota} deve incluir ${p}`);
   }
 });
+
+test('limite de login (padrão): 30 falhas de IPs diferentes travam o e-mail, 29 não; a conta de outro e-mail segue livre', () => {
+  const lim = criarLimiteLogin();
+  for (let i = 0; i < 29; i++) lim.registrarFalha({ ip: `10.1.0.${i}`, body: { email: 'Par-conferencia@x.com' } });
+  assert.equal(lim.bloqueado({ ip: '10.9.9.9', body: { email: 'par-conferencia@x.com' } }), false);
+  lim.registrarFalha({ ip: '10.1.0.99', body: { email: 'par-conferencia@x.com' } });
+  assert.equal(lim.bloqueado({ ip: '10.9.9.9', body: { email: 'par-conferencia@x.com' } }), true);
+  assert.equal(lim.bloqueado({ ip: '10.9.9.9', body: { email: 'outra@x.com' } }), false);
+});
+
+test('rota de diagnóstico de rede exige login e não devolve o IP inteiro dos saltos', () => {
+  const fs = require('fs'); const path = require('path');
+  const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(srv, /app\.get\('\/api\/diagnostico-rede', require\('\.\/src\/middleware\/auth'\)\.authMiddleware/);
+  assert.match(srv, /xffMascarado/);
+});

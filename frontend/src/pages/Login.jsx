@@ -46,6 +46,8 @@ export default function Login() {
     } catch (err) {
       if (!err.response) {
         toast.error('Erro de conexão com o servidor. Tente novamente.')
+      } else if (err.response.status === 429) {
+        toast.error(err.response.data?.error || 'Muitas tentativas. Aguarde 15 minutos e tente de novo.')
       } else if (err.response.status === 401 || err.response.status === 403) {
         toast.error(err.response.data?.error || 'Credenciais inválidas')
       } else {
