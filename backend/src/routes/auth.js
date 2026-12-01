@@ -9,6 +9,9 @@ const { criarLimiteLogin, perfilEfetivo } = require('../middleware/seguranca');
 const limiteLogin = criarLimiteLogin();
 const GESTAO_USUARIOS = ['Admin', 'Diretoria']; // Comercial removido em 24/11/2026 (auditoria)
 const SENHA_MINIMA = 8;
+const { MAX_LINHAS, gerarSenhaProvisoria, planejarImportacao } = require('../utils/usuariosEmLote');
+const { registrarAuditoria } = require('../middleware/audit');
+const { perfilCadastroDe } = require('../utils/perfis');
 
 // POST /api/auth/login
 router.post('/login', async (req, res, next) => {
@@ -193,6 +196,54 @@ router.post('/usuarios', require('../middleware/auth').authMiddleware, async (re
     const user = { ID: uuidv4(), Nome: nome, Email: email.toLowerCase().trim(), Senha_Hash: senhaHash, Perfil: perfil, Empresa: 'Jota Barros Projetos', Ativo: 'true', Criado_Em: new Date().toISOString(), Ultimo_Login: '', Deve_Trocar_Senha: 'true' };
     await db.insertRow('USER', user);
     res.status(201).json({ message: 'Usuário criado com sucesso.', id: user.ID });
+  } catch (err) { next(err); }
+});
+
+// POST /api/auth/usuarios/importar — cadastro em lote com primeiro acesso (pedido do Beto, 01/12/2026)
+// A planilha traz nome, e-mail, perfil e setor, NUNCA senha. O servidor gera uma senha provisória aleatória por pessoa,
+// grava só o hash e exige a troca no primeiro login. A senha provisória só existe na resposta desta chamada (uma vez);
+// não vai para log nem para a auditoria. Por padrão só SIMULA: grava apenas com `simular: false`.
+router.post('/usuarios/importar', require('../middleware/auth').authMiddleware, async (req, res, next) => {
+  try {
+    // Perfil CADASTRADO (Financeiro entra como Admin no token e não gere usuários): só Diretoria e Admin de TI.
+    // Sem `perfilCadastro` no token (sessão aberta antes da fase 1 de perfis) o perfil do token é "Admin" até para o Financeiro: não vale.
+    if (!req.user.perfilCadastro) return res.status(403).json({ error: 'Sessão antiga: saia do Par e entre de novo para usar o cadastro em lote.', codigo: 'SESSAO_SEM_PERFIL_CADASTRADO' });
+    if (!['Diretoria', 'Admin'].includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Só a Diretoria e o Admin de TI cadastram usuários em lote.' });
+    const linhas = req.body && req.body.linhas;
+    if (!Array.isArray(linhas) || linhas.length === 0) return res.status(400).json({ error: 'Envie as linhas da planilha (nome, e-mail, perfil e setor).' });
+    if (linhas.length > MAX_LINHAS) return res.status(400).json({ error: `No máximo ${MAX_LINHAS} usuários por importação.` });
+    const simular = !(req.body && req.body.simular === false);
+    const existentes = await db.readSheet('USER');
+    const plano = planejarImportacao(linhas, existentes, req.user, { redefinirExistentes: req.body && req.body.redefinirExistentes === true });
+    const contar = (itens) => ({ criar: itens.filter((i) => i.acao === 'criar').length, redefinir: itens.filter((i) => i.acao === 'redefinir').length, pular: itens.filter((i) => i.acao === 'pular').length, erro: itens.filter((i) => i.acao === 'erro').length });
+    res.set('Cache-Control', 'no-store');
+    if (simular) return res.json({ simulacao: true, resumo: contar(plano), itens: plano });
+
+    const itens = [];
+    for (const item of plano) {
+      if (item.acao !== 'criar' && item.acao !== 'redefinir') { itens.push(item); continue; }
+      try {
+        const senhaProvisoria = gerarSenhaProvisoria();
+        const senhaHash = await bcrypt.hash(senhaProvisoria, 12);
+        if (item.acao === 'criar') {
+          await db.insertRow('USER', { ID: uuidv4(), Nome: item.nome, Email: item.email, Senha_Hash: senhaHash, Perfil: item.perfil, Empresa: 'Jota Barros Projetos', Ativo: 'true', Criado_Em: new Date().toISOString(), Ultimo_Login: '', Deve_Trocar_Senha: 'true' });
+        } else {
+          const atual = existentes.find((u) => String(u.ID) === String(item.idExistente));
+          await db.updateRowById('USER', 'ID', item.idExistente, { ...atual, Nome: item.nome, Perfil: item.perfil, Senha_Hash: senhaHash, Ativo: 'true', Deve_Trocar_Senha: 'true' });
+        }
+        itens.push({ ...item, senhaProvisoria });
+      } catch (e) {
+        itens.push({ ...item, acao: 'erro', motivo: 'Falha ao gravar este usuário; nada foi alterado para ele.' });
+      }
+    }
+    const resumo = contar(itens);
+    // Auditoria SEM senha: só quem, qual perfil e o que aconteceu.
+    registrarAuditoria({
+      tabela: 'USER', acao: 'IMPORTACAO_USUARIOS', idRegistro: null,
+      nomeRegistro: `${resumo.criar} criado(s), ${resumo.redefinir} redefinido(s), ${resumo.pular} pulado(s), ${resumo.erro} com erro`,
+      dadosDepois: itens.map((i) => ({ email: i.email, perfil: i.perfil, acao: i.acao })), usuario: req.user,
+    });
+    res.status(201).json({ simulacao: false, resumo, itens });
   } catch (err) { next(err); }
 });
 

@@ -3,6 +3,7 @@ import { toast } from "react-hot-toast"
 import { Settings, RefreshCw, Database, Bell, Link, CheckCircle, AlertTriangle, Users, Trash2 } from "lucide-react"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
+import { lerLinhasColadas, csvPrimeiroAcesso } from "../utils/usuariosEmLote"
 
 const PERFIS = ['Admin', 'PO', 'Coordenador', 'Comercial', 'Financeiro', 'Diretoria', 'Visualizador', 'Leitura-Financeiro', 'Leitura-Comercial']
 
@@ -36,6 +37,115 @@ function InfoRow({ label, value, status }) {
         {status === "error" && <AlertTriangle size={14} color="#EF4444" />}
         <span style={{ fontSize: 13, color: text1, fontWeight: 700 }}>{value}</span>
       </div>
+    </div>
+  )
+}
+
+function ImportarUsuarios({ T, inputStyle, btnPrimary, onAplicado }) {
+  const [texto, setTexto] = useState("")
+  const [redefinir, setRedefinir] = useState(false)
+  const [etapa, setEtapa] = useState(null) // null | "conferido" | "aplicado"
+  const [itens, setItens] = useState([])
+  const [resumo, setResumo] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const { linhas, ignoradas } = lerLinhasColadas(texto)
+
+  async function enviar(simular) {
+    setOcupado(true)
+    try {
+      const r = await api.post("/auth/usuarios/importar", { linhas, redefinirExistentes: redefinir, simular })
+      setItens(r.data.itens || [])
+      setResumo(r.data.resumo || null)
+      setEtapa(simular ? "conferido" : "aplicado")
+      if (!simular) { toast.success("Usuários cadastrados. Anote as senhas provisórias agora."); onAplicado && onAplicado() }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Erro ao importar usuários")
+    } finally { setOcupado(false) }
+  }
+
+  function aplicar() {
+    const n = (resumo?.criar || 0) + (resumo?.redefinir || 0)
+    if (n === 0) return
+    if (!window.confirm(`Cadastrar ${resumo?.criar || 0} e redefinir a senha de ${resumo?.redefinir || 0} usuário(s)? As senhas provisórias aparecem uma única vez.`)) return
+    enviar(false)
+  }
+
+  function baixar() {
+    const blob = new Blob([csvPrimeiroAcesso(itens)], { type: "text/csv;charset=utf-8" })
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = "primeiro-acesso-par.csv"
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  function fechar() { setTexto(""); setItens([]); setResumo(null); setEtapa(null) } // apaga as senhas da tela
+
+  const cor = { criar: "#15803D", redefinir: "#B45309", pular: "#64748B", erro: "#B91C1C" }
+  const rotulo = { criar: "Criar", redefinir: "Redefinir", pular: "Pular", erro: "Erro" }
+  return (
+    <div>
+      <p style={{ fontSize: 13, color: T.text2, marginBottom: 12 }}>
+        Copie da planilha as colunas <b>Nome, E-mail, Perfil e Setor</b> (com o cabeçalho, se quiser) e cole abaixo. <b>Não coloque senha:</b> o Par gera uma senha provisória para cada pessoa, que troca no primeiro acesso.
+      </p>
+      {etapa !== "aplicado" && (
+        <>
+          <textarea value={texto} onChange={e => { setTexto(e.target.value); setEtapa(null); setResumo(null) }} rows={7} placeholder={"Nome\tE-mail\tPerfil\tSetor\nCassio Dutra\tcassio@empresa.com.br\tPO\tArquitetura"}
+            style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 10, flexWrap: "wrap" }}>
+            <label style={{ fontSize: 13, color: T.text1, display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={redefinir} onChange={e => { setRedefinir(e.target.checked); setEtapa(null); setResumo(null) }} />
+              Redefinir a senha e o perfil de quem já está cadastrado
+            </label>
+            <span style={{ fontSize: 12, color: T.text2 }}>{linhas.length} linha(s) lida(s){ignoradas ? `, ${ignoradas} sem e-mail ignorada(s)` : ""}</span>
+            <button className="press-feedback" disabled={ocupado || linhas.length === 0} onClick={() => enviar(true)} style={{ ...btnPrimary, marginLeft: "auto" }}>
+              {ocupado ? "Conferindo..." : "Conferir (não grava nada)"}
+            </button>
+          </div>
+        </>
+      )}
+      {resumo && (
+        <div style={{ marginTop: 16 }}>
+          {etapa === "aplicado" && (
+            <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", color: "#92400E", borderRadius: 10, padding: "10px 14px", fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
+              Anote ou baixe agora: as senhas provisórias não aparecem de novo. Cada pessoa troca a senha no primeiro acesso.
+            </div>
+          )}
+          <div style={{ fontSize: 13, color: T.text1, marginBottom: 8 }}>
+            {resumo.criar} a criar · {resumo.redefinir} a redefinir · {resumo.pular} a pular · {resumo.erro} com erro
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr style={{ textAlign: "left", color: T.text2 }}>
+                  <th style={{ padding: "6px 8px" }}>Nome</th><th style={{ padding: "6px 8px" }}>E-mail (login)</th><th style={{ padding: "6px 8px" }}>Perfil</th><th style={{ padding: "6px 8px" }}>Setor</th>
+                  <th style={{ padding: "6px 8px" }}>{etapa === "aplicado" ? "Senha provisória" : "O que acontece"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {itens.map(i => (
+                  <tr key={i.indice} style={{ borderTop: `1px solid ${T.border}`, color: T.text1 }}>
+                    <td style={{ padding: "6px 8px" }}>{i.nome}</td>
+                    <td style={{ padding: "6px 8px" }}>{i.email}</td>
+                    <td style={{ padding: "6px 8px" }}>{i.perfil}</td>
+                    <td style={{ padding: "6px 8px" }}>{i.setor || "—"}</td>
+                    <td style={{ padding: "6px 8px", color: cor[i.acao], fontWeight: 700 }}>
+                      {etapa === "aplicado" && i.senhaProvisoria ? <span style={{ fontFamily: "monospace", color: T.text1, userSelect: "all" }}>{i.senhaProvisoria}</span> : <>{rotulo[i.acao]}{i.motivo ? ` — ${i.motivo}` : ""}</>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
+            {etapa === "conferido" && (resumo.criar + resumo.redefinir) > 0 && (
+              <button className="press-feedback" disabled={ocupado} onClick={aplicar} style={btnPrimary}>{ocupado ? "Cadastrando..." : "Cadastrar de verdade"}</button>
+            )}
+            {etapa === "aplicado" && <button className="press-feedback" onClick={baixar} style={btnPrimary}>Baixar tabela de primeiro acesso (CSV)</button>}
+            {etapa === "aplicado" && <button className="press-feedback" onClick={fechar} style={{ ...btnPrimary, background: "#64748B" }}>Já anotei, fechar</button>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -184,6 +294,12 @@ export default function Configuracoes() {
               </div>
             ))}
           </div>
+        </Section>
+      )}
+
+      {["Admin", "Diretoria"].includes(userAtual.perfilCadastro || userAtual.perfil) && (
+        <Section title="Cadastro em lote (primeiro acesso)" icon={Users}>
+          <ImportarUsuarios T={T} inputStyle={inputStyle} btnPrimary={btnPrimary} onAplicado={() => api.get("/auth/usuarios").then(r => setUsuarios(r.data)).catch(() => {})} />
         </Section>
       )}
 
