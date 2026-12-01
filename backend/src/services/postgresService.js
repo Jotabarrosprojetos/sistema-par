@@ -146,6 +146,8 @@ async function ensureSheetsExist() {
     `CREATE INDEX IF NOT EXISTS "idx_alertas_projeto" ON "Alertas" ("ID_Projeto")`,
     // ── Colunas extras adicionadas após criação inicial ──────────────────────
     `ALTER TABLE "Planejamentos" ADD COLUMN IF NOT EXISTS "Nr_OS_OPP" TEXT`,
+    // Centro de custo do lançamento pelo ID (30/11/2026): permite ligar lançamento a projeto pelo ID e não pelo nome.
+    `ALTER TABLE "Financeiro_OPP" ADD COLUMN IF NOT EXISTS "ID_Centro_Custo_OPP" TEXT`,
     // Vinculo confirmado com o centro de custo do OPP. Existia no Supabase (criada
     // por script avulso), mas nao estava aqui e por isso nao veio na migracao pro
     // Neon (22/10/2026): todo salvamento de planejamento passou a falhar com

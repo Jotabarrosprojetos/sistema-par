@@ -528,9 +528,16 @@ router.get('/extrato/:idProjeto', async (req, res, next) => {
     const listaR = (Array.isArray(receitasOPP) ? receitasOPP : (receitasOPP?.data || [])).filter(r => r.lixeira !== 'Sim');
     const listaD = (Array.isArray(despesasOPP) ? despesasOPP : (despesasOPP?.data || [])).filter(d => d.lixeira !== 'Sim');
 
-    const match = (profissional, cliente) => {
+    // Centro de custo confirmado no plano (ID do OPP): liga pelo ID, exato. Só cai no nome quando o lançamento rateado não traz ID.
+    const ccIdPlano = planejamento?.ID_Centro_Custo_OPP ? String(planejamento.ID_Centro_Custo_OPP) : '';
+    const nomeCCPlano = (planejamento?.Nr_Contrato_OS || '').trim().toLowerCase();
+    const match = (profissional, cliente, idCC) => {
       const prof = (profissional || '').trim().toLowerCase();
       const cli = (cliente || '').trim().toLowerCase();
+      if (ccIdPlano) {
+        if (idCC && idCC !== '0') return String(idCC) === ccIdPlano;
+        return !!nomeCCPlano && !!prof && prof.includes(nomeCCPlano);
+      }
       // 1. Nome do Centro de Custo travado no PAR (prioridade máxima)
       if (centroCustoTravado && prof && prof.includes(centroCustoTravado)) return true;
       // 2. Centro_Custo_OPP do ClickUp (legado)
@@ -553,15 +560,15 @@ router.get('/extrato/:idProjeto', async (req, res, next) => {
     // o cabeçalho, quando não é rateado).
     const linhasCentroCusto = (lancamento, textoHeaderFallback) => {
       if (Array.isArray(lancamento.centro_custo) && lancamento.centro_custo.length > 0) {
-        return lancamento.centro_custo.map(l => ({ texto: l.desc_centro_custos || '', valor: parseFloat(l.valor || 0), rateado: true }));
+        return lancamento.centro_custo.map(l => ({ texto: l.desc_centro_custos || '', valor: parseFloat(l.valor || 0), rateado: true, idCC: String(l.id_centro_custos || '') }));
       }
-      return [{ texto: textoHeaderFallback || '', valor: null, rateado: false }];
+      return [{ texto: textoHeaderFallback || '', valor: null, rateado: false, idCC: String(lancamento.id_centro_custos || '') }];
     };
 
     const receitas = [];
     for (const r of listaR) {
       for (const linha of linhasCentroCusto(r, r.centro_custos_rec)) {
-        if (!match(linha.texto, r.nome_cliente)) continue;
+        if (!match(linha.texto, r.nome_cliente, linha.idCC)) continue;
         receitas.push({
           id: r.id_conta_rec, descricao: r.nome_conta || r.observacoes_rec,
           valor: linha.rateado ? linha.valor : parseFloat(r.valor_rec || 0),
@@ -574,7 +581,7 @@ router.get('/extrato/:idProjeto', async (req, res, next) => {
     const despesas = [];
     for (const d of listaD) {
       for (const linha of linhasCentroCusto(d, d.centro_custos_pag)) {
-        if (!match(linha.texto, d.nome_fornecedor)) continue;
+        if (!match(linha.texto, d.nome_fornecedor, linha.idCC)) continue;
         despesas.push({
           id: d.id_conta_pag, descricao: d.nome_conta || d.observacoes_pag,
           valor: linha.rateado ? linha.valor : parseFloat(d.valor_pag || 0),

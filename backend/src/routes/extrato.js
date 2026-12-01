@@ -1,7 +1,7 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { COMISSAO_FIXA_PERC } = require('../utils/regrasAprovacao');
-const { lancamentoDoCentroDeCusto } = require('../utils/centroCusto');
+const { lancamentosDoProjeto } = require('../utils/centroCusto');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
@@ -122,7 +122,8 @@ router.get('/:idProjeto', async (req, res, next) => {
     // 3. Financeiro OPP filtrado pelo centro de custo
     const financeiro = await db.readSheet('Financeiro_OPP');
     const ccLower = centroCusto.toLowerCase().trim();
-    const lancamentos = !ccLower ? [] : financeiro.filter(r => lancamentoDoCentroDeCusto(r.Profissional, centroCusto));
+    // Pelo ID do centro de custo do plano quando a cópia do OPP já o tem; senão pelo nome (regra de 30/11, sem lançamento vazio).
+    const { linhas: lancamentos } = lancamentosDoProjeto(financeiro, { idCentroCusto: plano?.ID_Centro_Custo_OPP, nomeCentroCusto: centroCusto });
 
     // 4. Agrupa por categoria
     const gruposExec = {};
