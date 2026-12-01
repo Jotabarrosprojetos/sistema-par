@@ -399,7 +399,15 @@ async function syncReceitasDespesas(db) {
     try {
       await db.clearSheetData('Financeiro_OPP');
     } catch { /* Aba pode não existir ainda */ }
-    await db.insertManyRows('Financeiro_OPP', rowsUnicos);
+    try {
+      await db.insertManyRows('Financeiro_OPP', rowsUnicos);
+    } catch (e) {
+      // Se a coluna ID_Centro_Custo_OPP ainda não existe no banco (migração não rodou), repõe a cópia sem ela:
+      // a tabela já foi limpa acima e não pode ficar vazia até o próximo sync.
+      if (!/ID_Centro_Custo_OPP/.test(String(e.message))) throw e;
+      console.warn('[OPP Sync] Coluna ID_Centro_Custo_OPP ausente; gravando a cópia sem ela:', e.message);
+      await db.insertManyRows('Financeiro_OPP', rowsUnicos.map(({ ID_Centro_Custo_OPP, ...resto }) => resto));
+    }
   }
 
   console.log(`[OPP Sync] Sync concluído: ${rows.filter(r => r.Tipo === 'Receita').length} receitas, ${rows.filter(r => r.Tipo === 'Despesa').length} despesas.`);
