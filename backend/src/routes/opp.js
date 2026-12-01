@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { resumoFinanceiro, alertasDoProjeto } = require('../utils/extratoResumo');
 const opp = require('../services/oppService');
 
 const router = express.Router();
@@ -838,12 +839,12 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
         return r.centro_custo.map((linha, i) => ({
           ...base,
           id: `${String(r.id_conta_rec || '')}-rateio-${i}`,
-          valor: parseFloat(linha.valor || 0),
+          valor: parseDinheiro(linha.valor || 0),
           idCentroCusto: String(linha.id_centro_custos || ''),
           rateado: true,
         }));
       }
-      return [{ ...base, id: String(r.id_conta_rec || ''), valor: parseFloat(r.valor_rec || 0), idCentroCusto: String(r.id_centro_custos || '') }];
+      return [{ ...base, id: String(r.id_conta_rec || ''), valor: parseDinheiro(r.valor_rec || 0), valorBaixado: r.liquidado_rec === 'Sim' ? (parseDinheiro(r.valor_pago || r.valor_baixa || 0) || parseDinheiro(r.valor_rec || 0)) : 0, idCentroCusto: String(r.id_centro_custos || '') }];
     };
 
     const normDespesa = (d) => {
@@ -870,12 +871,12 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
         return d.centro_custo.map((linha, i) => ({
           ...base,
           id: `${String(d.id_conta_pag || '')}-rateio-${i}`,
-          valor: parseFloat(linha.valor || 0),
+          valor: parseDinheiro(linha.valor || 0),
           idCentroCusto: String(linha.id_centro_custos || ''),
           rateado: true,
         }));
       }
-      return [{ ...base, id: String(d.id_conta_pag || ''), valor: parseFloat(d.valor_pag || 0), idCentroCusto: String(d.id_centro_custos || '') }];
+      return [{ ...base, id: String(d.id_conta_pag || ''), valor: parseDinheiro(d.valor_pag || 0), valorBaixado: d.liquidado_pag === 'Sim' ? (parseDinheiro(d.valor_pago || d.valor_baixa || 0) || parseDinheiro(d.valor_pag || 0)) : 0, idCentroCusto: String(d.id_centro_custos || '') }];
     };
 
     const todasTxs = [
@@ -959,6 +960,9 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
           ? ((totalReceitas - totalDespesas - custoEquipePlan) / valorGlobalNum) * 100
           : null;
 
+        const resumo = resumoFinanceiro(txs, valorGlobalNum);
+        const alertas = alertasDoProjeto({ ccLigado: !!ccIdConfirmado, temPlano: !!plan, receitasLancadas: resumo.receitasLancadas, valorContrato: valorGlobalNum });
+
         // Nome do Centro de Custo pra exibição: nome real do cadastro OPP
         // quando o vínculo existe, senão o texto manual antigo (legado,
         // raramente preenchido), senão "—".
@@ -976,6 +980,8 @@ router.get('/extrato-por-projeto', async (req, res, next) => {
           ccVinculado: !!ccIdConfirmado,
           valorContrato: valorGlobalNum,
           statusPlanejamento: plan?.Status || null,
+          resumo,
+          alertas,
           financeiro: {
             receitas10: { total: totalReceitas, lista: receitas10.slice(0, 20).map(({_raw, ...t}) => t) },
             custosDiretos20: { total: totalCustosDiretos, lista: custosDiretos20.slice(0, 20).map(({_raw, ...t}) => t) },

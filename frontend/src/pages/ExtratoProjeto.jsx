@@ -194,6 +194,8 @@ function PvECard({ grupo, c }) {
   )
 }
 
+const ALERTA_TEXTO = { sem_centro_de_custo: "Sem centro de custo", sem_plano: "Sem plano", receita_acima_do_contrato: "Receita acima do contrato" }
+
 export default function ExtratoProjeto() {
   const navigate = useNavigate()
   const c = useColors()
@@ -312,7 +314,7 @@ export default function ExtratoProjeto() {
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 800 }}>
                 <thead>
                   <tr style={{ background: c.surface2 }}>
-                    {["Projeto", "Centro de Custo", "Status", "1.0 Receitas", "2.0 Custos Dir.", "3.0 Desp. Op.", "Saldo", "Terceirizados previsto no plano", "Terceirizados contratado", "Margem"].map(h => (
+                    {["Projeto", "Centro de Custo", "Status", "Recebido", "A receber", "Pago", "A pagar", "Terceirizados previsto no plano", "Terceirizados contratado", "Margem efetivada"].map(h => (
                       <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 10, fontWeight: 700, color: c.textFaint, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
                     ))}
                   </tr>
@@ -321,9 +323,7 @@ export default function ExtratoProjeto() {
                   {projetos.length === 0 ? (
                     <tr><td colSpan={10} style={{ padding: "48px 0", textAlign: "center", color: c.textFaint }}>Nenhum projeto encontrado</td></tr>
                   ) : projetos.map((p, i) => {
-                    const saldoOk = p.financeiro.saldo >= 0
-                    const margemOk = p.financeiro.margemReal != null && p.financeiro.margemReal >= 23
-                    const ocOverBudget = p.ocs.budget > 0 && p.ocs.contratado > p.ocs.budget
+                                        const ocOverBudget = p.ocs.budget > 0 && p.ocs.contratado > p.ocs.budget
                     const rowBg = i % 2 === 0 ? c.surface : c.surface2
                     return (
                       <tr key={p.id} onClick={() => setProjetoSel(p.id)}
@@ -346,16 +346,19 @@ export default function ExtratoProjeto() {
                         <td style={{ padding: "11px 14px" }}>
                           <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: c.surface2, color: c.textMuted, border: `1px solid ${c.border}` }}>{p.status}</span>
                         </td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: "#4ADE80", whiteSpace: "nowrap" }}>{fmt(p.financeiro.receitas10.total)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt(p.financeiro.custosDiretos20.total)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt(p.financeiro.despesasOp30.total)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: saldoOk ? "#4ADE80" : "#F87171", whiteSpace: "nowrap" }}>{fmt(p.financeiro.saldo)}</td>
+                        <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: "#4ADE80", whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).recebido)}</td>
+                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).aReceber)}</td>
+                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).pago)}</td>
+                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).aPagar)}</td>
                         <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{p.ocs.budget > 0 ? fmt(p.ocs.budget) : "—"}</td>
                         <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: ocOverBudget ? "#F87171" : c.textMuted, whiteSpace: "nowrap" }}>{p.ocs.contratado > 0 ? fmt(p.ocs.contratado) : "—"}</td>
                         <td style={{ padding: "11px 14px" }}>
-                          {p.financeiro.margemReal != null
-                            ? <span style={{ fontSize: 12, fontWeight: 800, color: margemOk ? "#4ADE80" : "#F87171" }}>{fmtN(p.financeiro.margemReal)}%</span>
+                          {(p.resumo || {}).margemEfetivada != null
+                            ? <span style={{ fontSize: 12, fontWeight: 800, color: (p.resumo || {}).margemEfetivada >= 23 ? "#4ADE80" : "#F87171" }}>{fmtN((p.resumo || {}).margemEfetivada)}%</span>
                             : <span style={{ fontSize: 11, color: c.textFaint }}>—</span>}
+                          {(p.alertas || []).map(a => (
+                            <div key={a} style={{ fontSize: 10, fontWeight: 700, color: "#F87171", whiteSpace: "nowrap" }}>⚠ {ALERTA_TEXTO[a] || a}</div>
+                          ))}
                         </td>
                       </tr>
                     )
@@ -366,7 +369,7 @@ export default function ExtratoProjeto() {
           </div>
 
           <div style={{ marginTop: 12, fontSize: 12, color: c.textFaint }}>
-            Clique em um projeto para ver o extrato detalhado com lançamentos e O.C.s.
+            Clique em um projeto para ver o extrato detalhado com lançamentos e O.C.s. Recebido e pago são o valor baixado no OPP; a lista considera os lançamentos dos últimos 18 meses, então em contrato antigo os totais podem ser parciais.
           </div>
         </>
       )}
