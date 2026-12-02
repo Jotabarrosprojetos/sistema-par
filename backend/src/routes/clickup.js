@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const axios = require('axios');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { perfilCadastroDe } = require('../utils/perfis');
 const { processWebhookEvent } = require('../services/clickupService');
 
 const router = express.Router();
@@ -65,7 +66,7 @@ router.use(authMiddleware);
 // — ambos como variável de ambiente no Railway. Só Admin pode disparar.
 router.post('/registrar-webhook', async (req, res, next) => {
   try {
-    if (req.user.perfil !== 'Admin') {
+    if (!['Admin', 'Diretoria'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Somente Admin pode registrar o webhook do ClickUp.' });
     }
     const teamId = process.env.CLICKUP_TEAM_ID;
@@ -113,7 +114,7 @@ router.get('/spaces', async (req, res, next) => {
 });
 
 // POST /api/clickup/sync — força sincronização manual
-router.post('/sync', authorize(PERFIS.ESCRITA), async (req, res, next) => {
+router.post('/sync', authorize(PERFIS.SINCRONIZAR), async (req, res, next) => {
   try {
     const { syncClickUp, isSyncing } = require('../services/clickupService');
     const { checkAllAlerts } = require('../services/alertService');
@@ -145,7 +146,7 @@ router.post('/sync', authorize(PERFIS.ESCRITA), async (req, res, next) => {
 });
 
 // POST /api/clickup/sync-terceirizados — sync rápido só da pasta Terceirizados
-router.post('/sync-terceirizados', authorize(PERFIS.ESCRITA), async (req, res, next) => {
+router.post('/sync-terceirizados', authorize(PERFIS.SINCRONIZAR), async (req, res, next) => {
   try {
     const { syncTerceirizadosClickUp } = require('../services/clickupService');
     const total = await syncTerceirizadosClickUp();
@@ -156,7 +157,7 @@ router.post('/sync-terceirizados', authorize(PERFIS.ESCRITA), async (req, res, n
 });
 
 // POST /api/clickup/sync-horas/:idProjeto — sync rápido só das time entries de um projeto
-router.post('/sync-horas/:idProjeto', authorize(PERFIS.ESCRITA), async (req, res, next) => {
+router.post('/sync-horas/:idProjeto', authorize(PERFIS.SINCRONIZAR), async (req, res, next) => {
   try {
     const { syncHorasPorTask, syncHorasDoTimespent, getTasks } = require('../services/clickupService');
     const projeto = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);

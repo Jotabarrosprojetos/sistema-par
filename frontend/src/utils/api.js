@@ -17,7 +17,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 || err.response?.data?.codigo === 'TROCAR_SENHA') {
       localStorage.removeItem('par_token')
       localStorage.removeItem('par_user')
       sessionStorage.removeItem('par_token')

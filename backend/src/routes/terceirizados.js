@@ -4,7 +4,8 @@ const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
   : require('../services/googleSheetsService');
-const { authMiddleware, authorize } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { perfilCadastroDe } = require('../utils/perfis');
 const { createAlert } = require('../services/alertService');
 const { auditMiddleware } = require('../middleware/audit');
 const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
@@ -191,7 +192,7 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
 });
 
 // POST /api/terceirizados — cria novo terceirizado
-router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), audit, async (req, res, next) => {
+router.post('/', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_CRIA_EXCLUI), audit, async (req, res, next) => {
   try {
     const {
       idProjeto, ID_Projeto,
@@ -244,7 +245,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
       return res.status(400).json({ error: `Terceirizados ultrapassariam ${TETO_BLOQUEIO}% do contrato (${novoPerc.toFixed(1)}%). Operação bloqueada.` });
     }
 
-    if (req.user.perfil === 'Comercial') {
+    if (perfilCadastroDe(req.user) === 'Comercial') {
       const duplicado = await db.findOne('Terceirizados', (t) =>
         t.ID_Projeto === idProjetoFinal &&
         t.Fornecedor?.toLowerCase() === fornecedorFinal.toLowerCase() &&
@@ -305,7 +306,7 @@ router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorde
 });
 
 // PUT /api/terceirizados/:id — atualiza status ou dados
-router.put('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), audit, async (req, res, next) => {
+router.put('/:id', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_EDITA), audit, async (req, res, next) => {
   try {
     const row = await db.findOne('Terceirizados', (r) => r.ID === req.params.id);
     if (!row) return res.status(404).json({ error: 'Terceirizado não encontrado.' });
@@ -331,7 +332,7 @@ router.put('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
 
     // Pagamento só após análise técnica aprovada
     if (updated.Status === 'Contas a Pagar' && row.Status !== 'Aguardando Aprovação Externa' && row.Status !== 'Análise Técnica') {
-      if (!['PO', 'Coordenador', 'Admin'].includes(req.user.perfil)) {
+      if (!['PO', 'Coordenador', 'Diretoria'].includes(perfilCadastroDe(req.user))) {
         return res.status(400).json({ error: 'Pagamento só pode ser liberado após análise técnica aprovada.' });
       }
     }
@@ -344,7 +345,7 @@ router.put('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
 });
 
 // DELETE /api/terceirizados/:id — cancela (soft delete)
-router.delete('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), audit, async (req, res, next) => {
+router.delete('/:id', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_CRIA_EXCLUI), audit, async (req, res, next) => {
   try {
     const row = await db.findOne('Terceirizados', (r) => r.ID === req.params.id);
     if (!row) return res.status(404).json({ error: 'Terceirizado não encontrado.' });

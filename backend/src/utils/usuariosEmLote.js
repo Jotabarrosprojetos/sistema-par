@@ -63,6 +63,7 @@ function planejarImportacao(linhas, existentes, quem, opcoes = {}) {
   // mas só o Admin de TI altera a conta de um Admin que já existe.
   const podeCriarAdmin = !!quem && ['Admin', 'Diretoria'].includes(quem.perfilCadastro);
   const souAdminDeTI = !!quem && quem.perfilCadastro === 'Admin';
+  const souDiretoria = !!quem && quem.perfilCadastro === 'Diretoria';
 
   return (linhas || []).map((l, i) => {
     const nome = String((l && l.nome) || '').trim();
@@ -79,10 +80,12 @@ function planejarImportacao(linhas, existentes, quem, opcoes = {}) {
     vistos.add(email);
     if (!PERFIS_VALIDOS.includes(perfil)) return erro(`Perfil inválido: "${perfil}".`);
     if (perfil === 'Admin' && !podeCriarAdmin) return erro('Só a Diretoria ou um Admin de TI cria ou dá o perfil Admin.');
+    if (perfil === 'Diretoria' && !souDiretoria) return erro('Só a Diretoria cria ou dá o perfil Diretoria.');
 
     const existente = porEmail.get(email);
     if (!existente) return { ...base, acao: 'criar' };
     if (String(existente.ID) === String(quem && quem.id)) return { ...base, acao: 'pular', motivo: 'É o seu próprio usuário: troque a senha em "alterar senha".' };
+    if (existente.Perfil === 'Diretoria' && !souDiretoria) return erro('Só a Diretoria altera a conta de um diretor.');
     if (existente.Perfil === 'Admin' && !souAdminDeTI) return erro('Só um Admin de TI altera a conta de um Admin.');
     if (!redefinir) return { ...base, acao: 'pular', motivo: 'Já cadastrado (marque "redefinir" para trocar a senha e o perfil).', idExistente: existente.ID };
     const inativo = String(existente.Ativo).toLowerCase() === 'false';

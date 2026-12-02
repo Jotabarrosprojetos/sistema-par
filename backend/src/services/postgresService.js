@@ -194,6 +194,35 @@ async function ensureSheetsExist() {
     `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "Data_Pagamento" TEXT`,
     `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "Link_Contrato" TEXT`,
     `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "Setor" TEXT`,
+    // Reunião da diretoria (01/12/2026): saldos de conta e de investimento lançados à mão. Saldo em CENTAVOS (texto): fora da lista de colunas de dinheiro.
+    `CREATE TABLE IF NOT EXISTS "Reuniao_Saldos" (
+      "ID" TEXT PRIMARY KEY, "Data" TEXT, "Conta" TEXT, "Saldo_Centavos" TEXT, "Observacao" TEXT, "Lancado_Por" TEXT, "Lancado_Em" TEXT
+    )`,
+    // Aprovação de pagamentos da diretoria (01/12/2026). Valores em CENTAVOS (texto): fora da lista de colunas de dinheiro.
+    `CREATE TABLE IF NOT EXISTS "Pagamentos_Listas" (
+      "ID" TEXT PRIMARY KEY, "Criada_Por_ID" TEXT, "Criada_Por_Nome" TEXT, "Criada_Em" TEXT, "Periodo_De" TEXT, "Periodo_Ate" TEXT, "Observacao" TEXT,
+      "Ciente_Por" TEXT, "Ciente_Por_ID" TEXT, "Ciente_Em" TEXT, "Fechada_Por" TEXT, "Fechada_Em" TEXT, "Aprovadores_Necessarios" TEXT, "Aprovadores_IDs" TEXT, "Opp_Lido_Em" TEXT,
+      "Concluidos" TEXT, "Devolucoes" TEXT, "Encaminhada_Por" TEXT, "Encaminhada_Em" TEXT, "Cancelada_Por" TEXT, "Cancelada_Em" TEXT, "Cancelada_Motivo" TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS "Pagamentos_Itens" (
+      "ID" TEXT PRIMARY KEY, "ID_Lista" TEXT, "ID_Titulo" TEXT, "Fornecedor" TEXT, "Descricao" TEXT, "Vencimento" TEXT, "Valor_Centavos" TEXT, "Dias_Atraso" TEXT,
+      "Encaminhado" TEXT, "Situacao_Final" TEXT, "Aviso" TEXT, "Aviso_Tipo" TEXT
+    )`,
+    // Cada voto é uma linha nova (INSERT): dois aprovadores votando ao mesmo tempo não se apagam (o JSON lido e reescrito perdia votos).
+    `CREATE TABLE IF NOT EXISTS "Pagamentos_Votos" (
+      "ID" TEXT PRIMARY KEY, "ID_Lista" TEXT, "ID_Item" TEXT, "Por_ID" TEXT, "Por_Nome" TEXT, "Decisao" TEXT, "Em" TEXT, "Excepcional" TEXT, "Motivo" TEXT
+    )`,
+    // Autorização de pagamento avulsa (excepcional), Beto 02/12/2026: um título por linha, valor em centavos como TEXT
+    `CREATE TABLE IF NOT EXISTS "Pagamentos_Autorizacoes" (
+      "ID" TEXT PRIMARY KEY, "ID_Titulo" TEXT, "Fornecedor" TEXT, "Descricao" TEXT, "Vencimento" TEXT, "Valor_Centavos" TEXT, "Motivo_Pedido" TEXT,
+      "Solicitada_Por_ID" TEXT, "Solicitada_Por_Nome" TEXT, "Solicitada_Em" TEXT, "Ciente_Por" TEXT, "Ciente_Por_ID" TEXT, "Ciente_Em" TEXT, "Aprovadores_IDs" TEXT,
+      "Decisao" TEXT, "Decidida_Por_ID" TEXT, "Decidida_Por" TEXT, "Decidida_Em" TEXT, "Decisao_Motivo" TEXT, "Devolucoes" TEXT,
+      "Encaminhada_Por" TEXT, "Encaminhada_Em" TEXT, "Encerrada_Por" TEXT, "Encerrada_Em" TEXT, "Cancelada_Por" TEXT, "Cancelada_Em" TEXT, "Cancelada_Motivo" TEXT,
+      "Opp_Lido_Em" TEXT, "Aviso" TEXT, "Aviso_Tipo" TEXT, "Codigo_Autenticidade" TEXT
+    )`,
+    `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Pode_Encaminhar_Pagamentos" TEXT`,
+    `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Aprova_Pagamentos" TEXT`,
+    `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Deve_Trocar_Senha" TEXT`,
     `CREATE TABLE IF NOT EXISTS "Auditoria" (
       "ID_Auditoria" TEXT PRIMARY KEY,
       "Tabela" TEXT NOT NULL,
@@ -378,4 +407,5 @@ module.exports = {
   updateManyRowsWhere,
   deleteRowById,
   clearSheetData,
+  invalidarCache, // usado pela aprovação de pagamentos para ler sem o cache de 5 minutos antes de fechar uma lista
 };

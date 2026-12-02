@@ -5,7 +5,7 @@ const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authMiddleware);
-router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA)); // PO ainda precisa: baseline e exportação do plano dentro do planejamento; filtro por setor na fatia 3
 
 // Parser numérico BR: trata "43.000,00" (milhar+decimal BR) e "43000.00" (decimal US)
 // igual ao usado em baseline-real.js/dashboard-financeiro.js/planejamento.js — parseFloat()

@@ -18,9 +18,12 @@ const resFalso = () => {
 };
 const roda = (mw, user) => { const req = { user }; const res = resFalso(); let seguiu = false; mw(req, res, () => { seguiu = true; }); return { seguiu, res }; };
 
-test('authorize: Admin sempre passa; perfil fora da lista leva 403; sem usuario leva 401', () => {
+test('authorize: Diretoria sempre passa; Admin de TI e perfil fora da lista levam 403; sem usuario leva 401; vale o perfil cadastrado', () => {
   const mw = authorize(PERFIS.DIRETORIA);
-  assert.equal(roda(mw, { perfil: 'Admin' }).seguiu, true);
+  assert.equal(roda(mw, { perfil: 'Admin' }).res.codigo, 403);
+  assert.equal(roda(mw, { perfil: 'Admin', perfilCadastro: 'Diretoria' }).seguiu, true);
+  assert.equal(roda(mw, { perfil: 'Admin', perfilCadastro: 'Financeiro' }).res.codigo, 403);
+  assert.equal(roda(authorize('Comercial'), { perfil: 'Admin', perfilCadastro: 'Diretoria' }).seguiu, true, 'a Diretoria passa em toda rota');
   assert.equal(roda(mw, { perfil: 'Diretoria' }).seguiu, true);
   assert.equal(roda(mw, { perfil: 'Comercial' }).res.codigo, 403);
   assert.equal(roda(mw, { perfil: 'PO' }).res.codigo, 403);
@@ -88,15 +91,15 @@ test('WebSocket: identidade so do token; userId/perfil na URL sao ignorados; tok
   assert.equal(usuarioDoTokenWs(`/ws?token=${jwt.sign({ id: 'x', perfil: 'Admin' }, 'outro-segredo')}`), null);
 });
 
-test('acesso total por perfil: Admin, Financeiro e Diretoria entram como Admin; os outros nao', () => {
-  for (const p of ['Admin', 'Financeiro', 'Diretoria']) assert.equal(perfilEfetivo({ Email: 'a@x.com', Perfil: p }, {}), 'Admin', p);
-  for (const p of ['PO', 'Comercial', 'Coordenador', 'Visualizador', 'Leitura-Financeiro']) assert.notEqual(perfilEfetivo({ Email: 'a@x.com', Perfil: p }, {}), 'Admin', p);
+test('perfil no login: o do cadastro, sem elevar ninguém a Admin', () => {
+  for (const p of ['Admin', 'Financeiro', 'Diretoria', 'PO', 'Comercial', 'Coordenador', 'Visualizador', 'Leitura-Financeiro']) assert.equal(perfilEfetivo({ Email: 'a@x.com', Perfil: p }), p, p);
+  assert.equal(perfilEfetivo({ Email: 'a@x.com' }), 'Visualizador');
 });
 
-test('acesso total por e-mail: entra como Admin; os demais mantem o perfil do cadastro', () => {
+test('ACESSO_TOTAL_EMAILS deixou de valer: só a Diretoria vê tudo (Beto, 01/12/2026)', () => {
   const env = { ACESSO_TOTAL_EMAILS: 'Ricardo@x.com, claudio@x.com ,paulo@x.com' };
-  assert.equal(perfilEfetivo({ Email: 'ricardo@x.com', Perfil: 'Comercial' }, env), 'Admin');
-  assert.equal(perfilEfetivo({ Email: ' PAULO@x.com', Perfil: 'Diretoria' }, env), 'Admin');
+  assert.equal(perfilEfetivo({ Email: 'ricardo@x.com', Perfil: 'Comercial' }, env), 'Comercial');
+  assert.equal(perfilEfetivo({ Email: ' PAULO@x.com', Perfil: 'Diretoria' }, env), 'Diretoria');
   assert.equal(perfilEfetivo({ Email: 'outro@x.com', Perfil: 'PO' }, env), 'PO');
   assert.equal(perfilEfetivo({ Email: 'outro@x.com' }, env), 'Visualizador');
   assert.equal(perfilEfetivo({ Email: 'ricardo@x.com', Perfil: 'Comercial' }, {}), 'Comercial');
@@ -129,7 +132,7 @@ test('projetos: escrita exige perfil; exclusao so Diretoria', () => {
 });
 
 test('auditoria so Diretoria; usuarios sem Comercial', () => {
-  assert.match(ler('auditoria.js'), /authorize\('Diretoria'\)/);
+  assert.match(ler('auditoria.js'), /authorize\('Diretoria', 'Admin'\)/);
   const a = ler('auth.js');
   assert.equal(a.includes("'Diretoria', 'Comercial'"), false);
   assert.match(a, /GESTAO_USUARIOS = \['Admin', 'Diretoria'\]/);
@@ -138,7 +141,8 @@ test('auditoria so Diretoria; usuarios sem Comercial', () => {
 
 test('roteadores financeiros tem authorize no router', () => {
   for (const f of ['dashboard-financeiro.js', 'extrato.js', 'relatorios.js', 'relatorio-final.js', 'baseline-real.js', 'opportune.js', 'opp.js']) {
-    assert.match(ler(f), /router\.use\(authorize\(/, f);
+    // opp.js guarda a leitura com um desvio só para as rotas técnicas (que têm authorize próprio); os demais usam router.use(authorize(...)) direto
+    assert.match(ler(f), f === 'opp.js' ? /const leituraOpp = authorize\(PERFIS\.LEITURA_FINANCEIRA, 'Leitura-Comercial'\);\s*router\.use\(\(req, res, next\) => \(ROTAS_TECNICAS_OPP\.includes\(req\.path\) \? next\(\) : leituraOpp\(req, res, next\)\)\);/ : /router\.use\(authorize\(/, f);
   }
 });
 

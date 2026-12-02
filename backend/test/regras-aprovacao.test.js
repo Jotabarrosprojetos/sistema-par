@@ -27,13 +27,13 @@ test('dadosSeguros aguenta Dados_JSON inválido e corpo vazio', () => {
   assert.deepStrictEqual(dadosSeguros(undefined, { Dados_JSON: '{quebrado' }), { comissaoPerc: 7.5 });
 });
 
-test('quem criou o plano não o aprova, salvo Diretoria ou Admin cadastrado', () => {
+test('quem criou o plano não o aprova, salvo a Diretoria (o Admin de TI nem aprova plano)', () => {
   const plano = { Criado_Por: 'u1' };
   for (const perfil of ['PO', 'Financeiro', 'Coordenador', 'Comercial']) assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil, perfilCadastro: perfil }), true, perfil);
   // Financeiro entra como Admin no login, mas o perfil cadastrado manda
   assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Financeiro' }), true);
   assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Diretoria' }), false);
-  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Admin' }), false);
+  assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u1', perfil: 'Admin', perfilCadastro: 'Admin' }), true);
   // outra pessoa aprova normalmente
   assert.equal(bloqueiaAutoAprovacao(plano, { id: 'u2', perfil: 'PO', perfilCadastro: 'PO' }), false);
   assert.equal(bloqueiaAutoAprovacao({}, { id: 'u1', perfil: 'PO' }), false);

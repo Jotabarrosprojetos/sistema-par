@@ -12,7 +12,7 @@ import api from '../utils/api'
 // que acontece depois (aqui não dá pra "Cancelar", e ao terminar vai pro dashboard
 // em vez de só fechar um modal).
 export default function TrocarSenhaObrigatoria() {
-  const { user, atualizarUsuario } = useAuth()
+  const { user, atualizarUsuario, atualizarToken } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({ senhaAtual: '', novaSenha: '', confirmar: '' })
   const [salvando, setSalvando] = useState(false)
@@ -22,8 +22,8 @@ export default function TrocarSenhaObrigatoria() {
 
   async function onSubmit(e) {
     e.preventDefault()
-    if (form.novaSenha.length < 6) {
-      toast.error('A nova senha precisa ter pelo menos 6 caracteres.')
+    if (form.novaSenha.length < 8) {
+      toast.error('A nova senha precisa ter pelo menos 8 caracteres.')
       return
     }
     if (form.novaSenha !== form.confirmar) {
@@ -32,7 +32,9 @@ export default function TrocarSenhaObrigatoria() {
     }
     setSalvando(true)
     try {
-      await api.put('/auth/me/senha', { senhaAtual: form.senhaAtual, novaSenha: form.novaSenha })
+      const res = await api.put('/auth/me/senha', { senhaAtual: form.senhaAtual, novaSenha: form.novaSenha })
+      // o servidor devolve um token novo, sem a trava da senha provisoria
+      if (res.data?.token) atualizarToken(res.data.token)
       atualizarUsuario({ deveTrocarSenha: false })
       toast.success('Senha alterada! Bem-vindo(a) ao PAR.')
       navigate('/dashboard')

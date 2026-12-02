@@ -159,10 +159,11 @@ export default function Configuracoes() {
   const [salvandoUser, setSalvandoUser] = useState(false)
   const [mostrarFormUser, setMostrarFormUser] = useState(false)
   const userAtual = JSON.parse(localStorage.getItem("par_user") || "{}")
+  const souDiretoria = (userAtual.perfilCadastro || userAtual.perfil) === "Diretoria"
 
   useEffect(() => {
     api.get("/health").then(r => setHealth(r.data)).catch(() => setHealth(null))
-    if (["Admin", "Diretoria", "Comercial"].includes(userAtual.perfil)) {
+    if (["Admin", "Diretoria"].includes(userAtual.perfilCadastro || userAtual.perfil)) {
       api.get("/auth/usuarios").then(r => setUsuarios(r.data)).catch(() => {})
     }
   }, [])
@@ -200,13 +201,23 @@ export default function Configuracoes() {
     } finally { setSalvandoUser(false) }
   }
 
+  async function togglePagamentos(user, campo) {
+    const chave = campo === "aprova" ? "aprovaPagamentos" : "encaminhaPagamentos"
+    try {
+      await api.put(`/auth/usuarios/${user.id}/pagamentos`, { [campo]: !user[chave] })
+      toast.success(`${campo === "aprova" ? "Aprovação de pagamentos" : "Encaminhar pagamentos"}: ${!user[chave] ? "ligado" : "desligado"} para ${user.nome}`)
+      const r = await api.get("/auth/usuarios")
+      setUsuarios(r.data)
+    } catch (err) { toast.error(err.response?.data?.error || "Erro ao mudar a permissão") }
+  }
+
   async function toggleAtivo(user) {
     try {
       await api.put(`/auth/usuarios/${user.id}`, { ativo: user.ativo !== "true" })
       toast.success(`Usuário ${user.ativo === "true" ? "desativado" : "ativado"}`)
       const r = await api.get("/auth/usuarios")
       setUsuarios(r.data)
-    } catch { toast.error("Erro ao atualizar usuário") }
+    } catch (err) { toast.error(err.response?.data?.error || "Erro ao atualizar usuário") }
   }
 
   async function excluirUsuario(user) {
@@ -248,7 +259,7 @@ export default function Configuracoes() {
         <InfoRow label="Última verificação" value={health?.timestamp ? new Date(health.timestamp).toLocaleString("pt-BR") : "—"} />
       </Section>
 
-      {["Admin", "Diretoria", "Comercial"].includes(userAtual.perfil) && (
+      {["Admin", "Diretoria"].includes(userAtual.perfilCadastro || userAtual.perfil) && (
         <Section title="Gestão de Usuários" icon={Users}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
             <span style={{ fontSize: 13, color: T.text2 }}>{usuarios.length} usuário(s) cadastrado(s)</span>
@@ -284,6 +295,16 @@ export default function Configuracoes() {
                   <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: u.ativo === "true" ? "#DCFCE7" : "#FEE2E2", color: u.ativo === "true" ? "#15803D" : "#DC2626" }}>
                     {u.ativo === "true" ? "Ativo" : "Inativo"}
                   </span>
+                  {souDiretoria && ["Financeiro", "Comercial", "Diretoria"].includes(u.perfil) && (
+                    <button className="press-feedback" onClick={() => togglePagamentos(u, "encaminha")} title="Pode montar e encaminhar a lista de pagamentos para a diretoria" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 6, border: `1.5px solid ${u.encaminhaPagamentos ? "#7C3AED" : T.border}`, background: u.encaminhaPagamentos ? "#EDE9FE" : T.card, color: u.encaminhaPagamentos ? "#7C3AED" : T.text2, fontWeight: 700, cursor: "pointer" }}>
+                      Encaminha pagamentos: {u.encaminhaPagamentos ? "sim" : "não"}
+                    </button>
+                  )}
+                  {souDiretoria && u.perfil === "Diretoria" && (
+                    <button className="press-feedback" onClick={() => togglePagamentos(u, "aprova")} title="Vota na aprovação dos pagamentos (na reunião valem todos os aprovadores)" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 6, border: `1.5px solid ${u.aprovaPagamentos ? "#15803D" : T.border}`, background: u.aprovaPagamentos ? "#DCFCE7" : T.card, color: u.aprovaPagamentos ? "#15803D" : T.text2, fontWeight: 700, cursor: "pointer" }}>
+                      Aprova pagamentos: {u.aprovaPagamentos ? "sim" : "não"}
+                    </button>
+                  )}
                   <button className="press-feedback" onClick={() => toggleAtivo(u)} style={{ fontSize: 11, padding: "5px 12px", borderRadius: 6, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, cursor: "pointer", fontWeight: 600 }}>
                     {u.ativo === "true" ? "Desativar" : "Ativar"}
                   </button>

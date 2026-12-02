@@ -80,12 +80,12 @@ test('teto justificado: so a autorizacao da Diretoria no planejamento aprovado t
   assert.deepEqual([...ids], ['p1']);
 });
 
-test('autorizar o teto: pelo perfil cadastrado (Diretoria ou Admin), mesmo quando Financeiro entra como Admin pelo acesso total', () => {
+test('autorizar o teto: só a Diretoria, pelo perfil cadastrado (Admin de TI e Financeiro não)', () => {
   const { perfilPodeAutorizarTeto } = require('../src/utils/justificativaTeto');
   const { perfilEfetivo } = require('../src/middleware/seguranca');
   assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Diretoria' }), true);
-  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Admin' }), true);
-  assert.equal(perfilEfetivo({ Perfil: 'Financeiro' }), 'Admin', 'o efetivo do Financeiro e Admin');
+  assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Admin' }), false);
+  assert.equal(perfilEfetivo({ Perfil: 'Financeiro' }), 'Financeiro', 'o Financeiro não entra mais como Admin');
   assert.equal(perfilPodeAutorizarTeto({ perfil: 'Admin', perfilCadastro: 'Financeiro' }), false, 'Financeiro nao autoriza o teto');
   assert.equal(perfilPodeAutorizarTeto({ perfil: 'PO', perfilCadastro: 'PO' }), false);
   assert.equal(perfilPodeAutorizarTeto({ perfil: 'Diretoria' }), true, 'token antigo, sem perfilCadastro');

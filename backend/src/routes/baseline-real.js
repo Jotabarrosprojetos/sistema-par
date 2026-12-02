@@ -6,7 +6,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 
 const router = express.Router()
 router.use(authMiddleware)
-router.use(authorize(PERFIS.LEITURA_FINANCEIRA))
+router.use(authorize(PERFIS.LEITURA_FINANCEIRA)) // PO ainda precisa: baseline e exportação do plano dentro do planejamento; filtro por setor na fatia 3
 
 // Detecta formato americano (1234.56) vs BR (1.234,56 ou 1.234.567)
 const pBR = (v) => {

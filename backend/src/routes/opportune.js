@@ -66,7 +66,7 @@ router.get('/logs', async (req, res, next) => {
 });
 
 // GET /api/opportune/custos?projeto=ID — custos importados do Opportune
-router.get('/custos', async (req, res, next) => {
+router.get('/custos', authorize(...PERFIS.GERENCIAL), async (req, res, next) => {
   try {
     const { projeto, tipo, dataInicio, dataFim } = req.query;
     let custos = await db.readSheet('Custos_OPP');

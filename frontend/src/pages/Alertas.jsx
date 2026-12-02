@@ -153,7 +153,7 @@ export default function Alertas() {
             <span className="w-2 h-2 rounded-full bg-blue-500" />
             <span className="text-sm font-bold text-blue-700">{infoCount} Info</span>
           </div>
-          {user?.perfil === 'Admin' && alerts.length > 0 && (
+          {(user?.perfilCadastro || user?.perfil) === 'Diretoria' && alerts.length > 0 && (
             <button className="press-feedback" onClick={handleLimpar} disabled={limpando}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all"
               style={{ background: limpando ? '#F1F5F9' : '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', cursor: limpando ? 'not-allowed' : 'pointer' }}

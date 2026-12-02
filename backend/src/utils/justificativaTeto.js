@@ -13,7 +13,7 @@ const PERFIS_DIRETORIA = ['Admin', 'Diretoria'];
  * `perfilCadastro`, gravado no token. Sem ele (token antigo), vale o perfil do token.
  */
 function perfilPodeAutorizarTeto(user) {
-  return PERFIS_DIRETORIA.includes((user && (user.perfilCadastro || user.perfil)) || '');
+  return ((user && (user.perfilCadastro || user.perfil)) || '') === 'Diretoria'; // Admin de TI não autoriza (Beto, 01/12/2026)
 }
 
 function lerDados(plan) {

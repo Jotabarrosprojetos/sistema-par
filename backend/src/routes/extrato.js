@@ -9,7 +9,7 @@ const db = process.env.USE_POSTGRES === 'true'
 
 const router = express.Router();
 router.use(authMiddleware);
-router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
+router.use(authorize(PERFIS.GERENCIAL));
 
 // Financeiro_OPP.Valor tem registro antigo em formato EN ("47370.88") e novo
 // em formato BR ("47.370,88") desde a correção de 21/10/2026 no sync de

@@ -6,7 +6,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 
 const router = express.Router();
 router.use(authMiddleware);
-router.use(authorize(PERFIS.LEITURA_FINANCEIRA));
+router.use(authorize(PERFIS.GERENCIAL));
 
 const pBR = (v) => parseDinheiro(v);
 

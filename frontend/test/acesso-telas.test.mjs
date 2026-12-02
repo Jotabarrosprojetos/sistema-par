@@ -37,8 +37,19 @@ test('telas fora da lista ficam abertas a quem está logado', () => {
   for (const p of ['/dashboard', '/projetos', '/alertas', '/checklist']) assert.equal(perfilPodeAbrir('Visualizador', p), true)
 })
 
-test('Admin abre todas as telas da lista', () => {
-  for (const c of Object.keys(ACESSO_TELAS)) assert.equal(perfilPodeAbrir('Admin', c), true, c)
+test('a Diretoria abre todas as telas da lista; o Admin de TI abre só Auditoria e Configurações (matriz de 01/12/2026)', () => {
+  for (const c of Object.keys(ACESSO_TELAS)) assert.equal(perfilPodeAbrir('Diretoria', c), true, c)
+  for (const c of Object.keys(ACESSO_TELAS)) assert.equal(perfilPodeAbrir('Admin', c), ['/auditoria', '/configuracoes'].includes(c), c)
+})
+
+test('Comercial vê o dashboard financeiro e o extrato; o PO não (decisão de 01/12)', () => {
+  for (const c of ['/dashboard-financeiro', '/extrato', '/relatorios-gerenciais', '/baseline-real']) {
+    assert.equal(perfilPodeAbrir('Comercial', c), true, c)
+    assert.equal(perfilPodeAbrir('PO', c), false, c)
+  }
+  assert.equal(perfilPodeAbrir('Financeiro', '/terceirizados'), true)
+  assert.equal(perfilPodeAbrir('Financeiro', '/auditoria'), false)
+  assert.equal(perfilPodeAbrir('Financeiro', '/configuracoes'), false)
 })
 
 test('Coordenador e Financeiro abrem Vincular OS (decisão de 30/11); Comercial e PO não', () => {

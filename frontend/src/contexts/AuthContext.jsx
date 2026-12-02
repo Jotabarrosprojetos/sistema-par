@@ -87,8 +87,15 @@ export function AuthProvider({ children }) {
     })
   }, [])
 
+  // Troca o token da sessao (depois da troca da senha provisoria o servidor emite um token sem a trava).
+  const atualizarToken = useCallback((token) => {
+    const lembrar = localStorage.getItem('par_lembrar') === 'true'
+    getStorage(lembrar).setItem('par_token', token)
+    api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, atualizarUsuario }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, atualizarUsuario, atualizarToken }}>
       {children}
     </AuthContext.Provider>
   )

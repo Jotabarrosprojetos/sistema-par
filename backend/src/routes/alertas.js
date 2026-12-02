@@ -2,6 +2,7 @@ const express = require('express');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { checkAllAlerts } = require('../services/alertService');
 const { authMiddleware } = require('../middleware/auth');
+const { perfilCadastroDe } = require('../utils/perfis');
 
 
 const router = express.Router();
@@ -14,8 +15,8 @@ router.get('/', async (req, res, next) => {
     let alertas = await db.readSheet('Alertas');
 
     // Filtra por perfil do usuário
-    const perfil = req.user.perfil;
-    if (perfil !== 'Admin') {
+    const perfil = perfilCadastroDe(req.user);
+    if (perfil !== 'Diretoria') {
       alertas = alertas.filter((a) => {
         const setores = a.Setor_Destino?.split(',') || [];
         return setores.some((s) => s.trim() === perfil || s.trim() === 'Todos');
@@ -77,11 +78,11 @@ router.put('/:id/resolver', async (req, res, next) => {
 router.get('/count', async (req, res, next) => {
   try {
     const alertas = await db.readSheet('Alertas');
-    const perfil = req.user.perfil;
+    const perfil = perfilCadastroDe(req.user);
 
     const relevantes = alertas.filter((a) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
-      if (perfil === 'Admin') return true;
+      if (perfil === 'Diretoria') return true;
       const setores = a.Setor_Destino?.split(',') || [];
       return setores.some((s) => s.trim() === perfil || s.trim() === 'Todos');
     });
@@ -100,7 +101,7 @@ router.get('/count', async (req, res, next) => {
 // POST /api/alertas/limpar — resolve todos ativos em lote e reprocessa (Admin only)
 router.post('/limpar', async (req, res, next) => {
   try {
-    if (req.user.perfil !== 'Admin') return res.status(403).json({ error: 'Apenas Admin pode executar limpeza.' });
+    if (perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Apenas a Diretoria pode executar a limpeza.' });
 
     // 1 leitura + 1 escrita em lote para todos os alertas ativos (normaliza case)
     const resolvidos = await db.updateManyRowsWhere(

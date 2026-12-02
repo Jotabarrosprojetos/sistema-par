@@ -1,4 +1,4 @@
-// Escrita em /medicoes fechada (30/11/2026): só Admin cria ou altera medição. node --test
+// Escrita em /medicoes fechada (30/11/2026): só quem é do Financeiro ou da Diretoria cria ou altera medição (matriz de 01/12/2026). node --test
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -6,12 +6,12 @@ const path = require('path');
 
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'medicoes.js'), 'utf8');
 
-test('POST e PUT de /medicoes só aceitam Admin', () => {
+test('POST e PUT de /medicoes só aceitam Financeiro (e a Diretoria, que passa em tudo)', () => {
   const post = fonte.match(/router\.post\('\/',[^\n]*/)[0];
   const put = fonte.match(/router\.put\('\/:id',[^\n]*/)[0];
   for (const linha of [post, put]) {
-    assert.match(linha, /authorize\('Admin'\)/);
-    assert.doesNotMatch(linha, /'PO'|'Comercial'|'Financeiro'|'Coordenador'|'Diretoria'/);
+    assert.match(linha, /authorize\('Financeiro'\)/);
+    assert.doesNotMatch(linha, /'PO'|'Comercial'|'Coordenador'|'Admin'/);
   }
 });
 
@@ -20,12 +20,13 @@ test('as rotas de leitura de /medicoes continuam abertas aos perfis de leitura f
   assert.match(get, /'Leitura-Financeiro'/);
 });
 
-test('o middleware authorize deixa passar o Admin e barra os demais', () => {
+test('o middleware authorize deixa passar Financeiro e Diretoria e barra os demais, inclusive o Admin de TI', () => {
   const { authorize } = require('../src/middleware/auth');
-  const mw = authorize('Admin');
+  const mw = authorize('Financeiro');
   const roda = (perfil) => { let r = null; mw({ user: { perfil } }, { status: (c) => ({ json: () => { r = c; } }) }, () => { r = 'ok'; }); return r; };
-  assert.equal(roda('Admin'), 'ok');
-  for (const p of ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro']) assert.equal(roda(p), 403, p);
+  assert.equal(roda('Financeiro'), 'ok');
+  assert.equal(roda('Diretoria'), 'ok');
+  for (const p of ['PO', 'Comercial', 'Coordenador', 'Admin', 'Leitura-Financeiro']) assert.equal(roda(p), 403, p);
 });
 
 test('a recusa é anotada no log com quem, método e rota, e só quando a resposta é 403', () => {
@@ -52,7 +53,7 @@ test('a recusa é anotada no log com quem, método e rota, e só quando a respos
 
 test('as duas rotas de escrita registram a recusa antes de checar o perfil', () => {
   for (const linha of [fonte.match(/router\.post\('\/',[^\n]*/)[0], fonte.match(/router\.put\('\/:id',[^\n]*/)[0]]) {
-    assert.ok(linha.indexOf("registrarRecusa('Medicoes')") > -1 && linha.indexOf("registrarRecusa('Medicoes')") < linha.indexOf("authorize('Admin')"));
+    assert.ok(linha.indexOf("registrarRecusa('Medicoes')") > -1 && linha.indexOf("registrarRecusa('Medicoes')") < linha.indexOf("authorize('Financeiro')"));
   }
 });
 

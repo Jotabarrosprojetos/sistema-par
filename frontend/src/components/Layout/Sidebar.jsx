@@ -11,6 +11,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useAlerts } from '../../contexts/AlertContext'
 import { toast } from 'react-hot-toast'
 import api from '../../utils/api'
+import { perfilReal } from '../../utils/acessoTelas'
 
 const NAV_GROUPS = [
   {
@@ -28,42 +29,51 @@ const NAV_GROUPS = [
   {
     label: 'Planejamento financeiro',
     items: [
-      { to: '/planejamento', label: 'Plan. Financeiro',         icon: CalculatorIcon,           perfis: ['PO','Coordenador','Admin','Diretoria','Comercial','Financeiro','Leitura-Financeiro'] },
-      { to: '/aprovacao',    label: 'Aprovações & Baseline',    icon: ShieldCheckIcon,          perfis: ['PO','Coordenador','Admin','Diretoria','Leitura-Financeiro'], badge: 'aprovacao' },
+      { to: '/planejamento', label: 'Plan. Financeiro',         icon: CalculatorIcon,           perfis: ['PO', 'Coordenador', 'Diretoria', 'Comercial', 'Financeiro', 'Leitura-Financeiro'] },
+      { to: '/aprovacao',    label: 'Aprovações & Baseline',    icon: ShieldCheckIcon,          perfis: ['PO', 'Coordenador', 'Diretoria', 'Financeiro', 'Leitura-Financeiro'], badge: 'aprovacao' },
+    ],
+  },
+  {
+    label: 'Diretoria',
+    items: [
+      { to: '/diretoria', label: 'Reunião da Diretoria', icon: PresentationChartLineIcon, perfis: ['Diretoria'] },
     ],
   },
   {
     label: 'Acompanhamento',
     items: [
-      { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO','Financeiro','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
-      { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/relatorios-gerenciais', label: 'Relatórios Gerenciais',    icon: DocumentChartBarIcon,        perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
+      { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO', 'Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
+      { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
+      { to: '/relatorios-gerenciais', label: 'Relatórios Gerenciais',    icon: DocumentChartBarIcon,        perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
     ],
   },
   {
     label: 'Financeiro',
     items: [
-      { to: '/dashboard-financeiro',  label: 'Dashboard Financeiro',     icon: PresentationChartLineIcon,   perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/baseline-real',         label: 'Previsto × recebido',      icon: ScaleIcon,                   perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/mudancas-de-data',      label: 'Mudanças de data',         icon: CalendarDaysIcon,            perfis: ['Financeiro','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
+      { to: '/dashboard-financeiro',  label: 'Dashboard Financeiro',     icon: PresentationChartLineIcon,   perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
+      { to: '/baseline-real',         label: 'Previsto × recebido',      icon: ScaleIcon,                   perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
+      { to: '/mudancas-de-data',      label: 'Mudanças de data',         icon: CalendarDaysIcon,            perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
+      { to: '/pagamentos',            label: 'Pagamentos da semana',     icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
+      { to: '/autorizacoes',          label: 'Autorizações de pagamento', icon: BanknotesIcon,              perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
+      { to: '/saldos-reuniao',        label: 'Saldos para a reunião',    icon: BanknotesIcon,               perfis: ['Financeiro', 'Diretoria'] },
     ],
   },
   {
     label: 'Comercial',
     items: [
-      { to: '/terceirizados-dashboard', label: 'Dashboard de terceirizados', icon: PresentationChartLineIcon, perfis: ['PO','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
-      { to: '/terceirizados',  label: 'Terceirizados',          icon: UsersIcon,                perfis: ['PO','Comercial','Coordenador','Admin','Diretoria','Leitura-Financeiro'] },
-      { to: '/comercial',      label: 'Fornecedores e clientes (OPP)', icon: BuildingOffice2Icon,      perfis: ['Comercial','Financeiro','Admin','Diretoria','Leitura-Financeiro','Leitura-Comercial'] },
+      { to: '/terceirizados-dashboard', label: 'Dashboard de terceirizados', icon: PresentationChartLineIcon, perfis: ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
+      { to: '/terceirizados',  label: 'Terceirizados',          icon: UsersIcon,                perfis: ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
+      { to: '/comercial',      label: 'Fornecedores e clientes (OPP)', icon: BuildingOffice2Icon,      perfis: ['Comercial', 'Financeiro', 'Diretoria', 'Leitura-Financeiro', 'Leitura-Comercial'] },
     ],
   },
   {
     label: 'Sistema',
     items: [
       { to: '/alertas',        label: 'Central de Alertas',     icon: BellAlertIcon },
-      { to: '/auditoria',      label: 'Auditoria',              icon: ClockIcon,                perfis: ['Admin','Diretoria'] },
-      { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro','Coordenador','Admin','Diretoria'] },
-      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro','Admin','Coordenador','Diretoria'] },
-      { to: '/configuracoes',  label: 'Configurações',          icon: Cog6ToothIcon,            perfis: ['Admin','Coordenador','Diretoria'] },
+      { to: '/auditoria',      label: 'Auditoria',              icon: ClockIcon,                perfis: ['Admin', 'Diretoria'] },
+      { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
+      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
+      { to: '/configuracoes',  label: 'Configurações',          icon: Cog6ToothIcon,            perfis: ['Admin', 'Coordenador', 'Diretoria'] },
     ],
   },
 ]
@@ -112,7 +122,7 @@ export default function Sidebar({ modo = 'auto', onTrocarModo = () => {} }) {
 
   const visibleGroups = NAV_GROUPS.map(g => ({
     ...g,
-    items: g.items.filter(item => !item.perfis || item.perfis.includes(user?.perfil)),
+    items: g.items.filter(item => !item.perfis || item.perfis.includes(perfilReal(user))),
   })).filter(g => g.items.length > 0)
 
   return (
@@ -298,7 +308,7 @@ export default function Sidebar({ modo = 'auto', onTrocarModo = () => {} }) {
                 {user?.nome}
               </div>
               <div style={{ fontSize:10, color:S.icon, display:'flex', alignItems:'center', gap:3, marginTop:1 }}>
-                <KeyIcon style={{ width:9, height:9 }} /> {user?.perfil} · alterar senha
+                <KeyIcon style={{ width:9, height:9 }} /> {perfilReal(user)} · alterar senha
               </div>
             </div>
           </div>

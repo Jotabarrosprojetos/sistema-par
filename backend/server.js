@@ -43,6 +43,9 @@ const dashboardFinanceiroRoutes = require('./src/routes/dashboard-financeiro');
 const baselineRealRoutes = require('./src/routes/baseline-real');
 const mudancasDeDataRoutes = require('./src/routes/mudancas-de-data');
 const conferenciaDiariaRoutes = require('./src/routes/conferencia-diaria');
+const diretoriaRoutes = require('./src/routes/diretoria');
+const pagamentosRoutes = require('./src/routes/pagamentos');
+const autorizacoesRoutes = require('./src/routes/autorizacoes');
 
 const app = express();
 const server = http.createServer(app);
@@ -84,6 +87,9 @@ app.use('/api/dashboard-financeiro', dashboardFinanceiroRoutes);
 app.use('/api/baseline-real', baselineRealRoutes);
 app.use('/api/mudancas-de-data', mudancasDeDataRoutes);
 app.use('/api/conferencia-diaria', conferenciaDiariaRoutes);
+app.use('/api/autorizacoes', autorizacoesRoutes); // autorização de pagamento avulsa (excepcional), fora de lista aberta
+app.use('/api/pagamentos', pagamentosRoutes); // aprovação de pagamentos: permissões pelas marcas do usuário no banco
+app.use('/api/diretoria', diretoriaRoutes); // reunião da diretoria: só Diretoria (saldos à mão: também Financeiro)
 
 // Health check
 // DIAGNOSTICO TEMPORARIO (01/12/2026): so para usuario logado. Mostra o IP que o servidor enxerga, quantos saltos o
@@ -121,7 +127,7 @@ initWebSocket(server);
 // ── Sync manual ClickUp ───────────────────────────────────────────────────────
 // Exige login (28/10/2026, OS 3 condicao e): antes qualquer um disparava um sync
 // completo sem autenticacao — e o sync e o processo mais pesado do servidor.
-app.post('/api/sync-clickup', require('./src/middleware/auth').authMiddleware, authorize(PERFIS.ESCRITA), async (req, res) => {
+app.post('/api/sync-clickup', require('./src/middleware/auth').authMiddleware, authorize(PERFIS.SINCRONIZAR), async (req, res) => {
   try {
     console.log('[Manual] Sync ClickUp disparado manualmente.');
     syncClickUp().then(() => checkAllAlerts()).catch(e => console.error('[Manual] Erro sync:', e.message));

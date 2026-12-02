@@ -68,7 +68,7 @@ test('aprovar plano Pendente Aprovação: só a Diretoria passa; Financeiro (Adm
   for (const quem of ['financeiro', 'adminTI', 'po', 'coordenador']) {
     const r = await chamar(quem, 'aprovar', 'p1', { acao: 'aprovar' });
     assert.equal(r.status, 403, quem);
-    assert.equal(r.corpo.codigo, 'SO_DIRETORIA_DECIDE', quem);
+    if (quem !== 'adminTI') assert.equal(r.corpo.codigo, 'SO_DIRETORIA_DECIDE', quem); // o Admin de TI já cai na lista da rota
   }
   assert.equal(gravacoes.length, 0, 'nada pode ter sido gravado por quem não decide');
   // A Diretoria passa da trava de perfil: o plano sem centro de custo é barrado depois, por outra regra (409), sem efeito colateral.
@@ -83,7 +83,7 @@ test('rejeitar plano Pendente Aprovação: Financeiro, Admin de TI, PO e Coorden
   for (const quem of ['financeiro', 'adminTI', 'po', 'coordenador']) {
     const r = await chamar(quem, 'rejeitar', 'p2', { justificativa: 'motivo' });
     assert.equal(r.status, 403, quem);
-    assert.equal(r.corpo.codigo, 'SO_DIRETORIA_DECIDE', quem);
+    if (quem !== 'adminTI') assert.equal(r.corpo.codigo, 'SO_DIRETORIA_DECIDE', quem); // o Admin de TI já cai na lista da rota
   }
   assert.equal(gravacoes.length, 0);
 });
@@ -100,7 +100,7 @@ test('replanejar plano Aprovado: PO e Diretoria reabrem (200, vai para Em Elabor
     plano('r-' + quem, 'Aprovado');
     const r = await chamar(quem, 'aprovar', 'r-' + quem, { acao: 'replanejamento', comentario: 'ajuste' });
     assert.equal(r.status, 403, quem);
-    assert.equal(r.corpo.codigo, 'SO_PO_OU_DIRETORIA_REABRE', quem);
+    if (quem !== 'adminTI') assert.equal(r.corpo.codigo, 'SO_PO_OU_DIRETORIA_REABRE', quem); // o Admin de TI já cai na lista da rota
   }
   assert.equal(gravacoes.length, antes);
   for (const quem of ['po', 'diretoria']) {

@@ -9,11 +9,28 @@ const { criarLimiteLogin, perfilEfetivo } = require('../middleware/seguranca');
 const limiteLogin = criarLimiteLogin();
 const GESTAO_USUARIOS = ['Admin', 'Diretoria']; // Comercial removido em 24/11/2026 (auditoria)
 const SENHA_MINIMA = 8;
-const { MAX_LINHAS, gerarSenhaProvisoria, planejarImportacao } = require('../utils/usuariosEmLote');
+const { MAX_LINHAS, PERFIS_VALIDOS, gerarSenhaProvisoria, planejarImportacao } = require('../utils/usuariosEmLote');
 const { registrarAuditoria } = require('../middleware/audit');
 const { perfilCadastroDe } = require('../utils/perfis');
+const { flagLigada } = require('../utils/pagamentos');
+const { createAlert } = require('../services/alertService');
 
 // POST /api/auth/login
+// Token de sessao. Enquanto a conta usa a senha provisoria (Deve_Trocar_Senha), o token leva trocarSenha:true e o
+// servidor recusa tudo, menos trocar a senha (middleware/auth.js). Beto, 02/12/2026: cada pessoa com a sua senha.
+function emitirToken(user) {
+  const claims = {
+    id: user.ID || user.Usuario,
+    nome: user.Nome || user.Usuario,
+    email: user.Email || user.Usuario,
+    perfil: perfilEfetivo(user),
+    perfilCadastro: user.Perfil || 'Visualizador', // o efetivo pode ser Admin por acesso total; so o cadastrado diz quem e Diretoria
+    empresa: user.Empresa || 'Jota Barros Projetos',
+  };
+  if (String(user.Deve_Trocar_Senha).toLowerCase() === 'true') claims.trocarSenha = true;
+  return jwt.sign(claims, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '8h' });
+}
+
 router.post('/login', async (req, res, next) => {
   try {
     const { email, senha } = req.body;
@@ -65,18 +82,7 @@ router.post('/login', async (req, res, next) => {
       await db.updateRowById('USER', 'ID', user.ID, { ...user, Ultimo_Login: new Date().toISOString() });
     } catch(e) {} // ignora erro em legacy
 
-    const token = jwt.sign(
-      { 
-        id: user.ID || user.Usuario, 
-        nome: user.Nome || user.Usuario, 
-        email: user.Email || user.Usuario, 
-        perfil: perfilEfetivo(user), 
-        perfilCadastro: user.Perfil || 'Visualizador', // o efetivo pode ser Admin por acesso total; so o cadastrado diz quem e Diretoria
-        empresa: user.Empresa || 'Jota Barros Projetos' 
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
-    );
+    const token = emitirToken(user);
 
     res.json({
       token,
@@ -143,6 +149,7 @@ router.get('/me', require('../middleware/auth').authMiddleware, (req, res) => {
 router.put('/me/senha', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
     const { senhaAtual, novaSenha } = req.body;
+    if (typeof senhaAtual !== 'string' || typeof novaSenha !== 'string') return res.status(400).json({ error: 'Senha inválida.' });
     if (!senhaAtual || !novaSenha) return res.status(400).json({ error: 'Senha atual e nova senha são obrigatórias.' });
     if (novaSenha.length < SENHA_MINIMA) return res.status(400).json({ error: `A nova senha deve ter no mínimo ${SENHA_MINIMA} caracteres.` });
 
@@ -157,27 +164,29 @@ router.put('/me/senha', require('../middleware/auth').authMiddleware, async (req
     // escondendo a mensagem "senha atual incorreta" do usuário.
     if (!senhaValida) return res.status(400).json({ error: 'Senha atual incorreta.' });
 
+    if (novaSenha === senhaAtual) return res.status(400).json({ error: 'A nova senha precisa ser diferente da atual.' });
     const novoHash = await bcrypt.hash(novaSenha, 12);
     // Deve_Trocar_Senha: 'false' — qualquer troca de senha bem-sucedida (voluntária
     // ou a obrigatória de primeiro acesso) encerra a obrigação de trocar.
-    await db.updateRowById('USER', 'ID', user.ID, { ...user, Senha_Hash: novoHash, Deve_Trocar_Senha: 'false' });
-    res.json({ message: 'Senha alterada com sucesso.' });
+    const atualizado = { ...user, Senha_Hash: novoHash, Deve_Trocar_Senha: 'false' };
+    await db.updateRowById('USER', 'ID', user.ID, atualizado);
+    res.json({ message: 'Senha alterada com sucesso.', token: emitirToken(atualizado) });
   } catch (err) { next(err); }
 });
 
 // GET /api/auth/usuarios — lista todos os usuários (só Admin)
 router.get('/usuarios', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Sem permissão.' });
     const users = await db.readSheet('USER');
-    res.json(users.map(u => ({ id: u.ID, nome: u.Nome, email: u.Email, perfil: u.Perfil, ativo: u.Ativo, criado_em: u.Criado_Em, ultimo_login: u.Ultimo_Login })));
+    res.json(users.map(u => ({ id: u.ID, nome: u.Nome, email: u.Email, perfil: u.Perfil, ativo: u.Ativo, criado_em: u.Criado_Em, ultimo_login: u.Ultimo_Login, encaminhaPagamentos: flagLigada(u.Pode_Encaminhar_Pagamentos), aprovaPagamentos: flagLigada(u.Aprova_Pagamentos) })));
   } catch (err) { next(err); }
 });
 
 // POST /api/auth/usuarios — Admin cria novo usuário
 router.post('/usuarios', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Sem permissão.' });
     const { nome, email, senha, perfil } = req.body;
     if (!nome || !email || !senha || !perfil) return res.status(400).json({ error: 'Nome, e-mail, senha e perfil são obrigatórios.' });
     if (String(senha).length < SENHA_MINIMA) return res.status(400).json({ error: `A senha deve ter no mínimo ${SENHA_MINIMA} caracteres.` });
@@ -188,16 +197,25 @@ router.post('/usuarios', require('../middleware/auth').authMiddleware, async (re
     const PERFIS = ['Admin', 'PO', 'Coordenador', 'Comercial', 'Financeiro', 'Diretoria', 'Visualizador', 'Leitura-Financeiro', 'Leitura-Comercial'];
     if (!PERFIS.includes(perfil)) return res.status(400).json({ error: 'Perfil inválido.' });
     // OS 3, condicao (e): Admin so e criado por Admin.
-    if (perfil === 'Admin' && req.user.perfil !== 'Admin') return res.status(403).json({ error: 'Só um Admin pode criar outro Admin.' });
+    if (perfil === 'Admin' && !['Admin', 'Diretoria'].includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Só a Diretoria ou um Admin de TI cria o perfil Admin.' });
+    // Conta de Diretoria: só a Diretoria cria (um Admin de TI não vira Diretoria; Beto, 01/12/2026).
+    if (perfil === 'Diretoria' && perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Só a Diretoria cria contas de Diretoria.' });
 
     const senhaHash = await bcrypt.hash(senha, 12);
     // Deve_Trocar_Senha: 'true' — a senha foi escolhida pelo admin, não pela pessoa,
     // então ela é obrigada a trocar no primeiro login (ver PUT /me/senha abaixo).
     const user = { ID: uuidv4(), Nome: nome, Email: email.toLowerCase().trim(), Senha_Hash: senhaHash, Perfil: perfil, Empresa: 'Jota Barros Projetos', Ativo: 'true', Criado_Em: new Date().toISOString(), Ultimo_Login: '', Deve_Trocar_Senha: 'true' };
     await db.insertRow('USER', user);
+    registrarAuditoria({ tabela: 'USER', acao: 'CRIACAO', idRegistro: user.ID, nomeRegistro: user.Email, dadosDepois: { email: user.Email, perfil: user.Perfil }, usuario: req.user }); // sem senha
     res.status(201).json({ message: 'Usuário criado com sucesso.', id: user.ID });
   } catch (err) { next(err); }
 });
+
+// Contas de Diretoria ativas, fora a de `idIgnorado`: ninguém pode desativar, rebaixar ou excluir a última (só o banco resolveria).
+async function outrosDiretoresAtivos(idIgnorado) {
+  const todos = await db.readSheet('USER');
+  return todos.filter((u) => u.Perfil === 'Diretoria' && String(u.ID) !== String(idIgnorado) && String(u.Ativo).toLowerCase() !== 'false').length;
+}
 
 // POST /api/auth/usuarios/importar — cadastro em lote com primeiro acesso (pedido do Beto, 01/12/2026)
 // A planilha traz nome, e-mail, perfil e setor, NUNCA senha. O servidor gera uma senha provisória aleatória por pessoa,
@@ -250,30 +268,86 @@ router.post('/usuarios/importar', require('../middleware/auth').authMiddleware, 
 // PUT /api/auth/usuarios/:id — Admin atualiza usuário
 router.put('/usuarios/:id', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Sem permissão.' });
     const user = await db.findOne('USER', u => u.ID === req.params.id);
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
     const { nome, perfil, ativo, senha } = req.body;
     // OS 3, condicao (e): so Admin promove alguem a Admin ou mexe na conta de um Admin.
-    if (req.user.perfil !== 'Admin' && (user.Perfil === 'Admin' || perfil === 'Admin')) {
-      return res.status(403).json({ error: 'Só um Admin pode alterar contas de Admin ou dar perfil Admin.' });
+    const quem = perfilCadastroDe(req.user);
+    const soDesativa = nome === undefined && perfil === undefined && !senha && ativo !== undefined;
+    // Conta de Diretoria: só a Diretoria altera, redefine ou dá esse perfil (um Admin de TI não toma a conta de um diretor; Beto, 01/12/2026).
+    if ((user.Perfil === 'Diretoria' || perfil === 'Diretoria') && quem !== 'Diretoria') {
+      return res.status(403).json({ error: 'Só a Diretoria altera contas de Diretoria.' });
     }
-    const updated = { ...user, Nome: nome || user.Nome, Perfil: perfil || user.Perfil, Ativo: ativo !== undefined ? String(ativo) : user.Ativo };
-    if (senha) updated.Senha_Hash = await bcrypt.hash(senha, 12);
+    // Conta Admin: só o Admin de TI altera; a Diretoria pode apenas desativar ou reativar.
+    if (user.Perfil === 'Admin' && quem !== 'Admin' && !(quem === 'Diretoria' && soDesativa)) {
+      return res.status(403).json({ error: 'Só um Admin de TI altera contas de Admin; a Diretoria pode apenas desativar ou reativar.' });
+    }
+    if (perfil === 'Admin' && !['Admin', 'Diretoria'].includes(quem)) {
+      return res.status(403).json({ error: 'Só a Diretoria ou um Admin de TI dá o perfil Admin.' });
+    }
+    // Valores válidos: o PUT gravava qualquer texto em Perfil e em Ativo e deixava a conta fora das regras.
+    if (perfil && !PERFIS_VALIDOS.includes(perfil)) return res.status(400).json({ error: 'Perfil inválido.' });
+    if (ativo !== undefined && !['true', 'false'].includes(String(ativo).toLowerCase())) return res.status(400).json({ error: 'Valor inválido para ativo.' });
+    const desativa = ativo !== undefined && String(ativo).toLowerCase() === 'false' && String(user.Ativo).toLowerCase() !== 'false';
+    const rebaixa = !!perfil && perfil !== user.Perfil;
+    if (String(req.user.id) === String(user.ID) && (desativa || rebaixa)) return res.status(400).json({ error: 'Não é possível desativar ou mudar o perfil do próprio usuário.' });
+    if (user.Perfil === 'Diretoria' && (desativa || rebaixa) && (await outrosDiretoresAtivos(user.ID)) === 0) {
+      return res.status(409).json({ error: 'Esta é a última conta de Diretoria ativa. Crie outra antes de desativar ou mudar o perfil desta.' });
+    }
+    const updated = { ...user, Nome: nome || user.Nome, Perfil: perfil || user.Perfil, Ativo: ativo !== undefined ? String(ativo).toLowerCase() : user.Ativo };
+    if (senha) {
+      if (typeof senha !== 'string' || senha.length < SENHA_MINIMA) return res.status(400).json({ error: `A senha deve ter no mínimo ${SENHA_MINIMA} caracteres.` });
+      updated.Senha_Hash = await bcrypt.hash(senha, 12);
+      updated.Deve_Trocar_Senha = 'true'; // senha escolhida pela Diretoria/TI: a pessoa troca no primeiro acesso
+    }
     await db.updateRowById('USER', 'ID', req.params.id, updated);
+    registrarAuditoria({ tabela: 'USER', acao: 'EDICAO', idRegistro: user.ID, nomeRegistro: user.Email,
+      dadosAntes: { nome: user.Nome, perfil: user.Perfil, ativo: user.Ativo },
+      dadosDepois: { nome: updated.Nome, perfil: updated.Perfil, ativo: updated.Ativo, senhaRedefinida: !!senha }, usuario: req.user }); // sem senha
     res.json({ message: 'Usuário atualizado.' });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/auth/usuarios/:id/pagamentos { encaminha?, aprova? }: as duas marcas da aprovação de pagamentos (Beto, 01/12/2026).
+// Só a Diretoria liga e desliga (qualquer um dos três diretores); fica na Auditoria. `aprova` só vale para conta de Diretoria.
+router.put('/usuarios/:id/pagamentos', require('../middleware/auth').authMiddleware, async (req, res, next) => {
+  try {
+    if (perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Só a Diretoria liga e desliga estas permissões.' });
+    const user = await db.findOne('USER', u => u.ID === req.params.id);
+    if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
+    const { encaminha, aprova } = req.body || {};
+    if (encaminha === undefined && aprova === undefined) return res.status(400).json({ error: 'Informe encaminha e/ou aprova.' });
+    if ((encaminha !== undefined && typeof encaminha !== 'boolean') || (aprova !== undefined && typeof aprova !== 'boolean')) return res.status(400).json({ error: 'Use verdadeiro ou falso.' });
+    if (aprova !== undefined && String(user.ID) === String(req.user.id)) return res.status(403).json({ error: 'Peça a outro diretor: ninguém liga ou desliga a própria marca de aprovador.' });
+    if (aprova === true && user.Perfil !== 'Diretoria') return res.status(400).json({ error: 'Só uma conta de Diretoria aprova pagamentos.' });
+    if (encaminha === true && !['Financeiro', 'Comercial', 'Diretoria'].includes(user.Perfil)) return res.status(400).json({ error: 'Só Financeiro, Comercial ou Diretoria encaminham pagamentos.' });
+    const updated = { ...user };
+    if (encaminha !== undefined) updated.Pode_Encaminhar_Pagamentos = encaminha ? 'true' : 'false';
+    if (aprova !== undefined) updated.Aprova_Pagamentos = aprova ? 'true' : 'false';
+    await db.updateRowById('USER', 'ID', user.ID, updated);
+    registrarAuditoria({ tabela: 'USER', acao: 'PERMISSAO_PAGAMENTOS', idRegistro: user.ID, nomeRegistro: user.Email,
+      dadosAntes: { encaminha: flagLigada(user.Pode_Encaminhar_Pagamentos), aprova: flagLigada(user.Aprova_Pagamentos) },
+      dadosDepois: { encaminha: flagLigada(updated.Pode_Encaminhar_Pagamentos), aprova: flagLigada(updated.Aprova_Pagamentos) }, usuario: req.user });
+    if (aprova !== undefined && aprova !== flagLigada(user.Aprova_Pagamentos)) {
+      try { await createAlert({ tipo: 'MARCA_APROVADOR', mensagem: `${req.user.nome} ${aprova ? 'ligou' : 'desligou'} a marca de aprovador de pagamentos de ${user.Nome}.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia: a Auditoria já registrou */ }
+    }
+    res.json({ ok: true });
   } catch (err) { next(err); }
 });
 
 // DELETE /api/auth/usuarios/:id — Admin exclui usuário permanentemente
 router.delete('/usuarios/:id', require('../middleware/auth').authMiddleware, async (req, res, next) => {
   try {
-    if (!GESTAO_USUARIOS.includes(req.user.perfil)) return res.status(403).json({ error: 'Sem permissão.' });
+    if (!GESTAO_USUARIOS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Sem permissão.' });
     if (req.user.id === req.params.id) return res.status(400).json({ error: 'Não é possível excluir o próprio usuário.' });
     const user = await db.findOne('USER', u => u.ID === req.params.id);
     if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' });
-    if (user.Perfil === 'Admin' && req.user.perfil !== 'Admin') return res.status(403).json({ error: 'Só um Admin pode excluir um Admin.' });
+    if (user.Perfil === 'Diretoria' && perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Só a Diretoria exclui contas de Diretoria.' });
+    if (user.Perfil === 'Admin' && perfilCadastroDe(req.user) !== 'Admin') return res.status(403).json({ error: 'Só um Admin de TI exclui um Admin.' });
+    if (user.Perfil === 'Diretoria' && (await outrosDiretoresAtivos(user.ID)) === 0) return res.status(409).json({ error: 'Esta é a última conta de Diretoria ativa. Crie outra antes de excluir esta.' });
     await db.deleteRowById('USER', 'ID', req.params.id);
+    registrarAuditoria({ tabela: 'USER', acao: 'EXCLUSAO', idRegistro: user.ID, nomeRegistro: user.Email, dadosAntes: { nome: user.Nome, perfil: user.Perfil, ativo: user.Ativo }, usuario: req.user });
     res.json({ message: 'Usuário excluído com sucesso.' });
   } catch (err) { next(err); }
 });

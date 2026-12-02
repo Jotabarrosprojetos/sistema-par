@@ -3,11 +3,16 @@ import { Link2, Check, Search, RefreshCw, X, AlertCircle, Zap, Plus, Database, B
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import toast from "react-hot-toast"
+import { useAuth } from "../contexts/AuthContext"
+import { perfilReal } from "../utils/acessoTelas"
 
 const fmtBRL = v => (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
 
 export default function VincularOS() {
   const { dark } = useTheme()
+  const { user } = useAuth()
+  // O reparo reescreve as medições de TODOS os planejamentos: só Diretoria e Admin de TI (o servidor também recusa os demais).
+  const podeCorrigirMedicoes = ['Diretoria', 'Admin'].includes(perfilReal(user))
   const [modo, setModo]             = useState("os") // "os" | "cliente"
   const [projetos, setProjetos]     = useState([])
   const [osOpp, setOsOpp]           = useState([])
@@ -230,10 +235,12 @@ export default function VincularOS() {
           <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
             {modo === "os" ? (
               <>
+                {podeCorrigirMedicoes && (
                 <button className="press-feedback" onClick={corrigirMedicoes} disabled={salvando}
                   style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#059669", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
                   <Check size={14} /> Corrigir medições
                 </button>
+                )}
                 <button className="press-feedback" onClick={aplicarMapeamentos} disabled={salvando}
                   style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#7C3AED", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
                   <Database size={14} /> Aplicar mapeamentos

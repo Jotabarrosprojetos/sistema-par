@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { perfilCadastroDe } = require('../utils/perfis');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { resumoFinanceiro, alertasDoProjeto } = require('../utils/extratoResumo');
 const opp = require('../services/oppService');
@@ -360,7 +361,10 @@ router.post('/auto-vincular-cliente', authMiddleware, authorize(PERFIS.GESTAO_FI
 
 router.use(authMiddleware);
 // Leitura do OPP: perfis financeiros (24/11/2026). Rotas de escrita e correcao tem authorize proprio.
-router.use(authorize(PERFIS.LEITURA_FINANCEIRA, 'Leitura-Comercial'));
+// Rotas técnicas (só Admin de TI e Diretoria, cada uma com o seu authorize): ficam fora da trava de leitura de negócio, que o Admin de TI não passa.
+const ROTAS_TECNICAS_OPP = ['/debug-categoria', '/debug-oc', '/corrigir-medicoes', '/diagnostico-medicoes-1000x', '/corrigir-medicoes-1000x', '/fix-especificos'];
+const leituraOpp = authorize(PERFIS.LEITURA_FINANCEIRA, 'Leitura-Comercial');
+router.use((req, res, next) => (ROTAS_TECNICAS_OPP.includes(req.path) ? next() : leituraOpp(req, res, next)));
 
 // ── GET /api/opp/status — testa conexão com o OPP ───────────────────────────
 router.get('/status', async (req, res, next) => {
@@ -398,7 +402,7 @@ router.get('/clientes/:id', async (req, res, next) => {
 // ⚠️ Apenas Admin/Diretoria/Financeiro podem criar clientes
 router.post('/clientes', async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Financeiro'].includes(req.user.perfil)) {
+    if (!['Diretoria', 'Financeiro'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão para cadastrar clientes no OPP.' });
     }
     const data = await opp.cadastrarCliente(req.body);
@@ -412,7 +416,7 @@ router.post('/clientes', async (req, res, next) => {
 // ⚠️ Apenas Admin/Diretoria/Financeiro
 router.put('/clientes/:id', async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Financeiro'].includes(req.user.perfil)) {
+    if (!['Diretoria', 'Financeiro'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão para alterar clientes no OPP.' });
     }
     const data = await opp.atualizarCliente(req.params.id, req.body);
@@ -448,7 +452,7 @@ router.get('/os/:id', async (req, res, next) => {
 // ⚠️ Produção — apenas Financeiro/Admin/Diretoria
 router.post('/os', async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Financeiro'].includes(req.user.perfil)) {
+    if (!['Diretoria', 'Financeiro'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão para criar O.S. no OPP.' });
     }
     const data = await opp.criarOS(req.body);
@@ -461,7 +465,7 @@ router.post('/os', async (req, res, next) => {
 // ── FINANCEIRO ────────────────────────────────────────────────────────────────
 
 // GET /api/opp/financeiro — lista lançamentos
-router.get('/financeiro', async (req, res, next) => {
+router.get('/financeiro', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), async (req, res, next) => {
   try {
     const data = await opp.listarLancamentos(req.query);
     res.json(data);
@@ -482,7 +486,7 @@ router.get('/financeiro/oc/:ordemCompra', async (req, res, next) => {
 });
 
 // GET /api/opp/receitas — lista contas a receber do OPP
-router.get('/receitas', async (req, res, next) => {
+router.get('/receitas', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), async (req, res, next) => {
   try {
     const data = await opp.listarReceitas(req.query);
     res.json(data);
@@ -492,7 +496,7 @@ router.get('/receitas', async (req, res, next) => {
 });
 
 // GET /api/opp/despesas — lista contas a pagar do OPP
-router.get('/despesas', async (req, res, next) => {
+router.get('/despesas', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), async (req, res, next) => {
   try {
     const data = await opp.listarDespesas(req.query);
     res.json(data);
@@ -745,7 +749,7 @@ router.get('/campos-disponiveis', async (req, res, next) => {
 // GET /api/opp/extrato-por-projeto — agrupa financeiro por Campo "Profissional" (Centro de Custo)
 // Puxa DIRETO da API do OPP (dados sempre frescos, sem depender de sync)
 // Metodologia PAR: 1.0 Receitas / 2.0 Custos Diretos / 3.0 Despesas Operacionais
-router.get('/extrato-por-projeto', async (req, res, next) => {
+router.get('/extrato-por-projeto', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -1049,7 +1053,7 @@ router.get('/financeiro-cliente', authMiddleware, authorize('PO','Comercial','Fi
 // ⚠️ Apenas Financeiro/Admin/Diretoria
 router.post('/sync', async (req, res, next) => {
   try {
-    if (!['Admin', 'Diretoria', 'Financeiro', 'Coordenador'].includes(req.user.perfil)) {
+    if (!['Diretoria', 'Financeiro', 'Comercial', 'Coordenador'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão para sincronizar dados do OPP.' });
     }
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');

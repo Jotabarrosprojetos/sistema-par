@@ -1,0 +1,186 @@
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { toast } from 'react-hot-toast'
+import api from '../utils/api'
+import { useTheme } from '../contexts/ThemeContext'
+import { reais, dataBR } from '../utils/reuniaoFormat'
+
+// Uma lista de pagamentos para a decisão da diretoria (Beto, 01 e 02/12/2026). Serve também de documento: depois de encaminhada ao
+// Financeiro, "Imprimir / salvar PDF" gera o registro do que foi aprovado, adiado, incluído e retirado, com quem decidiu e quando, e
+// mostra, item a item, se o OPP já deu baixa (a conferência que pega o pagamento feito sem baixa).
+//
+// Fluxo: ciência -> os aprovadores votam item a item (adiar pede motivo) e concluem -> quem deu a ciência valida: encaminha ao Financeiro
+// ou devolve com justificativa (pedido de reavaliação) -> encaminhada.
+
+const COR_SITUACAO = { Aprovado: '#15803D', Adiado: '#B45309', Pendente: '#64748B' }
+const ROTULO_OPP = { BAIXADO: ['Baixado no OPP', '#15803D'], EM_ABERTO: ['AINDA EM ABERTO no OPP: confira a baixa', '#B91C1C'], NAO_LOCALIZADO: ['Não localizado na leitura do OPP', '#B45309'] }
+
+export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, ocupado, meuId }) {
+  const perm = lista.permissoes
+  const decidindo = lista.status === 'Aguardando decisão'
+  const validando = lista.status === 'Aguardando validação'
+  const encaminhada = lista.status === 'Encaminhada ao Financeiro'
+  const aberta = !['Encaminhada ao Financeiro', 'Cancelada'].includes(lista.status)
+  const encaminhados = lista.itens.filter((i) => i.encaminhado)
+  const demais = lista.itens.filter((i) => !i.encaminhado)
+  const t = lista.totais
+  const nMeus = Object.keys(meus).length
+  const podeCancelar = aberta && (perm.daCiencia || (perm.encaminha && String(lista.criadaPorId) === String(meuId)))
+
+  function votar(i, decisao) {
+    if (decisao === 'Adiado') {
+      const motivo = window.prompt(`Motivo para ADIAR o pagamento a ${i.fornecedor} (${reais(i.valorCentavos)}). Fica registrado e aparece na próxima lista:`)
+      if (!motivo || motivo.trim().length < 5) return
+      setMeus((m) => ({ ...m, [i.id]: { decisao, motivo: motivo.trim() } }))
+    } else {
+      setMeus((m) => ({ ...m, [i.id]: { decisao } }))
+    }
+  }
+
+  function Linha({ i }) {
+    const escolhido = (meus[i.id] && meus[i.id].decisao) || i.meuVoto
+    const aviso = i.aviso && (
+      <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: i.avisoTipo === 'REAPARECE_APROVADO' ? '#B91C1C' : '#B45309' }}>
+        {i.avisoTipo === 'REAPARECE_APROVADO' ? '⚠ ' : '↺ '}{i.aviso}
+      </div>
+    )
+    return (
+      <tr style={{ borderTop: `1px solid ${c.borda}`, color: c.texto, verticalAlign: 'top' }}>
+        <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{dataBR(i.vencimento)}{i.diasAtraso ? <span style={{ color: c.ruim, fontSize: 11 }}> ({i.diasAtraso}d atraso)</span> : null}</td>
+        <td style={{ padding: '6px 8px' }}>
+          <div style={{ fontWeight: 700 }}>{i.fornecedor}</div>
+          <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
+          {aviso}
+          {i.ressalva && <div style={{ fontSize: 12, marginTop: 3, color: '#7C3AED', fontWeight: 600 }}>Pedido de reavaliação: {i.ressalva}</div>}
+        </td>
+        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap' }}>{reais(i.valorCentavos)}</td>
+        <td style={{ padding: '6px 8px', fontWeight: 700, color: COR_SITUACAO[i.situacao] }}>
+          {i.situacao}{i.excepcional ? ' (excepcional)' : ''}
+          {i.divergencia && <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#FEF3C7', color: '#92400E' }}>DIVERGÊNCIA</span>}
+          {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>{v.por}: {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
+          {encaminhada && i.situacao === 'Aprovado' && i.opp && <div style={{ fontSize: 11, fontWeight: 700, color: ROTULO_OPP[i.opp][1] }}>{ROTULO_OPP[i.opp][0]}</div>}
+        </td>
+        {decidindo && perm.aprova && !lista.jaConclui && (
+          <td className="nao-imprime" style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+            {['Aprovado', 'Adiado'].map((d) => (
+              <button key={d} onClick={() => votar(i, d)}
+                style={{ marginRight: 4, padding: '4px 10px', borderRadius: 6, border: `1.5px solid ${escolhido === d ? COR_SITUACAO[d] : c.borda}`, background: escolhido === d ? COR_SITUACAO[d] : c.card, color: escolhido === d ? '#fff' : c.texto, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                {d === 'Aprovado' ? 'Aprovar' : 'Adiar'}
+              </button>
+            ))}
+          </td>
+        )}
+      </tr>
+    )
+  }
+  const mostraVoto = decidindo && perm.aprova && !lista.jaConclui
+  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}</tr>)
+  const tabela = (itens, vazio) => itens.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div> : (
+    <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{itens.map((i) => <Linha key={i.id} i={i} />)}</tbody></table></div>
+  )
+  const bloco = (titulo, sub, corpo) => (
+    <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, marginBottom: 16, overflow: 'hidden' }}>
+      <div style={{ padding: '12px 18px', borderBottom: `1px solid ${c.borda}` }}><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
+      <div style={{ padding: '12px 18px' }}>{corpo}</div>
+    </section>
+  )
+  const hora = (iso) => new Date(iso).toLocaleString('pt-BR')
+
+  return (
+    <div>
+      <div style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '14px 18px', marginBottom: 16, color: c.texto }}>
+        <div style={{ fontSize: 12, color: c.suave }}>Lista de pagamentos de {dataBR(lista.periodo.de)} a {dataBR(lista.periodo.ate)}</div>
+        <div style={{ fontSize: 20, fontWeight: 900, marginTop: 2 }}>{lista.status}</div>
+        <div style={{ fontSize: 13, color: c.suave, marginTop: 6 }}>
+          Criada por <b>{lista.criadaPor}</b> em {hora(lista.criadaEm)}.
+          {lista.cientePor ? <> Ciência de <b>{lista.cientePor}</b> em {hora(lista.cienteEm)}.</> : ' Aguarda a ciência da Diretoria.'}
+          {lista.concluidos.length > 0 && <> Decisão concluída por {lista.concluidos.map((x) => x.por).join(' e ')}.</>}
+          {lista.encaminhadaEm ? <> Validada e encaminhada ao Financeiro por <b>{lista.encaminhadaPor}</b> em {hora(lista.encaminhadaEm)}.</> : null}
+          {lista.canceladaEm ? <> Cancelada por <b>{lista.canceladaPor}</b> em {hora(lista.canceladaEm)}: {lista.canceladaMotivo}.</> : null}
+          {lista.oppLidoEm ? <> Dados do OPP lidos em {hora(lista.oppLidoEm)}.</> : null}
+        </div>
+        {lista.observacao && <div style={{ fontSize: 13, color: c.texto, marginTop: 6 }}>Observação: {lista.observacao}</div>}
+        {lista.devolucoes.length > 0 && (
+          <div style={{ marginTop: 8, fontSize: 13, color: '#6D28D9' }}>
+            {lista.devolucoes.map((d, k) => <div key={k}><b>Pedido de reavaliação de {d.por}</b> ({hora(d.em)}): {d.justificativa}</div>)}
+          </div>
+        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginTop: 10, fontSize: 13 }}>
+          <span><b style={{ color: '#15803D' }}>Aprovado: {reais(t.aprovadoCentavos)}</b> ({t.qtdAprovados})</span>
+          <span><b style={{ color: '#B45309' }}>Adiado: {reais(t.adiadoCentavos)}</b> ({t.qtdAdiados})</span>
+          {t.qtdPendentes > 0 && <span><b style={{ color: '#64748B' }}>Sem decisão: {reais(t.pendenteCentavos)}</b> ({t.qtdPendentes})</span>}
+          <span>Incluídos pela diretoria: {t.incluidosPelaDiretoria}</span><span>Retirados pela diretoria: {t.retiradosPelaDiretoria}</span>
+          {t.divergencias > 0 && <span style={{ color: '#92400E' }}>Divergências entre os aprovadores: {t.divergencias}</span>}
+          {t.excepcionais > 0 && <span>Aprovações excepcionais: {t.excepcionais}</span>}
+        </div>
+        {encaminhada && lista.conciliacao && (
+          <div style={{ marginTop: 10, fontSize: 13, fontWeight: 700, color: lista.conciliacao.emAberto > 0 ? '#B91C1C' : '#15803D' }}>
+            Conferência com o OPP: {lista.conciliacao.baixados} baixado(s), {lista.conciliacao.emAberto} ainda em aberto{lista.conciliacao.naoLocalizados ? `, ${lista.conciliacao.naoLocalizados} não localizado(s)` : ''}.
+            {lista.conciliacao.emAberto > 0 ? ' O que continua em aberto depois de pago precisa de baixa, senão volta na próxima lista.' : ''}
+          </div>
+        )}
+        <div className="nao-imprime" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {lista.status === 'Aguardando ciência' && perm.daCiencia && <button disabled={ocupado} onClick={aoCiencia} style={botao(c, true)}>Dar ciência</button>}
+          {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
+          {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado || nMeus > 0} title={nMeus > 0 ? 'Salve os votos antes de concluir' : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>Concluir a minha decisão</button>}
+          {decidindo && lista.jaConclui && <span style={{ fontSize: 13, color: c.suave }}>Você concluiu. Aguardando o outro aprovador.</span>}
+          {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoEncaminhar} style={botao(c, true)}>Encaminhar ao Financeiro o que foi aprovado</button>}
+          {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolver} style={botao(c)}>Devolver à diretoria (pedido de reavaliação)</button>}
+          {validando && !perm.daCiencia && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação de {lista.cientePor}.</span>}
+          {podeCancelar && <button disabled={ocupado} onClick={aoCancelar} style={{ ...botao(c), color: '#B91C1C', borderColor: '#FCA5A5' }}>Cancelar a lista</button>}
+          {(encaminhada || validando) && <button onClick={() => window.print()} style={botao(c, true)}>Imprimir / salvar PDF</button>}
+        </div>
+      </div>
+      {bloco(`Encaminhados por ${lista.criadaPor}`, 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
+      {bloco('Demais pagamentos do período e atrasados (não encaminhados)', 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
+    </div>
+  )
+}
+
+function botao(c, ativo) {
+  return { padding: '7px 14px', borderRadius: 8, border: `1.5px solid ${ativo ? '#7C3AED' : c.borda}`, background: ativo ? '#EDE9FE' : c.card, color: ativo ? '#7C3AED' : c.texto, fontWeight: 700, fontSize: 12, cursor: 'pointer' }
+}
+
+export default function ListaPagamento() {
+  const { id } = useParams()
+  const { isDark } = useTheme()
+  const c = { bg: isDark ? '#0F172A' : '#F8FAFC', card: isDark ? '#1E293B' : '#ffffff', borda: isDark ? '#334155' : '#E2E8F0', texto: isDark ? '#F1F5F9' : '#0F172A', suave: isDark ? '#94A3B8' : '#475569', fraco: isDark ? '#64748B' : '#94A3B8', ruim: '#B91C1C', alerta: '#B45309' }
+  const [lista, setLista] = useState(null)
+  const [meus, setMeus] = useState({})
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  const carregar = useCallback(async () => {
+    try { const r = await api.get(`/pagamentos/listas/${id}`); setLista(r.data); setMeus({}); setErro('') }
+    catch (e) { setErro(e.response?.data?.error || 'Não consegui abrir esta lista.') }
+  }, [id])
+  useEffect(() => { carregar() }, [carregar])
+
+  async function acao(fn, ok) {
+    setOcupado(true)
+    try { await fn(); if (ok) toast.success(ok); await carregar() }
+    catch (e) { toast.error(e.response?.data?.error || 'Erro na operação') }
+    finally { setOcupado(false) }
+  }
+
+  if (erro) return <div style={{ maxWidth: 900, margin: '0 auto', color: c.ruim }}>{erro} <Link to="/pagamentos">Voltar</Link></div>
+  if (!lista) return <div style={{ color: c.suave, padding: 30 }}>Carregando...</div>
+  return (
+    <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
+      <style>{'@media print { .nao-imprime { display: none !important } body { background: #fff !important } }'}</style>
+      <div className="nao-imprime" style={{ marginBottom: 10 }}><Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>← Pagamentos da semana</Link></div>
+      <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
+        aoCiencia={() => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`), 'Ciência registrada.')}
+        aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos.')}
+        aoConcluir={() => { if (window.confirm('Concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.')) acao(() => api.post(`/pagamentos/listas/${id}/concluir`), 'Decisão concluída.') }}
+        aoEncaminhar={() => { if (window.confirm('Encaminhar ao Financeiro o que foi aprovado? O que foi adiado fica de fora e a lista não muda mais.')) acao(() => api.post(`/pagamentos/listas/${id}/encaminhar`), 'Lista encaminhada ao Financeiro.') }}
+        aoDevolver={() => {
+          const justificativa = window.prompt('Pedido de reavaliação para a diretoria: explique por que devolve a lista (mínimo 20 caracteres). Ex.: o pagamento X adiado é o do contrato Y e precisa sair esta semana.')
+          if (!justificativa) return
+          const itens = lista.itens.filter((i) => i.situacao === 'Adiado' && i.divergencia).map((i) => ({ idItem: i.id, texto: justificativa }))
+          acao(() => api.post(`/pagamentos/listas/${id}/devolver`, { justificativa, itens }), 'Lista devolvida para reavaliação.')
+        }}
+        aoCancelar={() => { const motivo = window.prompt('Por que cancelar esta lista? (mínimo 10 caracteres) Ela sai do fluxo e libera a abertura de outra.'); if (motivo) acao(() => api.post(`/pagamentos/listas/${id}/cancelar`, { motivo }), 'Lista cancelada.') }} />
+    </div>
+  )
+}

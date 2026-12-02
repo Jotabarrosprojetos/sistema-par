@@ -16,7 +16,7 @@ test('toda rota de escrita do OPP exige perfil', () => {
     if (!m) return;
     total++;
     const naLinha = /authorize\(/.test(l);
-    const noCorpo = linhas.slice(i + 1, i + 8).some((x) => /req\.user\.perfil/.test(x) && /(includes|===)/.test(x));
+    const noCorpo = linhas.slice(i + 1, i + 8).some((x) => /(req\.user\.perfil|perfilCadastroDe\(req\.user\))/.test(x) && /(includes|===)/.test(x));
     if (!naLinha && !noCorpo) sem.push(`${m[1].toUpperCase()} ${m[2]} (linha ${i + 1})`);
   });
   assert.ok(total >= 10, `esperava achar as rotas de escrita, achei ${total}`);

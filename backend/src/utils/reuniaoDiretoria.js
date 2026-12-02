@@ -1,0 +1,147 @@
+/**
+ * Reunião da diretoria (pedido do Beto, 01/12/2026): organiza o que o OPP devolve (contas a pagar e a receber) nos blocos que a
+ * diretoria olha toda semana. Funções PURAS: quem busca no OPP é o serviço (services/reuniaoDiretoriaService.js).
+ * Valores sempre em CENTAVOS inteiros (nunca float); datas em "AAAA-MM-DD".
+ */
+const { parseDinheiro } = require('./dinheiro');
+
+const DIA_MS = 86400000;
+
+/** Aceita "2026-12-04", "2026-12-04T10:00:00", "04/12/2026" e Date; devolve "AAAA-MM-DD" ou ''. */
+function dataISO(v) {
+  if (!v) return '';
+  if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10);
+  const t = String(v).trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return '';
+}
+
+function diasEntre(deISO, ateISO) {
+  return Math.round((Date.parse(ateISO + 'T00:00:00Z') - Date.parse(deISO + 'T00:00:00Z')) / DIA_MS);
+}
+
+function somaDias(iso, n) {
+  return new Date(Date.parse(iso + 'T00:00:00Z') + n * DIA_MS).toISOString().slice(0, 10);
+}
+
+const centavos = (v) => Math.round(parseDinheiro(v) * 100);
+
+/** Período padrão da reunião: hoje até daqui a 6 dias (uma semana). O Beto muda na tela (ex.: 14 dias quando alguém viaja). */
+function periodoPadrao(hojeISO) {
+  return { de: hojeISO, ate: somaDias(hojeISO, 6) };
+}
+
+/**
+ * Título do OPP (conta a pagar ou a receber, como a API devolve) no formato do painel.
+ * `aberto` = valor ainda não baixado, em centavos (baixa parcial deixa o resto em aberto, como no relatório do Paulo).
+ */
+function normalizarTitulo(raw, tipo) {
+  const pagar = tipo === 'pagar';
+  const valor = centavos(pagar ? raw.valor_pag : raw.valor_rec);
+  const liquidado = (pagar ? raw.liquidado_pag : raw.liquidado_rec) === 'Sim';
+  const baixado = liquidado
+    ? (centavos(raw.valor_pago || raw.valor_baixa) || valor)
+    : centavos(raw.valor_baixa || raw.valor_pago); // baixa parcial: o título segue "não liquidado" com parte já baixada
+  const aberto = liquidado ? 0 : Math.max(0, valor - baixado);
+  return {
+    id: String((pagar ? raw.id_conta_pag : raw.id_conta_rec) || ''),
+    tipo,
+    vencimento: dataISO(pagar ? raw.vencimento_pag : raw.vencimento_rec),
+    parte: String((pagar ? raw.nome_fornecedor : raw.nome_cliente) || '').trim(), // fornecedor (pagar) ou cliente (receber)
+    descricao: String(raw.nome_conta || '').trim(),
+    observacao: String((pagar ? raw.observacoes_pag : raw.observacoes_rec) || '').trim(),
+    nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
+    valor,
+    baixado,
+    aberto,
+    liquidado,
+    lixeira: raw.lixeira === 'Sim',
+    estornado: /estorn/i.test(String(raw.situacao || '')), // como o código antigo do Par: ignora só estornada ("Baixa cancelada" segue em aberto)
+  };
+}
+
+/** Só o que está de verdade em aberto: fora da lixeira, não liquidado e com saldo a pagar ou receber. */
+function emAberto(titulos) {
+  return titulos.filter((t) => !t.lixeira && !t.estornado && !t.liquidado && t.aberto > 0 && t.vencimento);
+}
+
+const soma = (itens) => itens.reduce((s, t) => s + t.aberto, 0);
+
+function comAtraso(t, hojeISO) {
+  return { ...t, diasAtraso: t.vencimento < hojeISO ? diasEntre(t.vencimento, hojeISO) : 0 };
+}
+
+/**
+ * Contas a pagar: o que vence dentro do período, o atrasado (vencido e não pago) e o total do mês.
+ * `ignorarFornecedores`: textos (minúsculos, sem acento) cujo fornecedor sai da lista, como o "Itaú Investimento" do relatório do Paulo.
+ */
+function montarPagar(titulosPagar, { hoje, de, ate, ignorarFornecedores = [] }) {
+  const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const ignora = (t) => ignorarFornecedores.some((x) => semAcento(`${t.parte} ${t.descricao}`).includes(semAcento(x)));
+  const abertos = emAberto(titulosPagar).filter((t) => !ignora(t)).map((t) => comAtraso(t, hoje));
+  const ordem = (a, b) => a.vencimento.localeCompare(b.vencimento) || a.parte.localeCompare(b.parte);
+  const atrasadas = abertos.filter((t) => t.vencimento < de && t.vencimento < hoje).sort(ordem);
+  const noPeriodo = abertos.filter((t) => t.vencimento >= de && t.vencimento <= ate).sort(ordem);
+  // Período que começa depois de hoje (ex.: reunião de terça escolhendo a semana seguinte): o que vence entre hoje e o início não pode sumir.
+  const antesDoPeriodo = abertos.filter((t) => t.vencimento >= hoje && t.vencimento < de).sort(ordem);
+  const hojeMes = hoje.slice(0, 7);
+  const doMes = abertos.filter((t) => t.vencimento.slice(0, 7) === hojeMes);
+  const porDia = [];
+  for (const t of noPeriodo) {
+    let g = porDia[porDia.length - 1];
+    if (!g || g.data !== t.vencimento) { g = { data: t.vencimento, total: 0, itens: [] }; porDia.push(g); }
+    g.itens.push(t); g.total += t.aberto;
+  }
+  return {
+    atrasadas, noPeriodo, antesDoPeriodo, porDia,
+    totais: { atrasadas: soma(atrasadas), noPeriodo: soma(noPeriodo), antesDoPeriodo: soma(antesDoPeriodo), qtdAntesDoPeriodo: antesDoPeriodo.length, mesInteiro: soma(doMes), qtdAtrasadas: atrasadas.length, qtdNoPeriodo: noPeriodo.length },
+  };
+}
+
+/** Contas a receber: atrasado agrupado por cliente, o que vence no período e o total por mês dos próximos meses. */
+function montarReceber(titulosReceber, { hoje, de, ate }) {
+  const abertos = emAberto(titulosReceber).map((t) => comAtraso(t, hoje));
+  const atrasados = abertos.filter((t) => t.vencimento < hoje);
+  const porCliente = new Map();
+  for (const t of atrasados) {
+    const k = t.parte || '(sem cliente)';
+    if (!porCliente.has(k)) porCliente.set(k, { cliente: k, total: 0, qtd: 0, maisAntigoDias: 0, itens: [] });
+    const g = porCliente.get(k);
+    g.total += t.aberto; g.qtd += 1; g.maisAntigoDias = Math.max(g.maisAntigoDias, t.diasAtraso); g.itens.push(t);
+  }
+  const atrasadoPorCliente = [...porCliente.values()]
+    .map((g) => ({ ...g, itens: g.itens.sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }))
+    .sort((a, b) => b.total - a.total);
+  const noPeriodo = abertos.filter((t) => t.vencimento >= de && t.vencimento <= ate).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const porMes = new Map();
+  for (const t of abertos.filter((x) => x.vencimento >= hoje)) {
+    const mes = t.vencimento.slice(0, 7);
+    porMes.set(mes, (porMes.get(mes) || 0) + t.aberto);
+  }
+  const proximosMeses = [...porMes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([mes, total]) => ({ mes, total }));
+  return {
+    atrasadoPorCliente, noPeriodo, proximosMeses,
+    totais: { atrasado: soma(atrasados), qtdAtrasado: atrasados.length, clientesAtrasados: atrasadoPorCliente.length, noPeriodo: soma(noPeriodo), aVencer: soma(abertos.filter((t) => t.vencimento >= hoje)) },
+  };
+}
+
+/** Balanço do mês seguinte (última reunião do mês): o que vence a pagar e a receber de 1º a último dia do próximo mês. */
+function proximoMes(titulosPagar, titulosReceber, hojeISO, opcoes = {}) {
+  const [a, m] = hojeISO.split('-').map(Number);
+  const ano = m === 12 ? a + 1 : a; const mes = m === 12 ? 1 : m + 1;
+  const prefixo = `${ano}-${String(mes).padStart(2, '0')}`;
+  const noMes = (t) => t.vencimento.slice(0, 7) === prefixo;
+  const pagar = montarPagar(titulosPagar, { hoje: hojeISO, de: '0000-00-00', ate: '9999-99-99', ...opcoes }).noPeriodo.filter(noMes);
+  const receber = emAberto(titulosReceber).filter(noMes);
+  return { mes: prefixo, pagar: soma(pagar), receber: soma(receber), saldo: soma(receber) - soma(pagar), qtdPagar: pagar.length, qtdReceber: receber.length };
+}
+
+/** É a última reunião do mês? (a semana de hoje alcança o fim do mês): aí o painel traz o balanço do mês seguinte. */
+function ultimaReuniaoDoMes(hojeISO) {
+  return somaDias(hojeISO, 7).slice(0, 7) !== hojeISO.slice(0, 7);
+}
+
+module.exports = { dataISO, diasEntre, somaDias, centavos, periodoPadrao, normalizarTitulo, emAberto, montarPagar, montarReceber, proximoMes, ultimaReuniaoDoMes };

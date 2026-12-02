@@ -22,6 +22,12 @@ import RelatorioFinal from './pages/RelatorioFinal'
 import RelatoriosPlanejamentoPAR from './pages/RelatoriosPlanejamentoPAR'
 import ChecklistIntegridade from './pages/ChecklistIntegridade'
 import ExtratoProjeto from './pages/ExtratoProjeto'
+import ReuniaoDiretoria from './pages/ReuniaoDiretoria'
+import SaldosReuniaoPagina from './pages/SaldosReuniaoPagina'
+import Pagamentos from './pages/Pagamentos'
+import Autorizacoes from './pages/Autorizacoes'
+import Autorizacao from './pages/Autorizacao'
+import ListaPagamento from './pages/ListaPagamento'
 import Auditoria from './pages/Auditoria'
 import VincularOS from './pages/VincularOS'
 import DashboardFinanceiro from './pages/DashboardFinanceiro'
@@ -77,6 +83,12 @@ export default function App() {
               <Route path="alertas" element={<Alertas />} />
               <Route path="checklist" element={<ChecklistIntegridade />} />
               <Route path="extrato" element={<ExtratoProjeto />} />
+              <Route path="diretoria" element={<ReuniaoDiretoria />} />
+              <Route path="saldos-reuniao" element={<SaldosReuniaoPagina />} />
+              <Route path="pagamentos" element={<Pagamentos />} />
+              <Route path="autorizacoes" element={<Autorizacoes />} />
+              <Route path="autorizacoes/:id" element={<Autorizacao />} />
+              <Route path="pagamentos/:id" element={<ListaPagamento />} />
               <Route path="auditoria" element={<Auditoria />} />
               <Route path="vincular-os" element={<VincularOS />} />
               <Route path="dashboard-financeiro" element={<DashboardFinanceiro />} />

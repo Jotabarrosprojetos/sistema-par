@@ -2,11 +2,11 @@
 const { v4: uuidv4 } = require('uuid');
 const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
-const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir } = require('../utils/perfis');
+const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir, perfilCadastroDe } = require('../utils/perfis');
 const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
-const { authMiddleware, authorize } = require('../middleware/auth');
+const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
 
 // ── Constantes hardcoded PAR (Metodologia Jota Barros) ───────────────────────
@@ -229,7 +229,7 @@ function calcularTotais(dados) {
 
 // GET /api/planejamento — lista todos os planejamentos
 // ── POST /api/planejamento/migrar-baselines ─── deve vir ANTES das rotas /:id
-router.post('/migrar-baselines', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), async (req, res, next) => {
+router.post('/migrar-baselines', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
     if (!['Admin', 'Diretoria'].includes(req.user?.perfil)) {
       return res.status(403).json({ error: 'Sem permissão.' });
@@ -344,7 +344,7 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
 });
 
 // POST /api/planejamento — cria ou salva rascunho de planejamento
-router.post('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), audit, async (req, res, next) => {
+router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audit, async (req, res, next) => {
   try {
     const dados = req.body;
     const totais = calcularTotais(dados);
@@ -875,7 +875,7 @@ router.post('/:id/rejeitar', authMiddleware, authorize('PO','Financeiro','Coorde
 // GET /api/planejamento/pendentes — planejamentos aguardando aprovação
 router.get('/pendentes/lista', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
   try {
-    if (!['Coordenador', 'Admin', 'Diretoria'].includes(req.user.perfil)) {
+    if (!['Coordenador', 'Diretoria'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão.' });
     }
     const all = await db.readSheet('Planejamentos');
@@ -930,13 +930,13 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
 
 // ── POST /api/planejamento/:id/baseline ──────────────────────────────────────
 // Trava o baseline PAR com versionamento (Versão 1, Versão 2...)
-router.post('/:id/baseline', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), async (req, res, next) => {
+router.post('/:id/baseline', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
 
-    // Somente PO, Coordenador, Admin ou Diretoria podem travar
-    if (!['PO', 'Coordenador', 'Admin', 'Diretoria'].includes(req.user.perfil)) {
+    // Somente PO, Coordenador ou Diretoria podem travar
+    if (!['PO', 'Coordenador', 'Diretoria'].includes(perfilCadastroDe(req.user))) {
       return res.status(403).json({ error: 'Sem permissão para travar o baseline.' });
     }
 
@@ -1593,7 +1593,7 @@ router.post('/calcular', authMiddleware, authorize('PO','Comercial','Financeiro'
 });
 
 // POST /api/planejamento/:id/travar — trava o vínculo OPP pelo Nome do Centro de Custo
-router.post('/:id/travar', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), async (req, res, next) => {
+router.post('/:id/travar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
     const plan = await db.findOne('Planejamentos', p => p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
@@ -1660,7 +1660,7 @@ router.post('/:id/travar', authMiddleware, authorize('PO','Comercial','Financeir
 });
 
 // POST /api/planejamento/:id/destravar — estorna o planejamento aprovado (com motivo)
-router.post('/:id/destravar', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), async (req, res, next) => {
+router.post('/:id/destravar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
     const plan = await db.findOne('Planejamentos', p => p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
@@ -1687,7 +1687,7 @@ router.post('/:id/destravar', authMiddleware, authorize('PO','Comercial','Financ
 });
 
 // (rota migrar-baselines registrada no topo do arquivo, antes dos wildcards /:id)
-router.post('/migrar-baselines-dup', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria'), async (req, res, next) => {
+router.post('/migrar-baselines-dup', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
     if (!['Admin', 'Diretoria'].includes(req.user?.perfil)) {
       return res.status(403).json({ error: 'Sem permissão.' });

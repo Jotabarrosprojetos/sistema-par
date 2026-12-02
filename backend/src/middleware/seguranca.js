@@ -91,6 +91,7 @@ function usuarioDoTokenWs(url, segredo = process.env.JWT_SECRET) {
     const token = new URL(url, 'http://localhost').searchParams.get('token');
     if (!token) return null;
     const dec = jwt.verify(token, segredo);
+    if (dec.trocarSenha) return null; // senha provisoria: sem alertas ate trocar a senha
     return { id: String(dec.id), perfil: dec.perfil };
   } catch {
     return null;
@@ -98,20 +99,13 @@ function usuarioDoTokenWs(url, segredo = process.env.JWT_SECRET) {
 }
 
 /**
- * Perfil efetivo no login. Decisao do Beto em 24/11/2026: os perfis Admin, Financeiro e
- * Diretoria tem acesso total (todas as telas, funcoes e dados), entrando como Admin.
- * Alem disso, quem estiver em ACESSO_TOTAL_EMAILS (opcional, e-mails separados por virgula)
- * tambem entra como Admin, qualquer que seja o perfil. O perfil gravado no cadastro nao muda.
- * Sem perfil cadastrado, o padrao e Visualizador.
+ * Perfil no login (Beto, 01/12/2026): o do cadastro, sem elevação. Antes, Admin, Financeiro e Diretoria entravam como "Admin"
+ * (decisão de 24/11), o que dava ao Financeiro o poder da Diretoria e deixaria um Admin de TI ver dados de negócio. Agora a
+ * Diretoria passa em tudo por regra no `authorize`, o Admin é só TI e cada perfil tem a sua lista. Sem perfil, Visualizador.
+ * `ACESSO_TOTAL_EMAILS` deixou de valer: só a Diretoria vê tudo.
  */
-const PERFIS_ACESSO_TOTAL = ['Admin', 'Financeiro', 'Diretoria'];
-
-function perfilEfetivo(user, env = process.env) {
-  if (PERFIS_ACESSO_TOTAL.includes(user.Perfil)) return 'Admin';
-  const email = String(user.Email || user.Usuario || '').toLowerCase().trim();
-  const total = (env.ACESSO_TOTAL_EMAILS || '').split(',').map((s) => s.toLowerCase().trim()).filter(Boolean);
-  if (email && total.includes(email)) return 'Admin';
-  return user.Perfil || 'Visualizador';
+function perfilEfetivo(user) {
+  return (user && user.Perfil) || 'Visualizador';
 }
 
-module.exports = { PERFIS_ACESSO_TOTAL, perfilEfetivo, cabecalhosSeguranca, criarOpcoesCors, criarLimiteLogin, usuarioDoTokenWs };
+module.exports = { perfilEfetivo, cabecalhosSeguranca, criarOpcoesCors, criarLimiteLogin, usuarioDoTokenWs };
