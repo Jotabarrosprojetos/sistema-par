@@ -42,8 +42,9 @@ export function ChipPar({ ativo, onClick, children, title }) {
   const t = useTokens()
   return (
     <button type="button" onClick={onClick} title={title} aria-pressed={!!ativo} style={{
-      padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-      border: `1.5px solid ${ativo ? COR.acao : t.borda}`, background: ativo ? COR.destaque : t.card, color: ativo ? COR.indigo : t.cinza,
+      padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+      // mesmo chip de Medições e Faturamento
+      border: `1.5px solid ${ativo ? '#00B5CC' : t.borda}`, background: ativo ? 'rgba(0,181,204,0.08)' : t.card, color: ativo ? '#007A8A' : t.cinza,
     }}>{children}</button>
   )
 }
@@ -65,8 +66,8 @@ export function CardsResumo({ itens }) {
             onClick={i.onClick}
             onKeyDown={clicavel ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); i.onClick() } } : undefined}
             style={{
-              background: t.card, border: `1.5px solid ${i.ativo ? COR.acao : t.borda}`, borderRadius: 12, padding: '10px 14px',
-              cursor: clicavel ? 'pointer' : 'default', boxShadow: i.ativo ? `0 0 0 2px ${COR.destaque}` : 'none',
+              background: t.card, border: `1.5px solid ${i.ativo ? '#00B5CC' : t.borda}`, borderRadius: 12, padding: '10px 14px',
+              cursor: clicavel ? 'pointer' : 'default', boxShadow: i.ativo ? '0 0 0 2px rgba(0,181,204,0.15)' : 'none',
             }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: t.cinza, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{i.rotulo}</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: c, lineHeight: 1.2 }}>{i.valor}</div>
