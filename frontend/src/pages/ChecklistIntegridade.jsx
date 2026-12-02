@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { DocumentArrowDownIcon, TableCellsIcon, ClipboardDocumentCheckIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import api from "../utils/api"
+import ListaPadrao from "../components/tabelaPar/ListaPadrao"
+import { BotaoPar } from "../components/tabelaPar/ui"
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 
@@ -21,6 +23,31 @@ const PROBLEMA_COLOR = {
   horas:       { bg: "#F0FDF4", color: "#166534", border: "#86EFAC" },
   vinculoOpp:  { bg: "#ECFEFF", color: "#0E7490", border: "#A5F3FC" },
 }
+
+const pctAud = (p) => Number(p.Progresso) || 0
+const colunasAuditBase = [
+  { chave: "cliente", titulo: "Cliente", largura: 200, valor: (p) => p.Cliente || "" },
+  { chave: "projeto", titulo: "Projeto", largura: 320, fixa: true, valor: (p) => p.Nome || "",
+    render: (p) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><b>{p.Nome}</b>{p.Link_ClickUp && <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: "#94A3B8" }}><ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} /></a>}</span>,
+    exportar: (p) => p.Nome || "" },
+  { chave: "setor", titulo: "Setor", largura: 130, valor: (p) => p.Setor || "" },
+  { chave: "status", titulo: "Status", largura: 190, valor: (p) => p.Status || "",
+    render: (p) => { const sc = p.Status === "Concluído" ? { bg: "#DCFCE7", c: "#15803D" } : p.Status?.includes("Atrasado") ? { bg: "#FEE2E2", c: "#DC2626" } : p.Status === "Paralisado" ? { bg: "#FEF3C7", c: "#B45309" } : { bg: "#EFF6FF", c: "#1D4ED8" }; return <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 6, background: sc.bg, color: sc.c }}>{p.Status || "—"}</span> } },
+  { chave: "venc", titulo: "Vencimento", largura: 130, valor: (p) => p.Vencimento || "",
+    render: (p) => { const vencido = p.Auditoria === "ERRO" && (p.Erros || []).some((e) => e.includes("vencido")); return <b style={{ color: vencido ? "#DC2626" : "#475569" }}>{p.Vencimento ? new Date(p.Vencimento + "T00:00:00").toLocaleDateString("pt-BR") : "—"}</b> },
+    exportar: (p) => (p.Vencimento ? new Date(p.Vencimento + "T00:00:00").toLocaleDateString("pt-BR") : "") },
+  { chave: "prog", titulo: "Progresso", largura: 150, alinhar: "right", valor: (p) => pctAud(p),
+    render: (p) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 60, height: 6, background: "#E2E8F0", borderRadius: 4, overflow: "hidden", display: "inline-block" }}><span style={{ display: "block", width: Math.min(pctAud(p), 100) + "%", height: "100%", background: pctAud(p) >= 100 ? "#22C55E" : pctAud(p) >= 50 ? "#3B82F6" : "#7C3AED" }} /></span><b>{p.Progresso}%</b></span>,
+    exportar: (p) => p.Progresso + "%" },
+  { chave: "terc", titulo: "Terceirizados pendentes", largura: 180, alinhar: "right", valor: (p) => p.TercPendentes || 0, render: (p) => <><b style={{ color: p.TercPendentes > 0 ? "#B45309" : "#94A3B8" }}>{p.TercPendentes}</b><span style={{ color: "#94A3B8" }}> / {p.TercTotal}</span></>, exportar: (p) => p.TercPendentes + " / " + p.TercTotal },
+  { chave: "alertas", titulo: "Alertas ativos", largura: 130, alinhar: "right", valor: (p) => p.AlertasAtivos || 0 },
+  { chave: "audit", titulo: "Auditoria", largura: 120, valor: (p) => p.Auditoria || "",
+    render: (p) => (p.Auditoria === "ERRO" ? <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 10px", borderRadius: 6, background: "#FEE2E2", color: "#DC2626" }}>ERRO</span> : <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 10px", borderRadius: 6, background: "#DCFCE7", color: "#15803D" }}>OK</span>) },
+  { chave: "detalhe", titulo: "Detalhe", largura: 110, ordenavel: false, semExportar: true,
+    render: (p, acoes) => (p.Auditoria === "ERRO" ? <BotaoPar onClick={(e) => { e.stopPropagation(); acoes.abrirErro(p) }} style={{ padding: "3px 10px", fontSize: 12 }}>Ver erros</BotaoPar> : "—") },
+]
+
+const textoProblemas = (p) => [...p.camposFaltando.map((x) => "Campo: " + x), ...p.problemasPlanejamento, p.medsSemOC > 0 ? p.medsSemOC + " medição(ões) sem O.C." : "", p.horasSemProfissional > 0 ? p.horasSemProfissional + " hora(s) sem profissional" : "", ...(p.problemasVinculoOPP || [])].filter(Boolean).join("; ")
 
 function Badge({ label, type = "campo" }) {
   const c = PROBLEMA_COLOR[type]
@@ -181,6 +208,28 @@ export default function ChecklistIntegridade() {
     })
   }, [data, filtro, busca])
 
+  const colunasAudit = colunasAuditBase.map((c) => (c.chave === "detalhe" ? { ...c, render: (p) => (p.Auditoria === "ERRO" ? <BotaoPar onClick={(e) => { e.stopPropagation(); setErroModal(p) }} style={{ padding: "3px 10px", fontSize: 12 }}>Ver erros</BotaoPar> : "—") } : c))
+  const colunasCheck = [
+    { chave: "projeto", titulo: "Projeto", largura: 300, fixa: true, valor: (p) => p.nome || "", render: (p) => <><div style={{ fontWeight: 700 }}>{p.nome}</div><div style={{ fontSize: 10, color: "#94A3B8" }}>{p.id}</div></>, exportar: (p) => p.nome || "" },
+    { chave: "cliente", titulo: "Cliente", largura: 200, valor: (p) => p.cliente || "" },
+    { chave: "setor", titulo: "Setor", largura: 130, valor: (p) => (p.setor === "—" ? "" : p.setor || ""), render: (p) => (p.setor === "—" ? <span style={{ color: "#DC2626", fontWeight: 700 }}>Sem setor</span> : p.setor), exportar: (p) => (p.setor === "—" ? "Sem setor" : p.setor || "") },
+    { chave: "status", titulo: "Status", largura: 170, valor: (p) => p.status || "", render: (p) => { const sc = STATUS_COLOR[p.status] || { bg: "#F1F5F9", color: "#64748B" }; return <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: sc.bg, color: sc.color, whiteSpace: "nowrap" }}>{p.status}</span> } },
+    { chave: "valor", titulo: "Valor", largura: 150, alinhar: "right", valor: (p) => p.valorGlobal || 0, render: (p) => (p.valorGlobal === 0 ? <span style={{ color: "#DC2626", fontWeight: 700 }}>Sem valor</span> : <b>{fmt(p.valorGlobal)}</b>), exportar: (p) => (p.valorGlobal === 0 ? "Sem valor" : fmt(p.valorGlobal)) },
+    { chave: "problemas", titulo: "Problemas identificados", largura: 460, valor: (p) => textoProblemas(p),
+      render: (p) => <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        {p.camposFaltando.map((x) => <Badge key={x} label={"Campo: " + x} type="campo" />)}
+        {p.problemasPlanejamento.map((x) => <Badge key={x} label={x} type="planejamento" />)}
+        {p.medsSemOC > 0 && <Badge label={p.medsSemOC + " medição(ões) sem O.C."} type="medicao" />}
+        {p.horasSemProfissional > 0 && <Badge label={p.horasSemProfissional + " hora(s) sem profissional"} type="horas" />}
+        {(p.problemasVinculoOPP || []).map((x) => <Badge key={x} label={x} type="vinculoOpp" />)}
+      </div>, exportar: (p) => textoProblemas(p) },
+    { chave: "acoes", titulo: "Ações", largura: 220, ordenavel: false, semExportar: true,
+      render: (p) => <span style={{ display: "inline-flex", gap: 6 }}>
+        <BotaoPar onClick={(e) => { e.stopPropagation(); navigate("/planejamento/" + p.id) }} style={{ padding: "4px 10px", fontSize: 12 }}>Planejamento</BotaoPar>
+        {p.linkClickUp && <a href={p.linkClickUp} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ padding: "4px 10px", borderRadius: 8, border: "1.5px solid #BBF7D0", background: "#F0FDF4", color: "#15803D", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>ClickUp</a>}
+      </span> },
+  ]
+
   return (
     <div style={{ padding: "28px 32px" }}>
       {/* Header */}
@@ -267,95 +316,21 @@ export default function ChecklistIntegridade() {
                 ))}
               </div>
 
-              {/* Filtros auditoria */}
-              <div style={{ background: "#F8FAFC", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "12px 16px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <FunnelIcon style={{ width: 15, height: 15, color: "#94A3B8" }} />
-                {[
-                  { val: filtroCliente, set: setFiltroCliente, opts: [...new Set(auditData.projetos.map(p => p.Cliente).filter(Boolean))].sort(), placeholder: "Todos os clientes" },
-                  { val: filtroSetor, set: setFiltroSetor, opts: [...new Set(auditData.projetos.map(p => p.Setor).filter(Boolean))].sort(), placeholder: "Todos os setores" },
-                  { val: filtroStatus, set: setFiltroStatus, opts: ["Backlog", "Em Andamento", "Em Andamento (Atrasado)", "Concluído", "Paralisado"], placeholder: "Todos os status" },
-                ].map((f, i) => (
-                  <select key={i} value={f.val} onChange={e => f.set(e.target.value)} style={{ padding: "6px 10px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "inherit", background: "#fff", color: "#0F172A" }}>
-                    <option value="">{f.placeholder}</option>
-                    {f.opts.map(o => <option key={o} value={o}>{o}</option>)}
-                  </select>
-                ))}
-                <div style={{ display: "flex", gap: 4 }}>
-                  {[{ id: "nome", l: "A-Z" }, { id: "data", l: "Data" }, { id: "perc", l: "%" }].map(s => (
-                    <button className="press-feedback" key={s.id} onClick={() => setSortBy(s.id)} style={{ padding: "5px 10px", borderRadius: 7, border: "1.5px solid", borderColor: sortBy === s.id ? "#7C3AED" : "#E2E8F0", background: sortBy === s.id ? "#EDE9FE" : "#fff", color: sortBy === s.id ? "#7C3AED" : "#475569", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{s.l}</button>
-                  ))}
-                </div>
-                <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, color: "#475569", cursor: "pointer", marginLeft: "auto" }}>
-                  <input type="checkbox" checked={ocultarConcluidas} onChange={e => setOcultarConcluidas(e.target.checked)} />
-                  Ocultar concluídas
-                </label>
-                {(filtroCliente || filtroSetor || filtroStatus) && (
-                  <button className="press-feedback" onClick={() => { setFiltroCliente(""); setFiltroSetor(""); setFiltroStatus("") }} style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 10px", borderRadius: 7, border: "1.5px solid #FECACA", background: "#FEF2F2", color: "#DC2626", fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
-                    <XMarkIcon style={{ width: 12, height: 12 }} /> Limpar
-                  </button>
-                )}
-              </div>
-
-              {/* Tabela auditoria */}
-              <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #E2E8F0", overflow: "hidden" }}>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
-                    <thead>
-                      <tr style={{ background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
-                        {["Cliente", "Projeto", "Setor", "Status", "Vencimento", "Progresso", "Terc.", "Alertas", "Audit."].map(h => (
-                          <th key={h} style={{ padding: "10px 14px", fontSize: 10, fontWeight: 800, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.08em" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {projetosAudit.map((p, i) => {
-                        const vencido = p.Auditoria === "ERRO" && (p.Erros || []).some(e => e.includes("vencido"))
-                        const barColor = p.Progresso >= 100 ? "#22C55E" : p.Progresso >= 50 ? "#3B82F6" : "#7C3AED"
-                        const sc = p.Status === "Concluído" ? { bg: "#DCFCE7", c: "#15803D" } : p.Status?.includes("Atrasado") ? { bg: "#FEE2E2", c: "#DC2626" } : p.Status === "Paralisado" ? { bg: "#FEF3C7", c: "#B45309" } : { bg: "#EFF6FF", c: "#1D4ED8" }
-                        return (
-                          <tr key={p.ID_Projeto} style={{ borderTop: i > 0 ? "1px solid #F1F5F9" : "none", background: p.Auditoria === "ERRO" ? "rgba(220,38,38,0.02)" : "transparent" }}>
-                            <td style={{ padding: "10px 14px", fontSize: 12, color: "#475569", fontWeight: 600 }}>{p.Cliente || "—"}</td>
-                            <td style={{ padding: "10px 14px" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <span style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{p.Nome}</span>
-                                {p.Link_ClickUp && <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" style={{ color: "#94A3B8" }}><ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} /></a>}
-                              </div>
-                            </td>
-                            <td style={{ padding: "10px 14px", fontSize: 11, color: "#7C3AED", fontWeight: 700 }}>{p.Setor || "—"}</td>
-                            <td style={{ padding: "10px 14px" }}><span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 6, background: sc.bg, color: sc.c }}>{p.Status || "—"}</span></td>
-                            <td style={{ padding: "10px 14px", fontSize: 11, fontWeight: 700, color: vencido ? "#DC2626" : "#475569" }}>{p.Vencimento ? new Date(p.Vencimento + 'T00:00:00').toLocaleDateString("pt-BR") : "—"}</td>
-                            <td style={{ padding: "10px 14px" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <div style={{ width: 72, height: 6, background: "#E2E8F0", borderRadius: 4, overflow: "hidden" }}>
-                                  <div style={{ width: `${Math.min(p.Progresso, 100)}%`, height: "100%", background: barColor, borderRadius: 4 }} />
-                                </div>
-                                <span style={{ fontSize: 11, fontWeight: 800, color: "#475569" }}>{p.Progresso}%</span>
-                              </div>
-                            </td>
-                            <td style={{ padding: "10px 14px", textAlign: "center" }}>
-                              <span style={{ fontSize: 12, fontWeight: 700, color: p.TercPendentes > 0 ? "#B45309" : "#94A3B8" }}>{p.TercPendentes}</span>
-                              <span style={{ fontSize: 10, color: "#CBD5E1" }}> / {p.TercTotal}</span>
-                            </td>
-                            <td style={{ padding: "10px 14px", textAlign: "center" }}>
-                              {p.AlertasAtivos > 0 ? <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: "#FFFBEB", color: "#B45309" }}>{p.AlertasAtivos}</span> : <span style={{ color: "#CBD5E1", fontSize: 11 }}>—</span>}
-                            </td>
-                            <td style={{ padding: "10px 14px", textAlign: "center" }}>
-                              {p.Auditoria === "ERRO" ? (
-                                <button className="press-feedback" onClick={() => setErroModal(p)} style={{ fontSize: 11, fontWeight: 800, padding: "3px 10px", borderRadius: 6, background: "#FEE2E2", color: "#DC2626", border: "none", cursor: "pointer", textDecoration: "underline dotted" }} title="Clique para ver os erros">
-                                  ERRO
-                                </button>
-                              ) : (
-                                <span style={{ fontSize: 11, fontWeight: 800, padding: "3px 10px", borderRadius: 6, background: "#DCFCE7", color: "#15803D" }}>OK</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                      {projetosAudit.length === 0 && <tr><td colSpan={9} style={{ padding: 40, textAlign: "center", color: "#94A3B8" }}>Nenhum projeto encontrado.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "#475569", cursor: "pointer" }}>
+                <input type="checkbox" checked={ocultarConcluidas} onChange={e => setOcultarConcluidas(e.target.checked)} />
+                Ocultar concluídas
+              </label>
+              <ListaPadrao idTela="auditoria-portfolio" titulo="Auditoria do portfólio" nomeArquivo="Auditoria_do_portfolio" linhas={projetosAudit} colunas={colunasAudit}
+                chaveLinha={(p) => p.ID_Projeto} vazio="Nenhum projeto encontrado." busca={(p) => [p.Nome, p.Cliente].join(" ")} textoBusca="Buscar projeto ou cliente"
+                selecoes={[{ chave: "cli", rotulo: "Cliente", get: (p) => p.Cliente }]} setorGet={(p) => p.Setor}
+                chips={[{ chave: "st", rotulo: "Status", get: (p) => p.Status }]}
+                agrupar={[{ rotulo: "Cliente", get: (p) => p.Cliente || "Sem cliente" }, { rotulo: "Setor", get: (p) => p.Setor || "Sem setor" }, { rotulo: "Status", get: (p) => p.Status || "Sem status" }]}
+                cards={(ls) => [
+                  { rotulo: "Projetos no filtro", valor: ls.length },
+                  { rotulo: "Com inconformidade", valor: ls.filter((p) => p.Auditoria === "ERRO").length, tom: ls.some((p) => p.Auditoria === "ERRO") ? "critico" : undefined, filtro: (p) => p.Auditoria === "ERRO" },
+                  { rotulo: "Terceirizados pendentes", valor: ls.reduce((a, p) => a + (p.TercPendentes || 0), 0) },
+                  { rotulo: "Com alertas ativos", valor: ls.filter((p) => p.AlertasAtivos > 0).length, tom: ls.some((p) => p.AlertasAtivos > 0) ? "atencao" : undefined, filtro: (p) => p.AlertasAtivos > 0 },
+                ]} />
 
               {/* Inconformidades */}
               {projetosAudit.filter(p => p.Auditoria === "ERRO").length > 0 && (
@@ -418,97 +393,20 @@ export default function ChecklistIntegridade() {
                     fontWeight: 700, fontSize: 12, cursor: "pointer",
                   }}>{f}</button>
                 ))}
-                <div style={{ flex: 1, minWidth: 180, position: "relative" }}>
-                  <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar projeto ou cliente..."
-                    style={{ width: "100%", padding: "6px 12px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 13, fontFamily: "inherit", outline: "none", background: "#F8FAFC", color: "#0F172A", boxSizing: "border-box" }} />
-                </div>
                 <span style={{ fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>{projetosFiltrados.length} de {data.stats.total}</span>
               </div>
 
-              {/* Tabela */}
-              <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #E2E8F0", overflow: "hidden" }}>
-                {/* Controle de colunas */}
-                <div style={{ padding: "10px 16px", borderBottom: "1px solid #F1F5F9", display: "flex", justifyContent: "flex-end", position: "relative" }}>
-                  <button className="press-feedback" onClick={() => setShowColunas(!showColunas)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 12px", borderRadius: 7, border: "1.5px solid #E2E8F0", background: "#F8FAFC", color: "#475569", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                    <TableCellsIcon style={{ width: 14, height: 14 }} /> Colunas
-                  </button>
-                  {showColunas && (
-                    <div style={{ position: "absolute", top: "100%", right: 16, zIndex: 50, background: "#fff", borderRadius: 10, border: "1px solid #E2E8F0", boxShadow: "0 8px 24px rgba(0,0,0,0.1)", padding: "8px 0", minWidth: 160 }}>
-                      {COLUNAS_CHECKLIST.map(c => (
-                        <button className="press-feedback" key={c.key} onClick={() => toggleColuna(c.key)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "7px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#0F172A", textAlign: "left" }}>
-                          <span style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${col(c.key) ? "#7C3AED" : "#CBD5E1"}`, background: col(c.key) ? "#7C3AED" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                            {col(c.key) && <span style={{ color: "#fff", fontSize: 10, fontWeight: 900 }}></span>}
-                          </span>
-                          {c.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                      <tr style={{ background: "#F8FAFC" }}>
-                        {col("projeto")   && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Projeto</th>}
-                        {col("cliente")   && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Cliente</th>}
-                        {col("setor")     && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Setor</th>}
-                        {col("status")    && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Status</th>}
-                        {col("valor")     && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Valor</th>}
-                        {col("problemas") && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Problemas Identificados</th>}
-                        {col("acoes")     && <th style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>Ações</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {projetosFiltrados.length === 0 ? (
-                        <tr><td colSpan={colunasVisiveis.length} style={{ padding: "48px 0", textAlign: "center", color: "#94A3B8" }}>Nenhum projeto encontrado com este filtro.</td></tr>
-                      ) : projetosFiltrados.map((p, i) => {
-                        const sc = STATUS_COLOR[p.status] || { bg: "#F1F5F9", color: "#64748B" }
-                        return (
-                          <tr key={p.id} style={{ borderTop: "1px solid #F1F5F9", background: i % 2 === 0 ? "#fff" : "#FAFAFA" }}>
-                            {col("projeto") && <td style={{ padding: "12px 16px", maxWidth: 220 }}>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
-                              <div style={{ fontSize: 10, color: "#94A3B8", marginTop: 2 }}>{p.id}</div>
-                            </td>}
-                            {col("cliente")   && <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569", whiteSpace: "nowrap" }}>{p.cliente}</td>}
-                            {col("setor")     && <td style={{ padding: "12px 16px", fontSize: 12, color: p.camposFaltando.includes("Setor") ? "#DC2626" : "#475569", fontWeight: p.camposFaltando.includes("Setor") ? 700 : 400 }}>
-                              {p.setor === "—" ? <span style={{ color: "#DC2626" }}>Sem setor</span> : p.setor}
-                            </td>}
-                            {col("status")    && <td style={{ padding: "12px 16px" }}>
-                              <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: sc.bg, color: sc.color, whiteSpace: "nowrap" }}>{p.status}</span>
-                            </td>}
-                            {col("valor")     && <td style={{ padding: "12px 16px", fontSize: 13, fontWeight: 700, color: p.valorGlobal === 0 ? "#DC2626" : "#0F172A", whiteSpace: "nowrap" }}>
-                              {p.valorGlobal === 0 ? <span style={{ color: "#DC2626" }}>Sem valor</span> : fmt(p.valorGlobal)}
-                            </td>}
-                            {col("problemas") && <td style={{ padding: "12px 16px" }}>
-                              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", maxWidth: 420 }}>
-                                {p.camposFaltando.map(c => <Badge key={c} label={`Campo: ${c}`} type="campo" />)}
-                                {p.problemasPlanejamento.map(c => <Badge key={c} label={c} type="planejamento" />)}
-                                {p.medsSemOC > 0 && <Badge label={`${p.medsSemOC} medição(ões) sem O.C.`} type="medicao" />}
-                                {p.horasSemProfissional > 0 && <Badge label={`${p.horasSemProfissional} hora(s) sem profissional`} type="horas" />}
-                                {(p.problemasVinculoOPP || []).map(c => <Badge key={c} label={c} type="vinculoOpp" />)}
-                              </div>
-                            </td>}
-                            {col("acoes")     && <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
-                              <div style={{ display: "flex", gap: 6 }}>
-                                <button className="press-feedback" onClick={() => navigate(`/planejamento/${p.id}`)}
-                                  style={{ padding: "5px 12px", borderRadius: 7, border: "1px solid #E2E8F0", background: "#EEF2FF", color: "#4338CA", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                                  Planejamento
-                                </button>
-                                {p.linkClickUp && (
-                                  <a href={p.linkClickUp} target="_blank" rel="noreferrer"
-                                    style={{ padding: "5px 12px", borderRadius: 7, border: "1px solid #E2E8F0", background: "#F0FDF4", color: "#15803D", fontSize: 12, fontWeight: 700, cursor: "pointer", textDecoration: "none" }}>
-                                    ClickUp
-                                  </a>
-                                )}
-                              </div>
-                            </td>}
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <ListaPadrao idTela="checklist-integridade" titulo="Checklist de integridade" nomeArquivo="Checklist_de_integridade" linhas={projetosFiltrados} colunas={colunasCheck}
+                chaveLinha={(p) => p.id} vazio="Nenhum projeto encontrado com este filtro." busca={(p) => [p.nome, p.cliente].join(" ")} textoBusca="Buscar projeto ou cliente"
+                selecoes={[{ chave: "cli", rotulo: "Cliente", get: (p) => p.cliente }]} setorGet={(p) => p.setor}
+                chips={[{ chave: "st", rotulo: "Status", get: (p) => p.status }]}
+                agrupar={[{ rotulo: "Cliente", get: (p) => p.cliente || "Sem cliente" }, { rotulo: "Setor", get: (p) => p.setor || "Sem setor" }, { rotulo: "Status", get: (p) => p.status || "Sem status" }]}
+                cards={(ls) => [
+                  { rotulo: "Projetos no filtro", valor: ls.length },
+                  { rotulo: "Sem setor", valor: ls.filter((p) => p.camposFaltando.includes("Setor")).length, tom: "atencao", filtro: (p) => p.camposFaltando.includes("Setor") },
+                  { rotulo: "Sem valor", valor: ls.filter((p) => p.valorGlobal === 0).length, tom: "atencao", filtro: (p) => p.valorGlobal === 0 },
+                  { rotulo: "Medição sem O.C.", valor: ls.filter((p) => p.medsSemOC > 0).length, filtro: (p) => p.medsSemOC > 0 },
+                ]} />
 
               {/* Legenda */}
               <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>

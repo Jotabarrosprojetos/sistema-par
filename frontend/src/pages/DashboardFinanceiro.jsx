@@ -106,7 +106,7 @@ function gerarRelatorio(dados) {
   }).join('')
 
   const fluxoCards = fluxoCaixa90.map(f =>
-    '<div style="flex:1;min-width:90px;background:#EFF6FF;border:1.5px solid #BFDBFE;border-radius:10px;padding:12px;text-align:center">'+
+    '<div style="flex:1;min-width:90px;background:#EFF6FF;border:1.5px solid #DCD7EA;border-radius:10px;padding:12px;text-align:center">'+
     '<div style="font-size:10px;font-weight:700;color:#1D4ED8;margin-bottom:4px">'+mL(f.mes)+'</div>'+
     '<div style="font-size:15px;font-weight:900;color:#1E40AF">'+fV(f.valor)+'</div>'+
     '<div style="font-size:9px;color:#3B82F6;margin-top:2px">'+f.qtd+' medição(ões)</div></div>'
@@ -130,9 +130,9 @@ function gerarRelatorio(dados) {
     '<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#0F172A;background:#fff}.page{max-width:900px;margin:0 auto;padding:28px}table{width:100%;border-collapse:collapse}th{background:#1E293B;color:#fff;padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}td{border-bottom:1px solid #F1F5F9}@page{size:A4;margin:10mm}@media print{body{background:#fff}}</style></head>'+
     '<body><div class="page">'+
 
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #1e4d8c;padding-bottom:10px;margin-bottom:18px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #2A1C47;padding-bottom:10px;margin-bottom:18px">'+
     '<img src="'+origem+'/image.png" alt="Jota Barros" style="height:68px;object-fit:contain" onerror="this.style.display=\'none\'"/>'+
-    '<div style="text-align:right;font-size:9px;color:#1e4d8c;line-height:1.6">'+
+    '<div style="text-align:right;font-size:9px;color:#2A1C47;line-height:1.6">'+
     '<strong style="font-size:10.5px">Jota Barros Projetos e Assessoria Técnica LTDA - EPP</strong><br/>'+
     'CNPJ: 07.279.410/0001-62 – Insc. Estadual: 06.179.720-0<br/>'+
     'Matriz: Rua João Barbosa, 281, Bairro Centro, Maranguape, Ceará – CEP: 61.940-025<br/>'+
@@ -140,7 +140,7 @@ function gerarRelatorio(dados) {
     '</div></div>'+
 
     '<div style="margin-bottom:18px">'+
-    '<div style="font-size:17px;font-weight:900;color:#1e4d8c">Relatório Financeiro Gerencial</div>'+
+    '<div style="font-size:17px;font-weight:900;color:#2A1C47">Relatório Financeiro Gerencial</div>'+
     '<div style="font-size:10px;color:#64748B;margin-top:3px">Emitido em '+emissao+'</div></div>'+
 
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px">'+

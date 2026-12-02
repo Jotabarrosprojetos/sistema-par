@@ -7,6 +7,7 @@ import api from '../utils/api'
 import { statusBadgeClass, statusAccentColor, formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import Modal from '../components/common/Modal'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
 import Input from '../components/common/Input'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
@@ -183,43 +184,13 @@ function StatusMultiSelect({ value, onChange, options = STATUS_LIST }) {
                                     Nenhuma tarefa em "{TAREFA_FILTROS.filter(f => filtroTarefas.includes(f.key)).map(f => f.label).join(', ')}".
                                   </div>
                                 ) : (
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                                  <thead>
-                                    <tr style={{ background: isDark ? '#1E293B' : '#EEF2FF' }}>
-                                      {['Tarefa', 'Resp.', 'Status', 'Etiquetas', 'Vencimento', 'Link'].map(h => (
-                                        <th key={h} style={{ padding: '7px 14px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{h}</th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {tarefas.map((t, i) => {
-                                      const stColor = t.status === 'EM ANDAMENTO' ? { bg: '#FEF3C7', color: '#92400E' }
-                                        : t.status === 'CONCLUÍDO' ? { bg: '#DCFCE7', color: '#15803D' }
-                                        : t.status === 'ARQUIVADO' ? { bg: '#E2E8F0', color: '#475569' }
-                                        : { bg: '#EDE9FE', color: '#7C3AED' }
-                                      return (
-                                        <tr key={t.id} style={{ borderTop: `1px solid ${T.border}`, background: i % 2 === 0 ? 'transparent' : (isDark ? '#0F172A22' : '#F1F5F933') }}>
-                                          <td style={{ padding: '8px 14px', fontWeight: 600, color: T.text1, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.nome}</td>
-                                          <td style={{ padding: '8px 14px', color: T.text2, whiteSpace: 'nowrap' }}>{t.responsaveis.join(', ') || '—'}</td>
-                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}>
-                                            <span style={{ background: stColor.bg, color: stColor.color, fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 12 }}>{t.status || '—'}</span>
-                                          </td>
-                                          <td style={{ padding: '8px 14px', maxWidth: 200 }}>
-                                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                                              {t.etiquetas.length > 0 ? t.etiquetas.map(e => (
-                                                <span key={e} style={{ background: '#CFFAFE', color: '#0E7490', fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10 }}>{e}</span>
-                                              )) : <span style={{ color: T.text3 }}>—</span>}
-                                            </div>
-                                          </td>
-                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap', color: t.vencido ? '#DC2626' : T.text2, fontWeight: t.vencido ? 700 : 400 }}>{fmtData(t.vencimento)}</td>
-                                          <td style={{ padding: '8px 14px' }}>
-                                            {t.url ? <a href={t.url} target="_blank" rel="noreferrer" style={{ color: '#7C3AED', fontWeight: 600, fontSize: 11 }}>Abrir</a> : '—'}
-                                          </td>
-                                        </tr>
-                                      )
-                                    })}
-                                  </tbody>
-                                </table>
+                                <div style={{ padding: '4px 14px 8px' }}>
+                                  <ListaPadrao idTela="gestao-projetos-tarefas" titulo={'Tarefas: ' + p.Nome} nomeArquivo="Tarefas_do_projeto" linhas={tarefas} colunas={colunasTarefas}
+                                    chaveLinha={(t) => t.id} alturaMax="360px" busca={(t) => [t.nome, (t.responsaveis || []).join(' ')].join(' ')} textoBusca="Buscar tarefa ou responsável"
+                                    chips={[{ chave: 'st', rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
+                                    agrupar={[{ rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
+                                    cards={(ls) => [{ rotulo: 'Tarefas no filtro', valor: ls.length }, { rotulo: 'Vencidas', valor: ls.filter((t) => t.vencido).length, tom: ls.some((t) => t.vencido) ? 'critico' : undefined, filtro: (t) => t.vencido }]} />
+                                </div>
                                 )}
                                 <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'flex-end' }}>
                                   <button
@@ -394,6 +365,17 @@ export default function GestaoProjetos() {
     const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/)
     return m ? `${m[3]}/${m[2]}/${m[1]}` : s
   }
+
+  const colunasTarefas = [
+    { chave: 'nome', titulo: 'Tarefa', largura: 320, fixa: true, valor: (t) => t.nome || '', render: (t) => <b>{t.nome}</b> },
+    { chave: 'resp', titulo: 'Responsável', largura: 200, valor: (t) => (t.responsaveis || []).join(', '), render: (t) => (t.responsaveis || []).join(', ') || '—' },
+    { chave: 'status', titulo: 'Status', largura: 150, valor: (t) => t.status || '',
+      render: (t) => { const st = t.status === 'EM ANDAMENTO' ? { bg: '#FEF3C7', color: '#92400E' } : t.status === 'CONCLUÍDO' ? { bg: '#DCFCE7', color: '#15803D' } : t.status === 'ARQUIVADO' ? { bg: '#E2E8F0', color: '#475569' } : { bg: '#EDE9FE', color: '#7C3AED' }; return <span style={{ background: st.bg, color: st.color, fontWeight: 700, fontSize: 11, padding: '2px 8px', borderRadius: 12 }}>{t.status || '—'}</span> } },
+    { chave: 'etiq', titulo: 'Etiquetas', largura: 220, valor: (t) => (t.etiquetas || []).join(', '),
+      render: (t) => ((t.etiquetas || []).length ? <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}>{t.etiquetas.map((e) => <span key={e} style={{ background: '#CFFAFE', color: '#0E7490', fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10 }}>{e}</span>)}</span> : '—') },
+    { chave: 'venc', titulo: 'Vencimento', largura: 130, valor: (t) => t.vencimento || '', render: (t) => <b style={{ color: t.vencido ? '#DC2626' : undefined }}>{fmtData(t.vencimento)}</b>, exportar: (t) => fmtData(t.vencimento) },
+    { chave: 'link', titulo: 'Link', largura: 90, ordenavel: false, valor: (t) => t.url || '', render: (t) => (t.url ? <a href={t.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: '#7C3AED', fontWeight: 700 }}>Abrir</a> : '—'), exportar: (t) => t.url || '' },
+  ]
 
   function abrirPopup(e, tipo, projeto) {
     e.stopPropagation()

@@ -22,20 +22,20 @@ function htmlBase(titulo, subtitulo, body) {
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
 body{font-size:11px;color:#1e293b;background:#fff}
 .page{padding:16px 20px 20px;min-height:100vh}
-.header{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #1e4d8c;padding-bottom:10px;margin-bottom:14px}
+.header{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #2A1C47;padding-bottom:10px;margin-bottom:14px}
 .header img{height:68px;object-fit:contain}
-.hinfo{text-align:right;font-size:9px;color:#1e4d8c;line-height:1.6}
-.titulo{font-size:17px;font-weight:900;color:#1e4d8c;margin-bottom:3px}
+.hinfo{text-align:right;font-size:9px;color:#2A1C47;line-height:1.6}
+.titulo{font-size:17px;font-weight:900;color:#2A1C47;margin-bottom:3px}
 .sub{font-size:10px;color:#64748b;margin-bottom:14px}
 table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:10px}
-th{background:#1e4d8c;color:#fff;padding:6px 8px;font-size:9px;text-transform:uppercase;letter-spacing:.05em;text-align:left}
+th{background:#2A1C47;color:#fff;padding:6px 8px;font-size:9px;text-transform:uppercase;letter-spacing:.05em;text-align:left}
 td{padding:6px 8px;border-bottom:1px solid #e2e8f0}
 tr:nth-child(even) td{background:#f8fafc}
-.sec{font-size:10px;font-weight:800;color:#1e4d8c;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 7px;border-left:3px solid #1e4d8c;padding-left:7px}
+.sec{font-size:10px;font-weight:800;color:#2A1C47;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 7px;border-left:3px solid #2A1C47;padding-left:7px}
 .kpi-g{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-.kpi{flex:1;min-width:110px;background:#f0f6ff;border:1px solid #bfdbfe;border-radius:7px;padding:9px 11px;border-top:3px solid #1e4d8c}
-.kpi-l{font-size:8px;font-weight:700;color:#3b82f6;text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
-.kpi-v{font-size:15px;font-weight:900;color:#1e4d8c}
+.kpi{flex:1;min-width:110px;background:#F1EFF6;border:1px solid #DCD7EA;border-radius:7px;padding:9px 11px;border-top:3px solid #2A1C47}
+.kpi-l{font-size:8px;font-weight:700;color:#66667A;text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
+.kpi-v{font-size:15px;font-weight:900;color:#2A1C47}
 .kpi-s{font-size:9px;color:#64748b;margin-top:2px}
 .chip{display:inline-block;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px}
 .wave{margin-top:32px;line-height:0;page-break-inside:avoid}
@@ -57,9 +57,9 @@ tr:nth-child(even) td{background:#f8fafc}
 ${body}
 <div class="wave">
   <svg viewBox="0 0 800 110" style="width:100%;display:block" preserveAspectRatio="none">
-    <path d="M0,55 Q120,10 280,45 Q440,82 600,28 Q720,0 800,38 L800,110 L0,110 Z" fill="#c8dff0" opacity="0.55"/>
-    <path d="M0,70 Q180,28 380,62 Q560,94 760,42 L800,110 L0,110 Z" fill="#a0c4dc" opacity="0.65"/>
-    <path d="M0,88 Q220,58 420,80 Q620,100 800,68 L800,110 L0,110 Z" fill="#6fa8c8"/>
+    <path d="M0,55 Q120,10 280,45 Q440,82 600,28 Q720,0 800,38 L800,110 L0,110 Z" fill="#DCD7EA" opacity="0.55"/>
+    <path d="M0,70 Q180,28 380,62 Q560,94 760,42 L800,110 L0,110 Z" fill="#BCB4D2" opacity="0.65"/>
+    <path d="M0,88 Q220,58 420,80 Q620,100 800,68 L800,110 L0,110 Z" fill="#5B4B8A"/>
   </svg>
 </div>
 </div></body></html>`
@@ -73,7 +73,7 @@ function abrirPDF(html) {
   setTimeout(() => w.print(), 700)
 }
 
-function barSVG(items, corBarra = '#1e4d8c') {
+function barSVG(items, corBarra = '#2A1C47') {
   if (!items.length) return ''
   const max = Math.max(...items.map(i => i.v), 1)
   const n = items.length
@@ -199,7 +199,7 @@ function rel2PlanejaXReal(projetos, filtroSetor = 'Todos') {
   const kpiCards = `<div class="kpi-g">
     <div class="kpi"><div class="kpi-l">Valor Total dos Projetos</div><div class="kpi-v">${fV(tContrato)}</div><div class="kpi-s">${projetos.length} projeto(s)</div></div>
     <div class="kpi"><div class="kpi-l">Total Gasto (OPP + EQ)</div><div class="kpi-v" style="color:#dc2626">${fV(tCustoReal)}</div><div class="kpi-s">OPP ${fV(tOPP)} · Equipe ${fV(tEq)}</div></div>
-    <div class="kpi"><div class="kpi-l">Saldo Disponível</div><div class="kpi-v" style="color:${tSaldoGeral<0?'#dc2626':'#1e4d8c'}">${fV(tSaldoGeral)}</div></div>
+    <div class="kpi"><div class="kpi-l">Saldo Disponível</div><div class="kpi-v" style="color:${tSaldoGeral<0?'#dc2626':'#2A1C47'}">${fV(tSaldoGeral)}</div></div>
     <div class="kpi"><div class="kpi-l">% Gasto do Contrato</div><div class="kpi-v">${fN(percGeral)}%</div></div>
   </div>`
 
@@ -225,7 +225,7 @@ function rel2PlanejaXReal(projetos, filtroSetor = 'Todos') {
         <td><strong>${p.nome}</strong>${detOPP}${detEq}</td>
         <td style="text-align:right;font-weight:700">${fV(p.valorContrato)}</td>
         <td style="text-align:right;color:#dc2626;font-weight:700">${fV(p.custoRealTotal)}</td>
-        <td style="text-align:right;color:${saldo<0?'#dc2626':'#1e4d8c'};font-weight:700">${fV(saldo)}</td>
+        <td style="text-align:right;color:${saldo<0?'#dc2626':'#2A1C47'};font-weight:700">${fV(saldo)}</td>
         <td style="text-align:center"><span class="chip" style="background:${ok?'#dcfce7':'#fee2e2'};color:${ok?'#15803d':'#dc2626'}">${fN(perc)}%</span></td>
       </tr>`
     }).join('')
@@ -234,18 +234,18 @@ function rel2PlanejaXReal(projetos, filtroSetor = 'Todos') {
     <table>
       <thead><tr><th>Projeto</th><th style="text-align:right">Valor do Contrato</th><th style="text-align:right">Total Gasto</th><th style="text-align:right">Saldo</th><th style="text-align:center">%</th></tr></thead>
       <tbody>${rows}
-      <tr style="font-weight:800;background:#f0f6ff">
+      <tr style="font-weight:800;background:#F1EFF6">
         <td>Subtotal ${setor}</td>
         <td style="text-align:right">${fV(tPlan)}</td>
         <td style="text-align:right;color:#dc2626">${fV(tReal)}</td>
-        <td style="text-align:right;color:${tSald<0?'#dc2626':'#1e4d8c'}">${fV(tSald)}</td>
-        <td style="text-align:center"><span class="chip" style="background:#dbeafe;color:#1e4d8c">${fN(tPerc)}%</span></td>
+        <td style="text-align:right;color:${tSald<0?'#dc2626':'#2A1C47'}">${fV(tSald)}</td>
+        <td style="text-align:center"><span class="chip" style="background:#dbeafe;color:#2A1C47">${fN(tPerc)}%</span></td>
       </tr></tbody>
     </table>`
   }).join('')
 
   const totalRow = `<table style="margin-top:8px">
-    <tbody><tr style="font-weight:900;background:#1e4d8c;color:#fff">
+    <tbody><tr style="font-weight:900;background:#2A1C47;color:#fff">
       <td>TOTAL GERAL</td>
       <td style="text-align:right">${fV(tContrato)}</td>
       <td style="text-align:right">${fV(tCustoReal)}</td>
@@ -317,7 +317,7 @@ function rel3Mensal(df) {
       .join(' &nbsp;·&nbsp; ')
     return `<tr>
       <td><strong>${mL(f.mes)}</strong>${detSetor ? `<br/>${detSetor}` : ''}</td>
-      <td style="color:#1e4d8c;font-weight:700">${fV(f.valor)}</td>
+      <td style="color:#2A1C47;font-weight:700">${fV(f.valor)}</td>
       <td>${f.qtd}</td>
     </tr>`
   }).join('') : '<tr><td colspan="3" style="color:#94a3b8;font-style:italic">Nenhuma medição prevista nos próximos 6 meses</td></tr>'
@@ -326,7 +326,7 @@ function rel3Mensal(df) {
     `<div class="sec">Recebimentos Mensais — Últimos 6 Meses</div>` + chart +
     `<table><thead><tr><th>Mês</th><th>Recebido (R$)</th><th>Previsto/A Faturar (R$)</th><th>Total (R$)</th></tr></thead>
     <tbody>${rowsMes}
-    <tr style="font-weight:800;background:#f0f6ff">
+    <tr style="font-weight:800;background:#F1EFF6">
       <td>TOTAL 6 MESES</td><td style="color:#15803d">${fV(tot.rec)}</td><td style="color:#d97706">${fV(tot.prev)}</td><td>${fV(tot.rec+tot.prev)}</td>
     </tr></tbody></table>` +
     `<div class="sec">Recebimentos por Setor — Últimos 6 Meses</div>
@@ -385,11 +385,11 @@ function rel4Comparativo(projetos, filtroSetor = 'Todos') {
     return `<div class="sec">${setor} — ${fV(tPlan)} planejado · ${fN(pSetor)}% executado</div>
     <table><thead><tr><th>Projeto</th><th>Contrato (R$)</th><th>Margem Plan.</th><th>Recebido (R$)</th><th>% Exec.</th><th>Desvio (R$)</th></tr></thead>
     <tbody>${rows}
-    <tr style="font-weight:800;background:#f0f6ff">
+    <tr style="font-weight:800;background:#F1EFF6">
       <td>Subtotal ${setor}</td>
       <td>${fV(tPlan)}</td><td>—</td>
       <td>${fV(tReal)}</td>
-      <td><span class="chip" style="background:#dbeafe;color:#1e4d8c">${fN(pSetor)}%</span></td>
+      <td><span class="chip" style="background:#dbeafe;color:#2A1C47">${fN(pSetor)}%</span></td>
       <td style="color:${tReal>=tPlan?'#15803d':'#dc2626'}">${tReal>=tPlan?'+':''}${fV(tReal-tPlan)}</td>
     </tr></tbody></table>`
   }).join('')
@@ -458,7 +458,7 @@ export default function RelatoriosGerenciais() {
   return (
     <div className="space-y-5 fade-in">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-        <DocumentChartBarIcon style={{ width: 24, height: 24, color: '#1e4d8c' }} />
+        <DocumentChartBarIcon style={{ width: 24, height: 24, color: '#2A1C47' }} />
         <h1 className="page-title">Relatórios Gerenciais</h1>
         {!loading && (
           <span style={{ fontSize: 11, color: T.text3 }}>
@@ -476,20 +476,20 @@ export default function RelatoriosGerenciais() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
 
           {/* Card 1 — Resumo por Setor */}
-          <div style={{ background: isDark?'rgba(30,77,140,.15)':'#EFF6FF', border: `1.5px solid ${isDark?'rgba(30,77,140,.4)':'#BFDBFE'}`, borderRadius: 14, padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ background: isDark?'rgba(30,77,140,.15)':'#EFF6FF', border: `1.5px solid ${isDark?'rgba(30,77,140,.4)':'#DCD7EA'}`, borderRadius: 14, padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               {/* graph-outline */}
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1e4d8c" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2A1C47" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                 <rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>
               </svg>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 900, color: '#1e4d8c', marginBottom: 4 }}>Resumo por Setor</div>
+                <div style={{ fontSize: 15, fontWeight: 900, color: '#2A1C47', marginBottom: 4 }}>Resumo por Setor</div>
                 <div style={{ fontSize: 12, color: T.text2, lineHeight: 1.6 }}>Carteira, lucro estimado e margem média, com tabela detalhada de todos os projetos do setor.</div>
               </div>
             </div>
-            <SetorSelector value={setor1} onChange={setSetor1} cor="#1e4d8c" />
+            <SetorSelector value={setor1} onChange={setSetor1} cor="#2A1C47" />
             <button className="press-feedback" onClick={() => df ? rel1Setores(df, setor1) : toast.error('Dados ainda carregando')}
-              style={{ alignSelf:'flex-start', padding:'9px 20px', borderRadius:9, border:'none', background:'#1e4d8c', color:'#fff', fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:8, boxShadow:'0 2px 10px rgba(30,77,140,.35)' }}>
+              style={{ alignSelf:'flex-start', padding:'9px 20px', borderRadius:9, border:'none', background:'#2A1C47', color:'#fff', fontWeight:700, fontSize:13, cursor:'pointer', display:'flex', alignItems:'center', gap:8, boxShadow:'0 2px 10px rgba(30,77,140,.35)' }}>
               <DocumentChartBarIcon style={{ width:15, height:15 }} /> Gerar PDF
             </button>
           </div>
@@ -559,9 +559,9 @@ export default function RelatoriosGerenciais() {
         <div style={{ fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10 }}>
           Cabeçalho dos Relatórios
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `2px solid #1e4d8c`, paddingBottom: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `2px solid #2A1C47`, paddingBottom: 10 }}>
           <img src="/image.png" alt="JB" style={{ height: 52, objectFit: 'contain' }} onError={e => { e.target.style.display = 'none' }} />
-          <div style={{ textAlign: 'right', fontSize: 9, color: '#1e4d8c', lineHeight: 1.6 }}>
+          <div style={{ textAlign: 'right', fontSize: 9, color: '#2A1C47', lineHeight: 1.6 }}>
             <strong style={{ fontSize: 10 }}>Jota Barros Projetos e Assessoria Técnica LTDA - EPP</strong><br/>
             CNPJ: 07.279.410/0001-62 – Insc. Estadual: 06.179.720-0<br/>
             Matriz: Rua João Barbosa, 281, Bairro Centro, Maranguape, Ceará – CEP: 61.940-025<br/>

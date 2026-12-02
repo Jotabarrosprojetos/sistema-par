@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
+import { BotaoPar } from '../components/tabelaPar/ui'
 import { reais, dataBR } from '../utils/reuniaoFormat'
 
 // Autorizações de pagamento (excepcionais), Beto 02/12/2026: lista do que o usuário pode ver, pedido novo (quem tem a marca de
@@ -53,6 +55,13 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
     try { const r = await api.get('/autorizacoes/verificar', { params: { numero: num, codigo: cod } }); setVerif(r.data) } catch (e) { setVerif({ confere: false, motivo: e.response?.data?.error || 'Erro ao verificar' }) }
   }
 
+  const colunasAut = [
+    { chave: 'numero', titulo: 'Número', largura: 190, fixa: true, valor: (a) => a.numero || '', render: (a) => <b>{a.numero}</b> },
+    { chave: 'forn', titulo: 'Fornecedor', largura: 280, valor: (a) => a.fornecedor || '' },
+    { chave: 'valor', titulo: 'Valor', largura: 150, alinhar: 'right', valor: (a) => a.valorCentavos || 0, render: (a) => <b>{reais(a.valorCentavos)}</b>, exportar: (a) => reais(a.valorCentavos) },
+    { chave: 'venc', titulo: 'Vencimento', largura: 130, valor: (a) => a.vencimento || '', render: (a) => dataBR(a.vencimento), exportar: (a) => dataBR(a.vencimento) },
+    { chave: 'status', titulo: 'Status', largura: 200, valor: (a) => a.status || '' },
+  ]
   if (!dados) return <div style={{ padding: 24, color: c.suave }}>Carregando…</div>
   const caixa = { background: c.card, border: `1px solid ${c.borda}`, borderRadius: 12, padding: 16, marginBottom: 12 }
   const campo = { padding: 8, borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }
@@ -64,7 +73,7 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
       {dados.permissoes?.encaminha && (
         <div style={caixa}>
           <b style={{ color: c.texto }}>Solicitar uma autorização</b>
-          {!cand && <div style={{ marginTop: 8 }}><button onClick={abrirPedido} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#1D4ED8', color: '#fff', cursor: 'pointer' }}>Escolher o pagamento</button></div>}
+          {!cand && <div style={{ marginTop: 8 }}><BotaoPar variante="primario" onClick={abrirPedido}>Escolher o pagamento</BotaoPar></div>}
           {cand?.listaAberta && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta (criada por {cand.listaAberta.criadaPor}, {cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
           {cand && !cand.listaAberta && (
             <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
@@ -82,13 +91,15 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
 
       <div style={caixa}>
         <b style={{ color: c.texto }}>Autorizações</b>
-        {dados.autorizacoes.length === 0 && <div style={{ marginTop: 8, color: c.suave, fontSize: 13 }}>Nenhuma autorização para você ver.</div>}
-        {dados.autorizacoes.map((a) => (
-          <Link key={a.id} to={`/autorizacoes/${a.id}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', borderTop: `1px solid ${c.borda}`, textDecoration: 'none', color: c.texto, fontSize: 14, flexWrap: 'wrap' }}>
-            <span>{a.numero} · {a.fornecedor} · {reais(a.valorCentavos)} · vence {dataBR(a.vencimento)}</span>
-            <span style={{ color: c.suave }}>{a.status}</span>
-          </Link>
-        ))}
+        <div style={{ marginTop: 10 }}>
+          <ListaPadrao idTela="autorizacoes" titulo="Autorizações de pagamento" nomeArquivo="Autorizacoes_de_pagamento" linhas={dados.autorizacoes} colunas={colunasAut}
+            chaveLinha={(a) => a.id} onLinhaClick={(a) => navigate('/autorizacoes/' + a.id)} vazio="Nenhuma autorização para você ver."
+            busca={(a) => [a.numero, a.fornecedor, a.status].join(' ')} textoBusca="Buscar número, fornecedor ou status"
+            selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (a) => a.fornecedor }]}
+            chips={[{ chave: 'st', rotulo: 'Status', get: (a) => a.status }]}
+            agrupar={[{ rotulo: 'Status', get: (a) => a.status || 'Sem status' }, { rotulo: 'Fornecedor', get: (a) => a.fornecedor || 'Sem fornecedor' }]}
+            cards={(ls) => [{ rotulo: 'Autorizações no filtro', valor: ls.length }, { rotulo: 'Valor', valor: reais(ls.reduce((a, x) => a + (x.valorCentavos || 0), 0)) }]} />
+        </div>
       </div>
 
       <div style={caixa}>
