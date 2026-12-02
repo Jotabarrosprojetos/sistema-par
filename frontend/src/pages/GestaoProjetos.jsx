@@ -58,155 +58,6 @@ function StatusMultiSelect({ value, onChange, options = STATUS_LIST }) {
   }
 
 
-  // ── Kit de tabela do Par: cards, filtros, colunas, exportação (padrão pedido pelo Beto em 02/12/2026) ──
-  const ehPO = (user?.perfilCadastro || user?.perfil) === 'PO'
-  const STATUS_CHIPS = ['Backlog', 'Em Andamento', 'Em Análise', 'Paralisado', 'Aguardando Faturamento', 'Pendência']
-  const [filtroCard, setFiltroCard] = useState('')
-  const alternarCard = (k) => setFiltroCard((atual) => (atual === k ? '' : k))
-  const semPendencia = (p) => !(p.totalAlertas > 0) && p.statusAuditoria !== 'ERRO' && p.statusAuditoria !== 'AVISO' && !p.temAtrasada && !p.temSemResponsavel
-  const baseCards = projects
-  const contaCard = useMemo(() => ({
-    ok: baseCards.filter(semPendencia).length,
-    alerta: baseCards.filter((p) => p.totalAlertas > 0).length,
-    erro: baseCards.filter((p) => p.statusAuditoria === 'ERRO').length,
-    atrasado: baseCards.filter((p) => p.temAtrasada).length,
-    semResp: baseCards.filter((p) => p.temSemResponsavel).length,
-  }), [baseCards])
-  const aplicaCard = (p) => (
-    !filtroCard ? true
-      : filtroCard === 'ok' ? semPendencia(p)
-      : filtroCard === 'alerta' ? p.totalAlertas > 0
-      : filtroCard === 'erro' ? p.statusAuditoria === 'ERRO'
-      : filtroCard === 'atrasado' ? !!p.temAtrasada
-      : filtroCard === 'semResp' ? !!p.temSemResponsavel : true)
-  const clientes = useMemo(() => [...new Set(allProjects.map((p) => (p.Cliente || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [allProjects])
-  const pesoAud = { ERRO: 2, AVISO: 1 }
-  const colunas = [
-    { chave: 'nome', titulo: 'Projeto', largura: 340, fixa: true, valor: (p) => p.Nome || '',
-      render: (p) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          {expandedId === p.ID_Projeto
-            ? <ChevronDownIcon style={{ width: 13, height: 13, color: COR.acao, flexShrink: 0 }} />
-            : <ChevronRightIcon style={{ width: 13, height: 13, color: T.text3, flexShrink: 0 }} />}
-          <div style={{ minWidth: 0 }}>
-            <p style={{ fontWeight: 700, fontSize: 12.5, color: T.text1, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.Nome}>{p.Nome}</p>
-            {p.Nr_Contrato && <p style={{ fontSize: 10.5, color: T.text3, margin: '2px 0 0' }}>{`#${String(p.Nr_Contrato).padStart(4, '0')}`}</p>}
-          </div>
-        </div>
-      ),
-      exportar: (p) => p.Nome || '' },
-    { chave: 'cliente', titulo: 'Cliente', largura: 210, valor: (p) => p.Cliente || '', render: (p) => <span title={p.Cliente}>{p.Cliente || '—'}</span> },
-    { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
-    { chave: 'status', titulo: 'Status', largura: 170, valor: (p) => p.Status || '' },
-    { chave: 'valor', titulo: 'Valor', largura: 130, alinhar: 'right', valor: (p) => parseDinheiro(p.Valor_Global), render: (p) => <b>{formatBRL(p.Valor_Global)}</b>, exportar: (p) => formatBRL(p.Valor_Global) },
-    { chave: 'entrega', titulo: 'Entrega', largura: 110, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
-    { chave: 'progresso', titulo: 'Progresso', largura: 140, valor: (p) => Math.min(parseFloat(p.Progresso_Perc || 0), 100),
-      render: (p) => {
-        const perc = Math.min(parseFloat(p.Progresso_Perc || 0), 100)
-        const cor = perc >= 100 ? '#2F7D4F' : perc >= 60 ? COR.acao : perc >= 30 ? '#8A5A00' : '#66667A'
-        return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ flex: 1, height: 5, background: T.border, borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${perc}%`, height: '100%', background: cor }} /></div>
-            <span style={{ fontSize: 11, fontWeight: 700, color: cor, minWidth: 30 }}>{perc}%</span>
-          </div>
-        )
-      }, exportar: (p) => `${Math.min(parseFloat(p.Progresso_Perc || 0), 100)}%` },
-    { chave: 'alertas', titulo: 'Alertas', largura: 90, alinhar: 'center', valor: (p) => p.totalAlertas || 0,
-      render: (p) => p.totalAlertas > 0
-        ? <span onClick={(e) => abrirPopup(e, 'alertas', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11.5, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>{p.totalAlertas}</span>
-        : <span style={{ color: T.text3 }}>—</span> },
-    { chave: 'auditoria', titulo: 'Auditoria', largura: 100, alinhar: 'center', valor: (p) => p.statusAuditoria || 'OK', valorOrdem: (p) => pesoAud[p.statusAuditoria] || 0,
-      render: (p) => p.statusAuditoria === 'ERRO'
-        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.vermelhoFundo, color: COR.vermelho, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>ERRO</span>
-        : p.statusAuditoria === 'AVISO'
-        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>AVISO</span>
-        : <span style={{ display: 'inline-block', background: COR.verdeFundo, color: COR.verde, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20 }}>OK</span> },
-    { chave: 'abrir', titulo: 'Abrir', largura: 120, alinhar: 'center', ordenavel: false, semExportar: true,
-      render: (p) => (
-        <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }} onClick={(e) => e.stopPropagation()}>
-          {p.Link_ClickUp && (
-            <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" title="Abrir no ClickUp"
-              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: COR.nevoa, color: COR.acao, border: `1px solid ${COR.destaque}` }}>
-              <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} />
-            </a>
-          )}
-          <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }} title="Ir para o planejamento financeiro"
-            style={{ background: COR.nevoa, border: `1px solid ${COR.destaque}`, color: COR.acao, padding: '4px 10px', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Planej.</button>
-        </div>
-      ) },
-  ]
-  const tabela = useTabelaPar('planejamento-fisico', colunas, { ocultas: ['status'] })
-  const linhasTabela = tabela.ordenar(projects.filter(aplicaCard))
-  const descricaoFiltro = [
-    filters.cliente && `Cliente: ${filters.cliente}`,
-    filters.setor && `Setor: ${filters.setor}`,
-    filters.status.length > 0 && `Status: ${filters.status.filter((x) => x !== 'Em Andamento (Atrasado)').join(', ')}`,
-    filtroCard && `Cartão: ${{ ok: 'sem pendência', alerta: 'com alerta', erro: 'erro de auditoria', atrasado: 'tarefa atrasada', semResp: 'sem responsável' }[filtroCard]}`,
-    filters.busca && `Busca: ${filters.busca}`,
-  ].filter(Boolean).join(' · ') || 'Todos os projetos'
-
-  // Conteúdo que abre embaixo da linha: tarefas do projeto no ClickUp
-  const renderTarefas = (p) => {
-    const tarefasAll = tarefasMap[p.ID_Projeto] || []
-    const tarefas = tarefasAll.filter(t => filtroTarefas.some(f => t.status === TAREFA_STATUS_MAP[f]))
-    const loadingT = loadingTarefas[p.ID_Projeto]
-    return (
-      <div onClick={(e) => e.stopPropagation()}>
-                            {loadingT ? (
-                              <div style={{ padding: '16px 20px', color: T.text2, fontSize: 12 }}>Carregando tarefas...</div>
-                            ) : tarefasAll.length === 0 ? (
-                              <div style={{ padding: '16px 20px', color: T.text3, fontSize: 12 }}>Nenhuma tarefa encontrada no ClickUp.</div>
-                            ) : (
-                              <div style={{ overflowX: 'auto' }}>
-                                <div style={{ display: 'flex', gap: 6, padding: '10px 14px', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
-                                  {TAREFA_FILTROS.map(f => {
-                                    const active = filtroTarefas.includes(f.key)
-                                    return (
-                                    <button key={f.key} type="button" onClick={() => {
-                                      setFiltroTarefas(prev => {
-                                        const novo = prev.includes(f.key) ? prev.filter(k => k !== f.key) : [...prev, f.key]
-                                        return novo.length === 0 ? [f.key] : novo
-                                      })
-                                    }}
-                                      style={{
-                                        padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                                        border: active ? '1.5px solid #7C3AED' : `1.5px solid ${T.border}`,
-                                        background: active ? '#7C3AED' : 'transparent',
-                                        color: active ? '#fff' : T.text2,
-                                      }}>
-                                      {f.label}
-                                    </button>
-                                    )
-                                  })}
-                                </div>
-                                {tarefas.length === 0 ? (
-                                  <div style={{ padding: '4px 20px 16px', color: T.text3, fontSize: 12 }}>
-                                    Nenhuma tarefa em "{TAREFA_FILTROS.filter(f => filtroTarefas.includes(f.key)).map(f => f.label).join(', ')}".
-                                  </div>
-                                ) : (
-                                <div style={{ padding: '4px 14px 8px' }}>
-                                  <ListaPadrao idTela="gestao-projetos-tarefas" titulo={'Tarefas: ' + p.Nome} nomeArquivo="Tarefas_do_projeto" linhas={tarefas} colunas={colunasTarefas}
-                                    chaveLinha={(t) => t.id} alturaMax="360px" busca={(t) => [t.nome, (t.responsaveis || []).join(' ')].join(' ')} textoBusca="Buscar tarefa ou responsável"
-                                    chips={[{ chave: 'st', rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
-                                    agrupar={[{ rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
-                                    cards={(ls) => [{ rotulo: 'Tarefas no filtro', valor: ls.length }, { rotulo: 'Vencidas', valor: ls.filter((t) => t.vencido).length, tom: ls.some((t) => t.vencido) ? 'critico' : undefined, filtro: (t) => t.vencido }]} />
-                                </div>
-                                )}
-                                <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'flex-end' }}>
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }}
-                                    style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-                                  >
-                                    Ir para Planejamento Financeiro →
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-      </div>
-    )
-  }
-
-
   return (
     <div className="flex flex-wrap gap-2">
       {options.filter(s => s !== 'Em Andamento (Atrasado)').map((s) => {
@@ -382,6 +233,156 @@ export default function GestaoProjetos() {
     const rect = e.currentTarget.getBoundingClientRect()
     setPopup(prev => prev?.tipo === tipo && prev?.projeto?.ID_Projeto === projeto.ID_Projeto ? null : { tipo, projeto, rect })
   }
+
+  // ── Kit de tabela do Par: cards, filtros, colunas, exportação (padrão pedido pelo Beto em 02/12/2026) ──
+  const ehPO = (user?.perfilCadastro || user?.perfil) === 'PO'
+  const STATUS_CHIPS = ['Backlog', 'Em Andamento', 'Em Análise', 'Paralisado', 'Aguardando Faturamento', 'Pendência']
+  const [filtroCard, setFiltroCard] = useState('')
+  const alternarCard = (k) => setFiltroCard((atual) => (atual === k ? '' : k))
+  const semPendencia = (p) => !(p.totalAlertas > 0) && p.statusAuditoria !== 'ERRO' && p.statusAuditoria !== 'AVISO' && !p.temAtrasada && !p.temSemResponsavel
+  const baseCards = projects
+  const contaCard = useMemo(() => ({
+    ok: baseCards.filter(semPendencia).length,
+    alerta: baseCards.filter((p) => p.totalAlertas > 0).length,
+    erro: baseCards.filter((p) => p.statusAuditoria === 'ERRO').length,
+    atrasado: baseCards.filter((p) => p.temAtrasada).length,
+    semResp: baseCards.filter((p) => p.temSemResponsavel).length,
+  }), [baseCards])
+  const aplicaCard = (p) => (
+    !filtroCard ? true
+      : filtroCard === 'ok' ? semPendencia(p)
+      : filtroCard === 'alerta' ? p.totalAlertas > 0
+      : filtroCard === 'erro' ? p.statusAuditoria === 'ERRO'
+      : filtroCard === 'atrasado' ? !!p.temAtrasada
+      : filtroCard === 'semResp' ? !!p.temSemResponsavel : true)
+  const clientes = useMemo(() => [...new Set(allProjects.map((p) => (p.Cliente || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [allProjects])
+  const pesoAud = { ERRO: 2, AVISO: 1 }
+  const colunas = [
+    { chave: 'nome', titulo: 'Projeto', largura: 340, fixa: true, valor: (p) => p.Nome || '',
+      render: (p) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          {expandedId === p.ID_Projeto
+            ? <ChevronDownIcon style={{ width: 13, height: 13, color: COR.acao, flexShrink: 0 }} />
+            : <ChevronRightIcon style={{ width: 13, height: 13, color: T.text3, flexShrink: 0 }} />}
+          <div style={{ minWidth: 0 }}>
+            <p style={{ fontWeight: 700, fontSize: 12.5, color: T.text1, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.Nome}>{p.Nome}</p>
+            {p.Nr_Contrato && <p style={{ fontSize: 10.5, color: T.text3, margin: '2px 0 0' }}>{`#${String(p.Nr_Contrato).padStart(4, '0')}`}</p>}
+          </div>
+        </div>
+      ),
+      exportar: (p) => p.Nome || '' },
+    { chave: 'cliente', titulo: 'Cliente', largura: 210, valor: (p) => p.Cliente || '', render: (p) => <span title={p.Cliente}>{p.Cliente || '—'}</span> },
+    { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
+    { chave: 'status', titulo: 'Status', largura: 170, valor: (p) => p.Status || '' },
+    { chave: 'valor', titulo: 'Valor', largura: 130, alinhar: 'right', valor: (p) => parseDinheiro(p.Valor_Global), render: (p) => <b>{formatBRL(p.Valor_Global)}</b>, exportar: (p) => formatBRL(p.Valor_Global) },
+    { chave: 'entrega', titulo: 'Entrega', largura: 110, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
+    { chave: 'progresso', titulo: 'Progresso', largura: 140, valor: (p) => Math.min(parseFloat(p.Progresso_Perc || 0), 100),
+      render: (p) => {
+        const perc = Math.min(parseFloat(p.Progresso_Perc || 0), 100)
+        const cor = perc >= 100 ? '#2F7D4F' : perc >= 60 ? COR.acao : perc >= 30 ? '#8A5A00' : '#66667A'
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ flex: 1, height: 5, background: T.border, borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${perc}%`, height: '100%', background: cor }} /></div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: cor, minWidth: 30 }}>{perc}%</span>
+          </div>
+        )
+      }, exportar: (p) => `${Math.min(parseFloat(p.Progresso_Perc || 0), 100)}%` },
+    { chave: 'alertas', titulo: 'Alertas', largura: 90, alinhar: 'center', valor: (p) => p.totalAlertas || 0,
+      render: (p) => p.totalAlertas > 0
+        ? <span onClick={(e) => abrirPopup(e, 'alertas', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11.5, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>{p.totalAlertas}</span>
+        : <span style={{ color: T.text3 }}>—</span> },
+    { chave: 'auditoria', titulo: 'Auditoria', largura: 100, alinhar: 'center', valor: (p) => p.statusAuditoria || 'OK', valorOrdem: (p) => pesoAud[p.statusAuditoria] || 0,
+      render: (p) => p.statusAuditoria === 'ERRO'
+        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.vermelhoFundo, color: COR.vermelho, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>ERRO</span>
+        : p.statusAuditoria === 'AVISO'
+        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>AVISO</span>
+        : <span style={{ display: 'inline-block', background: COR.verdeFundo, color: COR.verde, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20 }}>OK</span> },
+    { chave: 'abrir', titulo: 'Abrir', largura: 120, alinhar: 'center', ordenavel: false, semExportar: true,
+      render: (p) => (
+        <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }} onClick={(e) => e.stopPropagation()}>
+          {p.Link_ClickUp && (
+            <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" title="Abrir no ClickUp"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: COR.nevoa, color: COR.acao, border: `1px solid ${COR.destaque}` }}>
+              <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} />
+            </a>
+          )}
+          <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }} title="Ir para o planejamento financeiro"
+            style={{ background: COR.nevoa, border: `1px solid ${COR.destaque}`, color: COR.acao, padding: '4px 10px', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Planej.</button>
+        </div>
+      ) },
+  ]
+  const tabela = useTabelaPar('planejamento-fisico', colunas, { ocultas: ['status'] })
+  const linhasTabela = tabela.ordenar(projects.filter(aplicaCard))
+  const descricaoFiltro = [
+    filters.cliente && `Cliente: ${filters.cliente}`,
+    filters.setor && `Setor: ${filters.setor}`,
+    filters.status.length > 0 && `Status: ${filters.status.filter((x) => x !== 'Em Andamento (Atrasado)').join(', ')}`,
+    filtroCard && `Cartão: ${{ ok: 'sem pendência', alerta: 'com alerta', erro: 'erro de auditoria', atrasado: 'tarefa atrasada', semResp: 'sem responsável' }[filtroCard]}`,
+    filters.busca && `Busca: ${filters.busca}`,
+  ].filter(Boolean).join(' · ') || 'Todos os projetos'
+
+  // Conteúdo que abre embaixo da linha: tarefas do projeto no ClickUp
+  const renderTarefas = (p) => {
+    const tarefasAll = tarefasMap[p.ID_Projeto] || []
+    const tarefas = tarefasAll.filter(t => filtroTarefas.some(f => t.status === TAREFA_STATUS_MAP[f]))
+    const loadingT = loadingTarefas[p.ID_Projeto]
+    return (
+      <div onClick={(e) => e.stopPropagation()}>
+                            {loadingT ? (
+                              <div style={{ padding: '16px 20px', color: T.text2, fontSize: 12 }}>Carregando tarefas...</div>
+                            ) : tarefasAll.length === 0 ? (
+                              <div style={{ padding: '16px 20px', color: T.text3, fontSize: 12 }}>Nenhuma tarefa encontrada no ClickUp.</div>
+                            ) : (
+                              <div style={{ overflowX: 'auto' }}>
+                                <div style={{ display: 'flex', gap: 6, padding: '10px 14px', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+                                  {TAREFA_FILTROS.map(f => {
+                                    const active = filtroTarefas.includes(f.key)
+                                    return (
+                                    <button key={f.key} type="button" onClick={() => {
+                                      setFiltroTarefas(prev => {
+                                        const novo = prev.includes(f.key) ? prev.filter(k => k !== f.key) : [...prev, f.key]
+                                        return novo.length === 0 ? [f.key] : novo
+                                      })
+                                    }}
+                                      style={{
+                                        padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                                        border: active ? '1.5px solid #7C3AED' : `1.5px solid ${T.border}`,
+                                        background: active ? '#7C3AED' : 'transparent',
+                                        color: active ? '#fff' : T.text2,
+                                      }}>
+                                      {f.label}
+                                    </button>
+                                    )
+                                  })}
+                                </div>
+                                {tarefas.length === 0 ? (
+                                  <div style={{ padding: '4px 20px 16px', color: T.text3, fontSize: 12 }}>
+                                    Nenhuma tarefa em "{TAREFA_FILTROS.filter(f => filtroTarefas.includes(f.key)).map(f => f.label).join(', ')}".
+                                  </div>
+                                ) : (
+                                <div style={{ padding: '4px 14px 8px' }}>
+                                  <ListaPadrao idTela="gestao-projetos-tarefas" titulo={'Tarefas: ' + p.Nome} nomeArquivo="Tarefas_do_projeto" linhas={tarefas} colunas={colunasTarefas}
+                                    chaveLinha={(t) => t.id} alturaMax="360px" busca={(t) => [t.nome, (t.responsaveis || []).join(' ')].join(' ')} textoBusca="Buscar tarefa ou responsável"
+                                    chips={[{ chave: 'st', rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
+                                    agrupar={[{ rotulo: 'Status', get: (t) => t.status || 'Sem status' }]}
+                                    cards={(ls) => [{ rotulo: 'Tarefas no filtro', valor: ls.length }, { rotulo: 'Vencidas', valor: ls.filter((t) => t.vencido).length, tom: ls.some((t) => t.vencido) ? 'critico' : undefined, filtro: (t) => t.vencido }]} />
+                                </div>
+                                )}
+                                <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'flex-end' }}>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }}
+                                    style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    Ir para Planejamento Financeiro →
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+      </div>
+    )
+  }
+
+
 
   return (
     <div className="space-y-5 fade-in" onClick={() => setPopup(null)}>
