@@ -1,5 +1,7 @@
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
+import { BotaoPar } from '../components/tabelaPar/ui'
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import { ArrowPathIcon, UsersIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
@@ -56,6 +58,16 @@ export default function TerceirizadosDashboard() {
     </button>
   )
 
+  const colunasLimites = [
+    { chave: 'nome', titulo: 'Projeto', largura: 360, fixa: true, valor: (p) => p.nome || '', render: (p) => <b title="Abrir os terceirizados deste projeto">{p.nome}</b> },
+    { chave: 'setor', titulo: 'Setor', largura: 130, valor: (p) => p.setor || '' },
+    { chave: 'itens', titulo: 'Itens', largura: 90, alinhar: 'right', valor: (p) => p.itens || 0 },
+    { chave: 'contratado', titulo: 'Contratado', largura: 150, alinhar: 'right', valor: (p) => p.contratado || 0, render: (p) => <b>{formatBRL(p.contratado)}</b>, exportar: (p) => formatBRL(p.contratado) },
+    { chave: 'perc', titulo: '% do contrato', largura: 140, alinhar: 'right', valor: (p) => p.perc || 0, render: (p) => <b style={{ color: p.faixa === 'acima' ? '#DC2626' : '#B45309' }}>{p.perc.toFixed(1)}%</b>, exportar: (p) => p.perc.toFixed(1) + '%' },
+    { chave: 'faixa', titulo: 'Faixa', largura: 170, valor: (p) => (p.faixa === 'acima' ? 'Acima do limite' : 'Faixa amarela'),
+      render: (p) => <span style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: p.faixa === 'acima' ? '#FEE2E2' : '#FEF3C7', color: p.faixa === 'acima' ? '#DC2626' : '#92400E' }}>{p.faixa === 'acima' ? 'Acima do limite' : 'Faixa amarela'}</span> },
+  ]
+
   return (
     <div style={{ padding: '28px 32px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 8 }}>
@@ -66,9 +78,7 @@ export default function TerceirizadosDashboard() {
           </div>
           <p style={{ margin: 0, fontSize: 13, color: T.text2 }}>Clique em um número para abrir a lista de terceirizados já filtrada. Fonte: ClickUp (status e prazo) e OPP (valor pago).</p>
         </div>
-        <button onClick={carregar} style={{ padding: '9px 16px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar
-        </button>
+        <BotaoPar onClick={carregar} icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>Atualizar</BotaoPar>
       </div>
 
       {loading ? (
@@ -129,35 +139,18 @@ export default function TerceirizadosDashboard() {
                 {' '}{contagemFaixa.acima} projetos acima do limite, {contagemFaixa.amarela} na faixa amarela{setorSel ? ` · mostrando só ${setorSel}` : ''}.
               </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ background: T.cardAlt }}>
-                    {['Projeto', 'Setor', 'Itens', 'Contratado', '% do contrato', 'Faixa'].map(h => (
-                      <th key={h} style={{ padding: '10px 14px', fontSize: 11, fontWeight: 700, color: T.text2, textAlign: ['Contratado', '% do contrato'].includes(h) ? 'right' : 'left', textTransform: 'uppercase', borderBottom: `1px solid ${T.border}` }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {limitesVisiveis.length === 0 && <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center', color: T.text2, fontSize: 13 }}>Nenhum projeto acima de {FAIXA_AMARELA_PERC}% do contrato.</td></tr>}
-                  {limitesVisiveis.map(p => (
-                    <tr key={p.idProjeto} style={{ borderTop: `1px solid ${T.border}` }}>
-                      <td style={{ padding: '10px 14px', fontSize: 13, fontWeight: 700, color: T.text1 }}>
-                        <Link to={`/terceirizados?projeto=${encodeURIComponent(p.idProjeto)}`} style={{ color: 'inherit', textDecoration: 'none' }} title="Abrir os terceirizados deste projeto">{p.nome}</Link>
-                      </td>
-                      <td style={{ padding: '10px 14px', fontSize: 12, color: T.text2 }}>{p.setor}</td>
-                      <td style={{ padding: '10px 14px', fontSize: 12, color: T.text2 }}>{p.itens}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: 13, fontWeight: 700 }}>{formatBRL(p.contratado)}</td>
-                      <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: 13, fontWeight: 800, color: p.faixa === 'acima' ? '#DC2626' : '#B45309' }}>{p.perc.toFixed(1)}%</td>
-                      <td style={{ padding: '10px 14px' }}>
-                        <span style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: p.faixa === 'acima' ? '#FEE2E2' : '#FEF3C7', color: p.faixa === 'acima' ? '#DC2626' : '#92400E' }}>
-                          {p.faixa === 'acima' ? 'Acima do limite' : 'Faixa amarela'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ padding: 14 }}>
+              <ListaPadrao idTela="terceirizados-limites" titulo="Terceirizados contratados contra o contrato do projeto" nomeArquivo="Terceirizados_limite_do_contrato" linhas={limitesVisiveis} colunas={colunasLimites}
+                chaveLinha={(p) => p.idProjeto} onLinhaClick={(p) => navigate('/terceirizados?projeto=' + encodeURIComponent(p.idProjeto))}
+                vazio={'Nenhum projeto acima de ' + FAIXA_AMARELA_PERC + '% do contrato.'} busca={(p) => p.nome} textoBusca="Buscar projeto" setorGet={(p) => p.setor}
+                chips={[{ chave: 'faixa', rotulo: 'Faixa', get: (p) => (p.faixa === 'acima' ? 'Acima do limite' : 'Faixa amarela'), valores: ['Acima do limite', 'Faixa amarela'] }]}
+                agrupar={[{ rotulo: 'Setor', get: (p) => p.setor || 'Sem setor' }]}
+                cards={(ls) => [
+                  { rotulo: 'Projetos no filtro', valor: ls.length },
+                  { rotulo: 'Acima do limite', valor: ls.filter((p) => p.faixa === 'acima').length, tom: ls.some((p) => p.faixa === 'acima') ? 'critico' : undefined, filtro: (p) => p.faixa === 'acima' },
+                  { rotulo: 'Faixa amarela', valor: ls.filter((p) => p.faixa !== 'acima').length, tom: ls.some((p) => p.faixa !== 'acima') ? 'atencao' : undefined, filtro: (p) => p.faixa !== 'acima' },
+                  { rotulo: 'Contratado', valor: formatBRL(ls.reduce((a, p) => a + (p.contratado || 0), 0)) },
+                ]} />
             </div>
           </div>
         </>

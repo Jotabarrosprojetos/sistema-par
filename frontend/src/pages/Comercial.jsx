@@ -1,7 +1,8 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { toast } from "react-hot-toast"
-import { ArrowPathIcon, XMarkIcon, BuildingOffice2Icon, BanknotesIcon, FolderIcon, ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline"
-import * as XLSX from "xlsx"
+import { ArrowPathIcon, XMarkIcon, BuildingOffice2Icon, BanknotesIcon, FolderIcon } from "@heroicons/react/24/outline"
+import ListaPadrao from "../components/tabelaPar/ListaPadrao"
+import { BotaoPar } from "../components/tabelaPar/ui"
 import { mascararDocumento } from "../utils/mascaraDocumento"
 import api from "../utils/api"
 import { useAuth } from "../contexts/AuthContext"
@@ -39,9 +40,7 @@ export default function Comercial() {
   const [detalheLoading, setDetalheLoading] = useState(false)
 
   // Clientes filters
-  const [busca, setBusca] = useState("")
   const [filtroSituacao, setFiltroSituacao] = useState("Ativo")
-  const [filtroTipo, setFiltroTipo] = useState("")
 
   const padraoAplicado = useRef(false)
 
@@ -73,56 +72,23 @@ export default function Comercial() {
     finally { setSyncLoading(false) }
   }
 
-  const tiposCadastro = useMemo(() => [...new Set(clientes.map(c => c.tipo_cadastro).filter(Boolean))].sort(), [clientes])
-
   const clientesFiltrados = useMemo(() => clientes.filter(c => {
-    const q = busca.toLowerCase()
-    const matchBusca = !q || (c.razao_cliente || "").toLowerCase().includes(q) || (c.fantasia_cliente || "").toLowerCase().includes(q) || (c.cidade_cliente || "").toLowerCase().includes(q)
     const matchSituacao = !filtroSituacao || c.situacao_cliente === filtroSituacao
-    const matchTipo = !filtroTipo || c.tipo_cadastro === filtroTipo
-    return matchBusca && matchSituacao && matchTipo
-  }), [clientes, busca, filtroSituacao, filtroTipo])
+    return matchSituacao
+  }), [clientes, filtroSituacao])
 
-  const hasClienteFilters = busca || filtroSituacao || filtroTipo
-
-  function linhasExport() {
-    return clientesFiltrados.map(c => ({
-      "Razão social": c.razao_cliente || "",
-      "Fantasia": c.fantasia_cliente || "",
-      "CNPJ/CPF": mascararDocumento(c.cnpj_cliente || c.cpf_cliente),
-      "Tipo": c.tipo_cadastro || "",
-      "Situação": c.situacao_cliente || "",
-      "Cidade/UF": [c.cidade_cliente, c.uf_cliente].filter(Boolean).join("/"),
-    }))
-  }
-
-  function descricaoFiltro() {
-    return [filtroSituacao && `Situação: ${filtroSituacao}`, filtroTipo && `Tipo: ${filtroTipo}`, busca && `Busca: ${busca}`].filter(Boolean).join(" · ") || "sem filtro"
-  }
-
-  function exportarExcel() {
-    const ws = XLSX.utils.json_to_sheet(linhasExport())
-    ws["!cols"] = [40, 30, 20, 16, 12, 24].map(wch => ({ wch }))
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, "Fornecedores e clientes")
-    XLSX.writeFile(wb, `Fornecedores_e_clientes_OPP_${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.xlsx`)
-  }
-
-  function exportarPdf() {
-    const dados = linhasExport()
-    const cols = Object.keys(dados[0] || { "Razão social": "" })
-    const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    const linhas = dados.map(d => `<tr>${cols.map(c => `<td>${esc(d[c])}</td>`).join("")}</tr>`).join("")
-    const w = window.open("", "_blank")
-    if (!w) { toast.error("O navegador bloqueou a janela. Libere pop-ups para este site."); return }
-    w.document.write(`<html><head><meta charset="utf-8"><title>Fornecedores e clientes (OPP)</title><style>
-      body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#0F172A}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:#475569}
-      table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 5px;text-align:left}th{background:#F1F5F9}@page{size:A4 landscape;margin:10mm}</style></head><body>
-      <h1>Fornecedores e clientes (OPP)</h1><p>${esc(descricaoFiltro())} · ${dados.length} registros · CPF mascarado · ${new Date().toLocaleDateString("pt-BR")}</p>
-      <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${linhas}</tbody></table>
-      <script>window.onload=function(){window.print()}<\/script></body></html>`)
-    w.document.close()
-  }
+  const colunas = [
+    { chave: "razao", titulo: "Razão social", largura: 300, fixa: true, valor: (c) => c.razao_cliente || "", render: (c) => <b>{c.razao_cliente || "—"}</b> },
+    { chave: "fantasia", titulo: "Fantasia", largura: 220, valor: (c) => c.fantasia_cliente || "" },
+    { chave: "doc", titulo: "CNPJ/CPF", largura: 170, valor: (c) => mascararDocumento(c.cnpj_cliente || c.cpf_cliente) || "" },
+    { chave: "tipo", titulo: "Tipo", largura: 130, valor: (c) => c.tipo_cadastro || "" },
+    { chave: "sit", titulo: "Situação", largura: 110, valor: (c) => c.situacao_cliente || "",
+      render: (c) => <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: c.situacao_cliente === "Ativo" ? "#DCFCE7" : "#F1F5F9", color: c.situacao_cliente === "Ativo" ? "#15803D" : "#64748B" }}>{c.situacao_cliente || "—"}</span> },
+    { chave: "contato", titulo: "Contato", largura: 240, valor: (c) => c.contato_cliente || c.email_cliente || "",
+      render: (c) => <><div>{c.contato_cliente || c.email_cliente || "—"}</div>{(c.fone_cliente || c.celular_cliente) && <div style={{ fontSize: 11, color: "#94A3B8" }}>{c.fone_cliente || c.celular_cliente}</div>}</>,
+      exportar: (c) => [c.contato_cliente || c.email_cliente, c.fone_cliente || c.celular_cliente].filter(Boolean).join(" · ") },
+    { chave: "cidade", titulo: "Cidade/UF", largura: 190, valor: (c) => [c.cidade_cliente, c.uf_cliente].filter(Boolean).join("/") },
+  ]
 
   async function abrirDetalhe(cliente) {
     setClienteSelecionado(cliente)
@@ -169,12 +135,6 @@ export default function Comercial() {
           <p style={{ margin: "6px 0 0", fontSize: 13, color: "#64748B" }}>Cadastro do OPP. As demandas de terceirização estão em Comercial &gt; Terceirizados.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={exportarExcel} disabled={!clientesFiltrados.length} style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-          <ArrowDownTrayIcon style={{ width: 16, height: 16 }} /> Excel
-        </button>
-        <button onClick={exportarPdf} disabled={!clientesFiltrados.length} style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-          <PrinterIcon style={{ width: 16, height: 16 }} /> PDF
-        </button>
         <button onClick={syncOPP} disabled={syncLoading} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 10, border: "1px solid #E2E8F0", background: "#fff", color: "#475569", fontWeight: 700, fontSize: 13, cursor: syncLoading ? "wait" : "pointer" }}>
           <ArrowPathIcon style={{ width: 16, height: 16, animation: syncLoading ? "spin 1s linear infinite" : "none" }} />
           {syncLoading ? "Sincronizando..." : "Sync OPP"}
@@ -185,76 +145,23 @@ export default function Comercial() {
       {/* CLIENTES TAB */}
       {(
         <>
-          {/* Search & Filters */}
-          <div style={{ background: "#fff", borderRadius: 14, padding: "16px 20px", border: "1px solid #E2E8F0", marginBottom: 16 }}>
-            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-              <div style={{ flex: 1, position: "relative" }}>
-                <svg style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", width: 15, height: 15, color: "#94A3B8" }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, fantasia ou cidade..." style={{ width: "100%", padding: "9px 12px 9px 34px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 13, color: "#0F172A", fontFamily: "inherit", outline: "none", background: "#F8FAFC", boxSizing: "border-box" }} />
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#94A3B8", marginRight: 2 }}>SITUACAO:</span>
-              <Chip label="Todos" active={!filtroSituacao} onClick={() => setFiltroSituacao("")} />
-              <Chip label="Ativo" active={filtroSituacao === "Ativo"} onClick={() => setFiltroSituacao(filtroSituacao === "Ativo" ? "" : "Ativo")} />
-              <Chip label="Inativo" active={filtroSituacao === "Inativo"} onClick={() => setFiltroSituacao(filtroSituacao === "Inativo" ? "" : "Inativo")} />
-              {tiposCadastro.length > 0 && (
-                <>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#94A3B8", marginLeft: 8, marginRight: 2 }}>TIPO:</span>
-                  {tiposCadastro.map(t => <Chip key={t} label={t} active={filtroTipo === t} onClick={() => setFiltroTipo(filtroTipo === t ? "" : t)} />)}
-                </>
-              )}
-              {hasClienteFilters && (
-                <button onClick={() => { setBusca(""); setFiltroSituacao(""); setFiltroTipo("") }} style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: "#DC2626", background: "none", border: "none", cursor: "pointer" }}>✕ Limpar</button>
-              )}
-              <span style={{ marginLeft: "auto", fontSize: 12, color: "#94A3B8", fontWeight: 600 }}>{clientesFiltrados.length} de {clientes.length}</span>
-            </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+            <span style={{ fontSize: 11, fontWeight: 800, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.06em" }}>Situação</span>
+            <Chip label="Todos" active={!filtroSituacao} onClick={() => setFiltroSituacao("")} />
+            <Chip label="Ativo" active={filtroSituacao === "Ativo"} onClick={() => setFiltroSituacao("Ativo")} />
+            <Chip label="Inativo" active={filtroSituacao === "Inativo"} onClick={() => setFiltroSituacao("Inativo")} />
           </div>
-
-          <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #E2E8F0", overflow: "hidden" }}>
-            {loading ? (
-              <div style={{ padding: 48, textAlign: "center", color: "#94A3B8" }}>Carregando clientes do OPP...</div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr style={{ background: "#F8FAFC" }}>
-                      {["Razão social", "Fantasia", "Tipo", "Situação", "Contato", "Cidade/UF"].map(h => (
-                        <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clientesFiltrados.length === 0 ? (
-                      <tr><td colSpan={6} style={{ padding: "48px 0", textAlign: "center", color: "#94A3B8" }}>Nenhum cliente encontrado</td></tr>
-                    ) : clientesFiltrados.slice(0, 100).map((c, i) => (
-                      <tr key={i} onClick={() => abrirDetalhe(c)}
-                        tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDetalhe(c) } }}
-                        style={{ borderTop: "1px solid #F1F5F9", cursor: "pointer", transition: "background 0.12s", outline: "none" }}
-                        onMouseEnter={e => e.currentTarget.style.background = "#F8FAFC"}
-                        onMouseLeave={e => e.currentTarget.style.background = ""}
-                        onFocus={e => e.currentTarget.style.background = "#F8FAFC"}
-                        onBlur={e => e.currentTarget.style.background = ""}>
-                        <td style={{ padding: "12px 16px", fontSize: 13, fontWeight: 700, color: "#0F172A" }}>{c.razao_cliente || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#334155" }}>{c.fantasia_cliente || "—"}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569" }}>{c.tipo_cadastro || "—"}</td>
-                        <td style={{ padding: "12px 16px" }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: c.situacao_cliente === "Ativo" ? "#DCFCE7" : "#F1F5F9", color: c.situacao_cliente === "Ativo" ? "#15803D" : "#64748B" }}>{c.situacao_cliente || "—"}</span>
-                        </td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569" }}>
-                          <div>{c.contato_cliente || c.email_cliente || "—"}</div>
-                          {(c.fone_cliente || c.celular_cliente) && <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 2 }}>{c.fone_cliente || c.celular_cliente}</div>}
-                        </td>
-                        <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569" }}>{[c.cidade_cliente, c.uf_cliente].filter(Boolean).join("/") || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {clientesFiltrados.length > 100 && <div style={{ padding: "12px 20px", fontSize: 12, color: "#94A3B8" }}>Exibindo 100 de {clientesFiltrados.length} clientes</div>}
-              </div>
-            )}
-          </div>
+          <ListaPadrao idTela="fornecedores-clientes" titulo="Fornecedores e clientes (OPP)" nomeArquivo="Fornecedores_e_clientes_OPP" linhas={clientesFiltrados} colunas={colunas}
+            chaveLinha={(c) => c.id_cliente || c.cnpj_cliente || c.cpf_cliente || c.razao_cliente} onLinhaClick={abrirDetalhe} carregando={loading} vazio="Nenhum cliente encontrado"
+            busca={(c) => [c.razao_cliente, c.fantasia_cliente, c.cidade_cliente].join(" ")} textoBusca="Buscar por nome, fantasia ou cidade"
+            selecoes={[{ chave: "uf", rotulo: "UF", get: (c) => c.uf_cliente }]}
+            chips={[{ chave: "tipo", rotulo: "Tipo", get: (c) => c.tipo_cadastro }]}
+            agrupar={[{ rotulo: "Tipo", get: (c) => c.tipo_cadastro || "Sem tipo" }, { rotulo: "UF", get: (c) => c.uf_cliente || "Sem UF" }]}
+            cards={(ls) => [
+              { rotulo: "Cadastros no filtro", valor: ls.length, sub: "de " + clientes.length },
+              { rotulo: "Ativos", valor: ls.filter((c) => c.situacao_cliente === "Ativo").length, tom: "ok", filtro: (c) => c.situacao_cliente === "Ativo" },
+              { rotulo: "Inativos", valor: ls.filter((c) => c.situacao_cliente !== "Ativo").length, filtro: (c) => c.situacao_cliente !== "Ativo" },
+            ]} />
         </>
       )}
 

@@ -1,11 +1,35 @@
 ﻿import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import api from '../utils/api'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
 
 const SETORES = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
 
 const fmt = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0)
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
+
+const selo = (txt, bg, cor) => <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, whiteSpace: 'nowrap', background: bg, color: cor }}>{txt}</span>
+const colunasLanc = (tituloParte, parte) => [
+  { chave: 'desc', titulo: 'Descrição', largura: 340, fixa: true, valor: (x) => x.descricao || x.Descricao || '' },
+  { chave: 'valor', titulo: 'Valor', largura: 150, alinhar: 'right', valor: (x) => Number(x.valor ?? x.Valor) || 0, render: (x) => <b>{fmt(x.valor ?? x.Valor)}</b>, exportar: (x) => fmt(x.valor ?? x.Valor) },
+  { chave: 'venc', titulo: 'Vencimento', largura: 130, valor: (x) => x.vencimento || x.Data_Vencimento || '' },
+  { chave: 'sit', titulo: 'Situação', largura: 130, valor: (x) => x.situacao || x.Situacao || '',
+    render: (x) => { const v = x.situacao || x.Situacao; return v ? selo(v, v === 'Liquidado' ? '#DCFCE7' : '#FEF9C3', v === 'Liquidado' ? '#15803D' : '#92400E') : '—' } },
+  { chave: 'parte', titulo: tituloParte, largura: 240, valor: (x) => parte(x) },
+]
+const concl = (m) => ['Concluida', 'Concluída', 'Concluido', 'Realizada', 'Realizado'].some((s) => (m.statusFisico || '').includes(s))
+const colunasMedicoes = [
+  { chave: 'med', titulo: 'Medição', largura: 240, fixa: true, valor: (m) => m.descricao || m.etapa || 'Medição ' + (m._i + 1), render: (m) => <b>{m.descricao || m.etapa || 'Medição ' + (m._i + 1)}</b> },
+  { chave: 'prev', titulo: 'Data prevista', largura: 130, valor: (m) => m.dataPrevista || m.dataPrevisaoPlanejada || '' },
+  { chave: 'vplan', titulo: 'Valor planejado', largura: 150, alinhar: 'right', valor: (m) => parseFloat(m.valor || m.valorPlanejado || 0) || 0, render: (m) => <b style={{ color: '#7C3AED' }}>{fmt(m.valor || m.valorPlanejado)}</b>, exportar: (m) => fmt(m.valor || m.valorPlanejado) },
+  { chave: 'vreal', titulo: 'Valor realizado', largura: 150, alinhar: 'right', valor: (m) => Number(m.valorRealizado) || 0, render: (m) => (m.valorRealizado > 0 ? <b style={{ color: '#15803D' }}>{fmt(m.valorRealizado)}</b> : '—'), exportar: (m) => (m.valorRealizado > 0 ? fmt(m.valorRealizado) : '') },
+  { chave: 'fis', titulo: 'Físico', largura: 140, valor: (m) => m.statusFisico || 'Não iniciado',
+    render: (m) => selo(m.statusFisico || 'Não iniciado', concl(m) ? '#DCFCE7' : m.statusFisico === 'Cancelada' ? '#F1F5F9' : '#EFF6FF', concl(m) ? '#15803D' : m.statusFisico === 'Cancelada' ? '#64748B' : '#2563EB') },
+  { chave: 'fin', titulo: 'Financeiro', largura: 140, valor: (m) => m.statusFinanceiro || 'Pendente',
+    render: (m) => { const r = m.statusFinanceiro === 'Recebido' || m.statusFinanceiro === 'Liquidado'; return selo(m.statusFinanceiro || 'Pendente', r ? '#DCFCE7' : m.statusFinanceiro === 'NF Emitida' ? '#EFF6FF' : '#F1F5F9', r ? '#15803D' : m.statusFinanceiro === 'NF Emitida' ? '#2563EB' : '#64748B') } },
+  { chave: 'sit', titulo: 'Situação', largura: 130, valor: (m) => (m.atrasoDias > 0 ? m.atrasoDias + 'd atraso' : concl(m) ? 'Concluída' : 'Em dia'),
+    render: (m) => <b style={{ color: m.atrasoDias > 0 ? '#DC2626' : concl(m) ? '#15803D' : '#64748B' }}>{m.atrasoDias > 0 ? m.atrasoDias + 'd atraso' : concl(m) ? 'Concluída' : 'Em dia'}</b> },
+]
 
 function DesvioTag({ value, inv = false }) {
   if (value === null || value === undefined) return <span style={{ color: '#94A3B8', fontSize: 12 }}>—</span>
@@ -237,47 +261,23 @@ export default function Acompanhamento() {
           {extrato.receitas?.length > 0 && (
             <>
               <div style={{ padding: '10px 24px 4px', fontSize: 11, fontWeight: 700, color: '#15803D', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Receitas ({extrato.receitas.length})</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr style={{ background: '#F0FDF4' }}>{['Descrição','Valor','Vencimento','Situação','Cliente'].map(h => <th key={h} style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {extrato.receitas.map((r, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F172A' }}>{r.descricao || r.Descricao || '—'}</td>
-                      <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 700, color: '#15803D' }}>{fmt(r.valor ?? r.Valor)}</td>
-                      <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748B' }}>{r.vencimento || r.Data_Vencimento || '—'}</td>
-                      <td style={{ padding: '10px 16px' }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: (r.situacao || r.Situacao) === 'Liquidado' ? '#DCFCE7' : '#FEF9C3', color: (r.situacao || r.Situacao) === 'Liquidado' ? '#15803D' : '#92400E' }}>
-                          {r.situacao || r.Situacao || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 16px', fontSize: 12, color: '#475569' }}>{r.cliente || r.Nome_Cliente || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div style={{ padding: 12 }}>
+                <ListaPadrao idTela="acompanhamento-receitas" titulo={'Receitas do projeto'} nomeArquivo="Acompanhamento_receitas" linhas={extrato.receitas.map((x, i) => ({ ...x, _k: i }))} colunas={colunasLanc('Cliente', (r) => r.cliente || r.Nome_Cliente || '')}
+                  chaveLinha={(x) => x._k} alturaMax="360px" busca={(x) => [x.descricao, x.Descricao, x.cliente, x.Nome_Cliente].join(' ')} textoBusca="Buscar descrição ou cliente"
+                  chips={[{ chave: 'sit', rotulo: 'Situação', get: (x) => x.situacao || x.Situacao || 'Sem situação' }]}
+                  cards={(ls) => [{ rotulo: 'Receitas no filtro', valor: ls.length }, { rotulo: 'Valor', valor: fmt(ls.reduce((a, x) => a + (Number(x.valor ?? x.Valor) || 0), 0)), tom: 'ok' }]} />
+              </div>
             </>
           )}
           {extrato.despesas?.length > 0 && (
             <>
               <div style={{ padding: '10px 24px 4px', fontSize: 11, fontWeight: 700, color: '#DC2626', textTransform: 'uppercase', letterSpacing: '0.06em', borderTop: '1px solid #F1F5F9' }}>Despesas ({extrato.despesas.length})</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr style={{ background: '#FEF2F2' }}>{['Descrição','Valor','Vencimento','Situação','Fornecedor'].map(h => <th key={h} style={{ padding: '8px 16px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {extrato.despesas.map((d, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F172A' }}>{d.descricao || d.Descricao || '—'}</td>
-                      <td style={{ padding: '10px 16px', fontSize: 13, fontWeight: 700, color: '#DC2626' }}>{fmt(d.valor ?? d.Valor)}</td>
-                      <td style={{ padding: '10px 16px', fontSize: 12, color: '#64748B' }}>{d.vencimento || d.Data_Vencimento || '—'}</td>
-                      <td style={{ padding: '10px 16px' }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: (d.situacao || d.Situacao) === 'Liquidado' ? '#DCFCE7' : '#FEF9C3', color: (d.situacao || d.Situacao) === 'Liquidado' ? '#15803D' : '#92400E' }}>
-                          {d.situacao || d.Situacao || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 16px', fontSize: 12, color: '#475569' }}>{d.cliente || d.Nome_Cliente || d.fornecedor || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div style={{ padding: 12 }}>
+                <ListaPadrao idTela="acompanhamento-despesas" titulo={'Despesas do projeto'} nomeArquivo="Acompanhamento_despesas" linhas={extrato.despesas.map((x, i) => ({ ...x, _k: i }))} colunas={colunasLanc('Fornecedor', (d) => d.cliente || d.Nome_Cliente || d.fornecedor || '')}
+                  chaveLinha={(x) => x._k} alturaMax="360px" busca={(x) => [x.descricao, x.Descricao, x.cliente, x.Nome_Cliente, x.fornecedor].join(' ')} textoBusca="Buscar descrição ou fornecedor"
+                  chips={[{ chave: 'sit', rotulo: 'Situação', get: (x) => x.situacao || x.Situacao || 'Sem situação' }]}
+                  cards={(ls) => [{ rotulo: 'Despesas no filtro', valor: ls.length }, { rotulo: 'Valor', valor: fmt(ls.reduce((a, x) => a + (Number(x.valor ?? x.Valor) || 0), 0)), tom: 'critico' }]} />
+              </div>
             </>
           )}
           {!extrato.receitas?.length && !extrato.despesas?.length && (
@@ -346,47 +346,16 @@ export default function Acompanhamento() {
                   Total planejado: <strong style={{ color: '#7C3AED' }}>{fmt(comparativo.medicoes.reduce((s, m) => s + parseFloat(m.valor || m.valorPlanejado || 0), 0))}</strong>
                 </div>
               </div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ background: '#F8FAFC' }}>
-                      {['Medição', 'Dt. Prevista', 'Valor Plan.', 'Valor Real.', 'Físico', 'Financeiro', 'Situação'].map(h => (
-                        <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comparativo.medicoes.map((m, i) => {
-                      const isConcluida = ['Concluida','Concluída','Concluido','Realizada','Realizado'].some(s => (m.statusFisico||'').includes(s))
-                      const isRecebido = m.statusFinanceiro === 'Recebido' || m.statusFinanceiro === 'Liquidado'
-                      const atrasado = m.atrasoDias > 0
-                      return (
-                        <tr key={i} style={{ borderTop: '1px solid #F1F5F9', background: atrasado ? '#FFFBEB' : '#fff' }}>
-                          <td style={{ padding: '12px 16px', fontSize: 13, fontWeight: 600, color: '#0F172A', maxWidth: 220 }}>{m.descricao || m.etapa || `Medição ${i+1}`}</td>
-                          <td style={{ padding: '12px 16px', fontSize: 12, color: '#64748B', whiteSpace: 'nowrap' }}>{m.dataPrevista || m.dataPrevisaoPlanejada || '—'}</td>
-                          <td style={{ padding: '12px 16px', fontSize: 13, fontWeight: 700, color: '#7C3AED' }}>{fmt(m.valor || m.valorPlanejado)}</td>
-                          <td style={{ padding: '12px 16px', fontSize: 13, fontWeight: 700, color: m.valorRealizado > 0 ? '#15803D' : '#CBD5E1' }}>{m.valorRealizado > 0 ? fmt(m.valorRealizado) : '—'}</td>
-                          <td style={{ padding: '12px 16px' }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, whiteSpace: 'nowrap',
-                              background: isConcluida ? '#DCFCE7' : m.statusFisico === 'Cancelada' ? '#F1F5F9' : '#EFF6FF',
-                              color: isConcluida ? '#15803D' : m.statusFisico === 'Cancelada' ? '#64748B' : '#2563EB',
-                            }}>{m.statusFisico || 'Não iniciado'}</span>
-                          </td>
-                          <td style={{ padding: '12px 16px' }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, whiteSpace: 'nowrap',
-                              background: isRecebido ? '#DCFCE7' : m.statusFinanceiro === 'NF Emitida' ? '#EFF6FF' : '#F1F5F9',
-                              color: isRecebido ? '#15803D' : m.statusFinanceiro === 'NF Emitida' ? '#2563EB' : '#64748B',
-                            }}>{m.statusFinanceiro || 'Pendente'}</span>
-                          </td>
-                          <td style={{ padding: '12px 16px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
-                            color: atrasado ? '#DC2626' : isConcluida ? '#15803D' : '#64748B' }}>
-                            {atrasado ? `${m.atrasoDias}d atraso` : isConcluida ? 'Concluída' : 'Em dia'}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+              <div style={{ padding: 12 }}>
+                <ListaPadrao idTela="acompanhamento-medicoes" titulo="Medições, planejado e realizado" nomeArquivo="Acompanhamento_medicoes" linhas={comparativo.medicoes.map((m, i) => ({ ...m, _i: i }))} colunas={colunasMedicoes}
+                  chaveLinha={(m) => m._i} alturaMax="420px" estiloLinha={(m) => (m.atrasoDias > 0 ? { background: 'rgba(217,119,6,0.07)' } : undefined)}
+                  chips={[{ chave: 'fis', rotulo: 'Físico', get: (m) => m.statusFisico || 'Não iniciado' }, { chave: 'fin', rotulo: 'Financeiro', get: (m) => m.statusFinanceiro || 'Pendente' }]}
+                  cards={(ls) => [
+                    { rotulo: 'Medições no filtro', valor: ls.length },
+                    { rotulo: 'Atrasadas', valor: ls.filter((m) => m.atrasoDias > 0).length, tom: ls.some((m) => m.atrasoDias > 0) ? 'critico' : undefined, filtro: (m) => m.atrasoDias > 0 },
+                    { rotulo: 'Valor planejado', valor: fmt(ls.reduce((a, m) => a + (parseFloat(m.valor || m.valorPlanejado || 0) || 0), 0)) },
+                    { rotulo: 'Valor realizado', valor: fmt(ls.reduce((a, m) => a + (Number(m.valorRealizado) || 0), 0)), tom: 'ok' },
+                  ]} />
               </div>
             </div>
           )}

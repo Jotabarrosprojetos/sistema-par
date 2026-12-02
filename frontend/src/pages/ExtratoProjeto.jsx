@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import ExtratoLista from "../components/Planejamento/ExtratoLista"
+import ListaPadrao from "../components/tabelaPar/ListaPadrao"
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
@@ -64,6 +65,31 @@ function BarOC({ contratado, budget, entregue }) {
   )
 }
 
+const seloSit = (v) => <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: v === 'Liquidado' ? '#DCFCE7' : '#FEF3C7', color: v === 'Liquidado' ? '#15803D' : '#92400E' }}>{v || '—'}</span>
+const COLUNAS_LANC = [
+  { chave: 'desc', titulo: 'Descrição', largura: 340, fixa: true, valor: (l) => l.Descricao || '' },
+  { chave: 'prof', titulo: 'Profissional', largura: 200, valor: (l) => l.Profissional || '' },
+  { chave: 'valor', titulo: 'Valor', largura: 140, alinhar: 'right', valor: (l) => Number(l.Valor) || 0, render: (l) => <b>{fmt(l.Valor)}</b>, exportar: (l) => fmt(l.Valor) },
+  { chave: 'venc', titulo: 'Vencimento', largura: 130, valor: (l) => l.Data_Vencimento || '' },
+  { chave: 'sit', titulo: 'Situação', largura: 130, valor: (l) => l.Situacao || '', render: (l) => seloSit(l.Situacao) },
+]
+const COLUNAS_PVE = [
+  { chave: 'cat', titulo: 'Categoria', largura: 200, fixa: true, valor: (d) => d.categoria || '' },
+  { chave: 'desc', titulo: 'Descrição', largura: 340, valor: (d) => d.descricao || '' },
+  { chave: 'valor', titulo: 'Valor', largura: 140, alinhar: 'right', valor: (d) => Number(d.valor) || 0, render: (d) => <b>{fmt(d.valor)}</b>, exportar: (d) => fmt(d.valor) },
+  { chave: 'data', titulo: 'Data', largura: 120, valor: (d) => d.data || '' },
+  { chave: 'sit', titulo: 'Situação', largura: 130, valor: (d) => d.situacao || '', render: (d) => seloSit(d.situacao) },
+]
+const COLUNAS_OC = [
+  { chave: 'forn', titulo: 'Fornecedor', largura: 260, fixa: true, valor: (o) => o.fornecedor || '', render: (o) => <b>{o.fornecedor || '—'}</b> },
+  { chave: 'serv', titulo: 'Serviço', largura: 300, valor: (o) => o.servico || '' },
+  { chave: 'oc', titulo: 'O.C.', largura: 120, valor: (o) => o.oc || '' },
+  { chave: 'valor', titulo: 'Valor', largura: 140, alinhar: 'right', valor: (o) => Number(o.valor) || 0, render: (o) => <b>{fmt(o.valor)}</b>, exportar: (o) => fmt(o.valor) },
+  { chave: 'st', titulo: 'Status no ClickUp', largura: 220, valor: (o) => o.statusClickUp || '',
+    render: (o) => <><span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#E0E7FF', color: '#3730A3' }}>{o.statusClickUp || '—'}</span>{o.etapaClickUp && <span style={{ fontSize: 10, color: '#94A3B8', marginLeft: 6 }}>{o.etapaClickUp}</span>}</>,
+    exportar: (o) => [o.statusClickUp, o.etapaClickUp].filter(Boolean).join(' · ') },
+]
+
 function CategoriaRow({ label, nivel, total, lista, cor, c }) {
   const [open, setOpen] = useState(false)
   return (
@@ -76,33 +102,11 @@ function CategoriaRow({ label, nivel, total, lista, cor, c }) {
         {lista.length > 0 && <span style={{ fontSize: 11, color: c.textFaint }}>{open ? "▲" : "▼"} {lista.length} lançamentos</span>}
       </div>
       {open && lista.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ background: c.surface2 }}>
-                {["Descrição", "Profissional", "Valor", "Vencimento", "Situação"].map(h => (
-                  <th key={h} style={{ padding: "7px 12px", fontSize: 10, fontWeight: 700, color: c.textFaint, textAlign: "left", textTransform: "uppercase" }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((l, i) => (
-                <tr key={i} style={{ borderTop: `1px solid ${c.borderSoft}` }}>
-                  <td style={{ padding: "8px 12px", fontSize: 12, color: c.text }}>{l.Descricao || "—"}</td>
-                  <td style={{ padding: "8px 12px", fontSize: 11, color: "#7C3AED", fontWeight: 700 }}>{l.Profissional || "—"}</td>
-                  <td style={{ padding: "8px 12px", fontSize: 12, fontWeight: 700, color: c.text }}>{fmt(l.Valor)}</td>
-                  <td style={{ padding: "8px 12px", fontSize: 11, color: c.textFaint }}>{l.Data_Vencimento || "—"}</td>
-                  <td style={{ padding: "8px 12px" }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 5,
-                      background: l.Situacao === "Liquidado" ? "#14532D" : "#78350F",
-                      color:      l.Situacao === "Liquidado" ? "#4ADE80" : "#FCD34D" }}>
-                      {l.Situacao || "—"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ padding: 12 }}>
+          <ListaPadrao idTela="extrato-lancamentos" titulo={label} nomeArquivo="Extrato_lancamentos" linhas={lista.map((l, i) => ({ ...l, _k: i }))} colunas={COLUNAS_LANC}
+            chaveLinha={(l) => l._k} alturaMax="360px" busca={(l) => [l.Descricao, l.Profissional].join(' ')} textoBusca="Buscar descrição ou profissional"
+            chips={[{ chave: 'sit', rotulo: 'Situação', get: (l) => l.Situacao || 'Sem situação' }]}
+            cards={(ls) => [{ rotulo: 'Lançamentos no filtro', valor: ls.length }, { rotulo: 'Valor', valor: fmt(ls.reduce((a, l) => a + (Number(l.Valor) || 0), 0)) }]} />
         </div>
       )}
     </div>
@@ -162,33 +166,12 @@ function PvECard({ grupo, c }) {
         {detalhes.length > 0 && <span style={{ fontSize: 11, color: c.textFaint, marginLeft: 4 }}>{open ? '▲' : '▼'} {detalhes.length}</span>}
       </div>
       {open && (
-        <div style={{ overflowX: 'auto', borderTop: `1px solid ${c.border}` }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: c.surface2 }}>
-                {['Categoria', 'Descrição', 'Valor', 'Data', 'Situação'].map(h => (
-                  <th key={h} style={{ padding: '6px 12px', fontSize: 10, fontWeight: 700, color: c.textFaint, textAlign: 'left', textTransform: 'uppercase' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {detalhes.map((d, i) => (
-                <tr key={i} style={{ borderTop: `1px solid ${c.borderSoft}` }}>
-                  <td style={{ padding: '7px 12px', fontSize: 11, fontWeight: 600, color: '#A78BFA' }}>{d.categoria || '—'}</td>
-                  <td style={{ padding: '7px 12px', fontSize: 12, color: c.text }}>{d.descricao || '—'}</td>
-                  <td style={{ padding: '7px 12px', fontSize: 12, fontWeight: 700, color: c.text }}>{fmt(d.valor)}</td>
-                  <td style={{ padding: '7px 12px', fontSize: 11, color: c.textFaint }}>{d.data || '—'}</td>
-                  <td style={{ padding: '7px 12px' }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 5,
-                      background: d.situacao === 'Liquidado' ? '#14532D' : '#78350F',
-                      color:      d.situacao === 'Liquidado' ? '#4ADE80'  : '#FCD34D' }}>
-                      {d.situacao || '—'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ padding: 12, borderTop: `1px solid ${c.border}` }}>
+          <ListaPadrao idTela="extrato-pve-detalhes" titulo="Planejado e realizado, detalhes" nomeArquivo="Extrato_planejado_realizado" linhas={detalhes.map((d, i) => ({ ...d, _k: i }))} colunas={COLUNAS_PVE}
+            chaveLinha={(d) => d._k} alturaMax="360px" busca={(d) => [d.categoria, d.descricao].join(' ')} textoBusca="Buscar categoria ou descrição"
+            selecoes={[{ chave: 'cat', rotulo: 'Categoria', get: (d) => d.categoria }]}
+            chips={[{ chave: 'sit', rotulo: 'Situação', get: (d) => d.situacao || 'Sem situação' }]}
+            cards={(ls) => [{ rotulo: 'Lançamentos no filtro', valor: ls.length }, { rotulo: 'Valor', valor: fmt(ls.reduce((a, d) => a + (Number(d.valor) || 0), 0)) }]} />
         </div>
       )}
     </div>
@@ -431,31 +414,11 @@ export default function ExtratoProjeto() {
                   <KpiCard c={c} label="O.C.s Contratadas" value={fmt(proj.ocs.contratado)} style={proj.ocs.percBudget > 100 ? "bad" : proj.ocs.percBudget > 80 ? "warn" : "ok"} sub={`${fmtN(proj.ocs.percBudget)}% do previsto`} />
                   <KpiCard c={c} label="Pendente Entrega" value={fmt(proj.ocs.pendente)} style={proj.ocs.pendente > 0 ? "warn" : "ok"} />
                 </div>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                      <tr style={{ background: c.surface2 }}>
-                        {["Fornecedor", "Serviço", "O.C.", "Valor", "Status no ClickUp"].map(h => (
-                          <th key={h} style={{ padding: "9px 14px", textAlign: "left", fontSize: 10, fontWeight: 700, color: c.textFaint, textTransform: "uppercase" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {proj.ocs.lista.map((oc, i) => (
-                        <tr key={i} style={{ borderTop: `1px solid ${c.borderSoft}` }}>
-                          <td style={{ padding: "10px 14px", fontSize: 13, fontWeight: 600, color: c.text }}>{oc.fornecedor || "—"}</td>
-                          <td style={{ padding: "10px 14px", fontSize: 12, color: c.textMuted }}>{oc.servico || "—"}</td>
-                          <td style={{ padding: "10px 14px", fontSize: 12, fontWeight: 700, color: "#A78BFA" }}>{oc.oc}</td>
-                          <td style={{ padding: "10px 14px", fontSize: 13, fontWeight: 700, color: c.text }}>{fmt(oc.valor)}</td>
-                          <td style={{ padding: "10px 14px" }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: "#1E1B4B", color: "#A5B4FC" }}>{oc.statusClickUp || "—"}</span>
-                            {oc.etapaClickUp && <span style={{ fontSize: 10, color: c.textFaint, marginLeft: 6 }}>{oc.etapaClickUp}</span>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ListaPadrao idTela="extrato-ocs" titulo="O.C.s do projeto" nomeArquivo="Extrato_OCs" linhas={proj.ocs.lista.map((o, i) => ({ ...o, _k: i }))} colunas={COLUNAS_OC}
+                  chaveLinha={(o) => o._k} alturaMax="360px" busca={(o) => [o.fornecedor, o.servico, o.oc].join(' ')} textoBusca="Buscar fornecedor, serviço ou O.C."
+                  selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (o) => o.fornecedor }]}
+                  chips={[{ chave: 'st', rotulo: 'Status no ClickUp', get: (o) => o.statusClickUp || 'Sem status' }]}
+                  cards={(ls) => [{ rotulo: 'O.C.s no filtro', valor: ls.length }, { rotulo: 'Valor', valor: fmt(ls.reduce((a, o) => a + (Number(o.valor) || 0), 0)) }]} />
               </>
             )}
           </div>
