@@ -1,3 +1,4 @@
+import ListaPadrao from "../components/tabelaPar/ListaPadrao"
 import { useState, useEffect } from "react"
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -239,6 +240,16 @@ export default function DashboardFinanceiro() {
 
   const { kpis, receitaMensal, fluxoCaixa90, aging, rentabilidade, setores } = dados
 
+  const colunasRent = [
+    { chave: "nome", titulo: "Projeto", largura: 320, fixa: true, valor: (r) => r.nome || "", render: (r) => <b>{r.nome}</b> },
+    { chave: "setor", titulo: "Setor", largura: 130, valor: (r) => r.setor || "" },
+    { chave: "contrato", titulo: "Contrato", largura: 150, alinhar: "right", valor: (r) => r.valorContrato || 0, render: (r) => <b>{fmtR(r.valorContrato)}</b>, exportar: (r) => fmtR(r.valorContrato) },
+    { chave: "lucro", titulo: "Lucro estimado", largura: 150, alinhar: "right", valor: (r) => r.lucroEstimado || 0, render: (r) => fmtR(r.lucroEstimado), exportar: (r) => fmtR(r.lucroEstimado) },
+    { chave: "margem", titulo: "Margem", largura: 110, alinhar: "right", valor: (r) => r.margemPerc || 0, render: (r) => <b style={{ color: r.margemPerc >= 23 ? "#16A34A" : "#DC2626" }}>{fmtN(r.margemPerc)}%</b>, exportar: (r) => fmtN(r.margemPerc) + "%" },
+    { chave: "recebido", titulo: "Recebido", largura: 150, alinhar: "right", valor: (r) => r.recebido || 0, render: (r) => fmtR(r.recebido), exportar: (r) => fmtR(r.recebido) },
+    { chave: "perc", titulo: "% recebido", largura: 150, alinhar: "right", valor: (r) => r.percRecebido || 0, render: (r) => fmtN(r.percRecebido) + "%", exportar: (r) => fmtN(r.percRecebido) + "%" },
+  ]
+
   return (
     <div style={{ paddingBottom: 60 }}>
       {/* Header */}
@@ -404,44 +415,16 @@ export default function DashboardFinanceiro() {
 
       {/* Rentabilidade por projeto */}
       <Secao titulo={`Rentabilidade por Projeto (${rentabilidade.length} projetos aprovados)`} T={T}>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-            <thead>
-              <tr style={{ background: T.cardAlt }}>
-                {["Projeto", "Setor", "Contrato", "Lucro Est.", "Margem", "Recebido", "% Rec."].map(h => (
-                  <th key={h} style={{ padding: "8px 12px", textAlign: "left", fontWeight: 700, color: T.text2, fontSize: 11, textTransform: "uppercase", borderBottom: `1px solid ${T.border}`, whiteSpace: "nowrap" }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rentabilidade.map((r, i) => {
-                const margemOk = r.margemPerc >= 23
-                return (
-                  <tr key={r.id} style={{ borderBottom: `1px solid ${T.border}`, background: i % 2 === 0 ? "transparent" : T.cardAlt }}>
-                    <td style={{ padding: "9px 12px", color: T.text1, fontWeight: 600, maxWidth: 280 }}>
-                      <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nome}</div>
-                    </td>
-                    <td style={{ padding: "9px 12px" }}>
-                      <span style={{ fontSize: 10, fontWeight: 700, color: "#7C3AED", background: "#EDE9FE", padding: "2px 8px", borderRadius: 20 }}>{r.setor}</span>
-                    </td>
-                    <td style={{ padding: "9px 12px", color: T.text1, fontWeight: 600, whiteSpace: "nowrap" }}>{fmtR(r.valorContrato)}</td>
-                    <td style={{ padding: "9px 12px", color: T.text1, whiteSpace: "nowrap" }}>{fmtR(r.lucroEstimado)}</td>
-                    <td style={{ padding: "9px 12px", fontWeight: 700, color: margemOk ? "#16A34A" : "#DC2626", whiteSpace: "nowrap" }}>{fmtN(r.margemPerc)}%</td>
-                    <td style={{ padding: "9px 12px", color: T.text1, whiteSpace: "nowrap" }}>{fmtR(r.recebido)}</td>
-                    <td style={{ padding: "9px 12px", whiteSpace: "nowrap" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ width: 60, height: 6, background: T.grid, borderRadius: 99 }}>
-                          <div style={{ height: "100%", width: `${Math.min(r.percRecebido, 100)}%`, background: "#7C3AED", borderRadius: 99 }} />
-                        </div>
-                        <span style={{ color: T.text2 }}>{fmtN(r.percRecebido)}%</span>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ListaPadrao idTela="dashboard-financeiro-rentabilidade" titulo="Rentabilidade por projeto" nomeArquivo="Rentabilidade_por_projeto" linhas={rentabilidade} colunas={colunasRent}
+          chaveLinha={(r) => r.id} busca={(r) => r.nome} textoBusca="Buscar projeto" setorGet={(r) => r.setor}
+          agrupar={[{ rotulo: "Setor", get: (r) => r.setor || "Sem setor" }]}
+          cards={(ls) => [
+            { rotulo: "Projetos no filtro", valor: ls.length },
+            { rotulo: "Contratos", valor: fmtR(ls.reduce((a, r) => a + (r.valorContrato || 0), 0)) },
+            { rotulo: "Lucro estimado", valor: fmtR(ls.reduce((a, r) => a + (r.lucroEstimado || 0), 0)) },
+            { rotulo: "Recebido", valor: fmtR(ls.reduce((a, r) => a + (r.recebido || 0), 0)), tom: "ok" },
+            { rotulo: "Margem abaixo de 23%", valor: ls.filter((r) => r.margemPerc < 23).length, tom: ls.some((r) => r.margemPerc < 23) ? "critico" : undefined, filtro: (r) => r.margemPerc < 23 },
+          ]} />
       </Secao>
     </div>
   )

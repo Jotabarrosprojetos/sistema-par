@@ -1,13 +1,14 @@
 ﻿import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
-import { PlusIcon, TrashIcon, ArrowPathIcon, UsersIcon, DocumentIcon, LinkIcon, XMarkIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
-import * as XLSX from 'xlsx'
+import { PlusIcon, TrashIcon, ArrowPathIcon, UsersIcon, DocumentIcon, LinkIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { valoresDaLinha, ehConcluidoEPago, ehCancelado, linkTarefaClickUp, nomeResponsavel, somarLinhas } from '../utils/terceirizadosRegras'
 import { FILTROS_PAINEL, setorNormalizado } from '../utils/terceirizadosPainel'
 import api from '../utils/api'
 import { formatDate, formatBRL, parseBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
+import { BotaoPar } from '../components/tabelaPar/ui'
 import { useTheme } from '../contexts/ThemeContext'
 import { parseDinheiro } from '../utils/dinheiro'
 
@@ -61,30 +62,6 @@ function getEtapaKey(etapa) {
 
 const SETORES_PAR = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo', 'Sem setor']
 
-function linhasParaExportar(linhas) {
-  return linhas.map(t => {
-    const v = valoresDaLinha(t)
-    return {
-      'Projeto': t.nomeProjeto || '',
-      'Cliente': t.Cliente || '',
-      'Fornecedor': t.Fornecedor || '',
-      'Responsável': nomeResponsavel(t.Responsavel),
-      'Serviço': t.Descricao_Servico || t.Servico || '',
-      'Vencimento': formatDate(t.Data_Vencimento) === '—' ? '' : formatDate(t.Data_Vencimento),
-      'Valor contratado': v.contratado,
-      'Valor pago': v.pago,
-      'Saldo': v.saldo,
-      'Setor': t.Setor || '',
-      'Status (ClickUp)': t.Status_ClickUp || '',
-      'Tarefa no ClickUp': linkTarefaClickUp(t),
-    }
-  })
-}
-
-function escaparHtml(x) {
-  return String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
 export default function Terceirizados() {
   const { isDark } = useTheme()
   const T = {
@@ -108,8 +85,6 @@ export default function Terceirizados() {
   const filtroProjetoUrl = params.get('projeto') || ''
   const [filtroSetor, setFiltroSetor] = useState(() => params.get('setor') || '')
   const [filtroStatus, setFiltroStatus] = useState('ativos')
-  const [filtroFornecedor, setFiltroFornecedor] = useState('')
-  const [filtroCliente, setFiltroCliente] = useState('')
   const [filtroVencimentoDe, setFiltroVencimentoDe] = useState('')
   const [filtroVencimentoAte, setFiltroVencimentoAte] = useState('')
   const [filtroEtapa, setFiltroEtapa] = useState('')
@@ -169,20 +144,10 @@ export default function Terceirizados() {
     return grupos
   }, [terceirizadosVisiveis])
 
-  const fornecedoresUnicos = useMemo(() =>
-    [...new Set(terceirizadosVisiveis.filter(t => t.Fornecedor).map(t => t.Fornecedor))].sort(),
-    [terceirizadosVisiveis])
-
-  const clientesUnicos = useMemo(() =>
-    [...new Set(terceirizadosVisiveis.filter(t => t.Cliente).map(t => t.Cliente))].sort(),
-    [terceirizadosVisiveis])
-
   const tercFiltrados = useMemo(() => terceirizadosVisiveis.filter(t => {
     if (filtroSetor && setorNormalizado(t).toLowerCase() !== filtroSetor.toLowerCase()) return false
     if (filtroProjetoUrl && t.ID_Projeto !== filtroProjetoUrl) return false
     if (filtroPainel && !FILTROS_PAINEL[filtroPainel].vale(t, new Date())) return false
-    if (filtroFornecedor && t.Fornecedor !== filtroFornecedor) return false
-    if (filtroCliente && t.Cliente !== filtroCliente) return false
     // Vindo do dashboard, a lista usa as mesmas regras do painel (que não olha o status derivado do Par): sem o filtro "Contratos ativos"
     if (filtroStatus === 'ativos' && !filtroPainel && !filtroProjetoUrl && (t.Status === 'Solicitado' || t.Status === 'Cancelado')) return false
     if (filtroStatus === 'solicitado' && t.Status !== 'Solicitado') return false
@@ -193,49 +158,13 @@ export default function Terceirizados() {
     if (filtroStatusClickUp && (t.Status_ClickUp || '').toLowerCase() !== filtroStatusClickUp.toLowerCase()) return false
     if (!mostrarConcluidosPagos && ehConcluidoEPago(t)) return false
     return true
-  }), [terceirizadosVisiveis, filtroPainel, filtroProjetoUrl, filtroSetor, filtroFornecedor, filtroCliente, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp, mostrarConcluidosPagos])
+  }), [terceirizadosVisiveis, filtroPainel, filtroProjetoUrl, filtroSetor, filtroStatus, filtroVencimentoDe, filtroVencimentoAte, filtroEtapa, filtroStatusClickUp, mostrarConcluidosPagos])
 
   const qtdConcluidosPagosOcultos = useMemo(() =>
     mostrarConcluidosPagos ? 0 : terceirizadosVisiveis.filter(ehConcluidoEPago).length,
     [terceirizadosVisiveis, mostrarConcluidosPagos])
 
   const totais = useMemo(() => somarLinhas(tercFiltrados), [tercFiltrados])
-
-  function exportarExcel() {
-    const dados = linhasParaExportar(tercFiltrados)
-    const total = {
-      'Projeto': 'TOTAL (filtrado)', 'Cliente': '', 'Fornecedor': '', 'Responsável': '', 'Serviço': '', 'Vencimento': '',
-      'Valor contratado': totais.contratado, 'Valor pago': totais.pago, 'Saldo': totais.saldo,
-      'Setor': '', 'Status (ClickUp)': '', 'Tarefa no ClickUp': '',
-    }
-    const ws = XLSX.utils.json_to_sheet([...dados, total])
-    ws['!cols'] = [30, 26, 26, 20, 40, 12, 16, 16, 16, 14, 24, 40].map(wch => ({ wch }))
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Terceirizados')
-    XLSX.writeFile(wb, `Terceirizados_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`)
-  }
-
-  function exportarPdf() {
-    const dados = linhasParaExportar(tercFiltrados)
-    const cols = Object.keys(dados[0] || { Projeto: '' })
-    const fmt = (c, v) => (typeof v === 'number' ? formatBRL(v) : escaparHtml(v))
-    const linhas = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${fmt(c, d[c])}</td>`).join('')}</tr>`).join('')
-    const filtros = [
-      filtroSetor && `Setor: ${filtroSetor}`, filtroFornecedor && `Fornecedor: ${filtroFornecedor}`, filtroCliente && `Cliente: ${filtroCliente}`,
-      filtroStatusClickUp && `Status: ${filtroStatusClickUp}`, !mostrarConcluidosPagos && 'sem concluídos e pagos',
-    ].filter(Boolean).join(' · ') || 'sem filtro'
-    const w = window.open('', '_blank')
-    if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-    w.document.write(`<html><head><meta charset="utf-8"><title>Terceirizados</title><style>
-      body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#0F172A}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:#475569}
-      table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 5px;text-align:left}th{background:#F1F5F9}td.n{text-align:right;white-space:nowrap}
-      tfoot td{font-weight:700;background:#F1F5F9}@page{size:A4 landscape;margin:10mm}</style></head><body>
-      <h1>Serviços terceirizados</h1><p>${escaparHtml(filtros)} · ${tercFiltrados.length} registros · ${new Date().toLocaleDateString('pt-BR')}</p>
-      <table><thead><tr>${cols.map(c => `<th>${escaparHtml(c)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>
-      <tfoot><tr><td colspan="6">TOTAL (filtrado)</td><td class="n">${formatBRL(totais.contratado)}</td><td class="n">${formatBRL(totais.pago)}</td><td class="n">${formatBRL(totais.saldo)}</td><td colspan="3"></td></tr></tfoot></table>
-      <script>window.onload=function(){window.print()}<\/script></body></html>`)
-    w.document.close()
-  }
 
   function selecionarEtapaStatus(etapaKey, status) {
     if (filtroEtapa === etapaKey && filtroStatusClickUp === status) {
@@ -257,7 +186,7 @@ export default function Terceirizados() {
 
   function limparFiltros() {
     setParams({})
-    setFiltroSetor(''); setFiltroFornecedor(''); setFiltroCliente('')
+    setFiltroSetor('')
     setFiltroVencimentoDe(''); setFiltroVencimentoAte('')
     setFiltroEtapa(''); setFiltroStatusClickUp('')
     setFiltroStatus('ativos')
@@ -268,8 +197,33 @@ export default function Terceirizados() {
     [terceirizadosVisiveis])
 
   const ativoEtapaBadge = filtroEtapa || filtroStatusClickUp
-  const temFiltroAtivo = filtroSetor || filtroFornecedor || filtroCliente || filtroVencimentoDe || filtroVencimentoAte || filtroStatusClickUp
-  const totalEhFiltrado = !!temFiltroAtivo || !!ativoEtapaBadge || filtroStatus !== '' || !mostrarConcluidosPagos
+  const temFiltroAtivo = filtroSetor || filtroVencimentoDe || filtroVencimentoAte || filtroStatusClickUp
+
+  const colunas = [
+    { chave: 'projeto', titulo: 'Projeto', largura: 260, fixa: true, valor: (t) => t.nomeProjeto || '',
+      render: (t) => { const cfg = ETAPAS.find((e) => e.key === getEtapaKey(t.Etapa_ClickUp)); return <>
+        <div style={{ fontWeight: 700 }} title={t.nomeProjeto}>{t.nomeProjeto || '—'}</div>
+        {cfg && <span style={{ display: 'inline-block', marginTop: 2, padding: '1px 7px', borderRadius: 20, fontSize: 10, fontWeight: 800, background: cfg.bg, color: cfg.color, border: '1px solid ' + cfg.border }}>{cfg.label === 'Execução & Pagamento' ? 'Execução' : cfg.label}</span>}
+      </> },
+      exportar: (t) => t.nomeProjeto || '' },
+    { chave: 'cliente', titulo: 'Cliente', largura: 190, valor: (t) => t.Cliente || '' },
+    { chave: 'fornecedor', titulo: 'Fornecedor', largura: 220, valor: (t) => t.Fornecedor || '',
+      render: (t) => <><div style={{ fontWeight: 700, color: '#00788A' }}>{t.Fornecedor || '—'}</div>{t.CNPJ_CPF && <div style={{ fontSize: 11, color: '#94A3B8' }}>{t.CNPJ_CPF}</div>}</> },
+    { chave: 'resp', titulo: 'Responsável', largura: 170, valor: (t) => nomeResponsavel(t.Responsavel) || '' },
+    { chave: 'servico', titulo: 'Serviço', largura: 260, valor: (t) => t.Descricao_Servico || t.Servico || '',
+      render: (t) => <><div title={t.Descricao_Servico}>{t.Descricao_Servico || t.Servico || '—'}</div>{t.Nr_Contrato && <div style={{ fontSize: 11, color: '#7C3AED', fontWeight: 600 }}>Nº {t.Nr_Contrato}</div>}</>,
+      exportar: (t) => [t.Descricao_Servico || t.Servico || '', t.Nr_Contrato ? 'Nº ' + t.Nr_Contrato : ''].filter(Boolean).join(' · ') },
+    { chave: 'venc', titulo: 'Vencimento', largura: 120, valor: (t) => t.Data_Vencimento || '', render: (t) => formatDate(t.Data_Vencimento) || '—', exportar: (t) => (formatDate(t.Data_Vencimento) === '—' ? '' : formatDate(t.Data_Vencimento)) },
+    { chave: 'contratado', titulo: 'Valor contratado', largura: 150, alinhar: 'right', valor: (t) => valoresDaLinha(t).contratado, render: (t) => { const v = valoresDaLinha(t).contratado; return v > 0 ? <b>{formatBRL(v)}</b> : '—' }, exportar: (t) => formatBRL(valoresDaLinha(t).contratado) },
+    { chave: 'pago', titulo: 'Valor pago', largura: 140, alinhar: 'right', valor: (t) => valoresDaLinha(t).pago, render: (t) => { const v = valoresDaLinha(t).pago; return v > 0 ? <b style={{ color: '#15803D' }}>{formatBRL(v)}</b> : '—' }, exportar: (t) => formatBRL(valoresDaLinha(t).pago) },
+    { chave: 'saldo', titulo: 'Saldo', largura: 140, alinhar: 'right', valor: (t) => valoresDaLinha(t).saldo, render: (t) => { const v = valoresDaLinha(t); return v.contratado > 0 ? <b style={{ color: v.saldo < 0 ? '#DC2626' : undefined }}>{formatBRL(v.saldo)}</b> : '—' }, exportar: (t) => formatBRL(valoresDaLinha(t).saldo) },
+    { chave: 'setor', titulo: 'Setor', largura: 130, valor: (t) => t.Setor || '' },
+    { chave: 'status', titulo: 'Status no ClickUp', largura: 180, valor: (t) => t.Status_ClickUp || '',
+      render: (t) => { const st = statusStyle(t.Status_ClickUp); return t.Status_ClickUp ? <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: st.bg, color: st.color, whiteSpace: 'nowrap' }}>{t.Status_ClickUp}</span> : '—' } },
+    { chave: 'tarefa', titulo: 'Tarefa no ClickUp', largura: 130, ordenavel: false, valor: (t) => linkTarefaClickUp(t) || '',
+      render: (t) => (linkTarefaClickUp(t) ? <a href={linkTarefaClickUp(t)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Abrir a tarefa no ClickUp" style={{ color: '#7C3AED', fontWeight: 700 }}>Abrir</a> : '—'),
+      exportar: (t) => linkTarefaClickUp(t) || '' },
+  ]
 
   return (
     <div style={{ padding: "28px 32px" }}>
@@ -281,27 +235,6 @@ export default function Terceirizados() {
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: T.text1 }}>Serviços Terceirizados</h1>
           </div>
           <p style={{ margin: 0, fontSize: 13, color: T.text2 }}>{tercFiltrados.length} registros</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button onClick={() => setMostrarConcluidosPagos(v => !v)} title="Concluídos no ClickUp e já pagos por inteiro ficam escondidos; com saldo, aparecem sempre"
-            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: mostrarConcluidosPagos ? '#ECFDF5' : T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-            {mostrarConcluidosPagos ? 'Ocultar concluídos e pagos' : `Mostrar concluídos e pagos${qtdConcluidosPagosOcultos ? ` (${qtdConcluidosPagosOcultos})` : ''}`}
-          </button>
-          <button onClick={exportarExcel} disabled={!tercFiltrados.length}
-            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-            <ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel
-          </button>
-          <button onClick={exportarPdf} disabled={!tercFiltrados.length}
-            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-            <PrinterIcon style={{ width: 15, height: 15 }} /> PDF
-          </button>
-          <button onClick={sincronizarClickUp} disabled={sincronizando} title="Busca no ClickUp responsável, fornecedor e status"
-            style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: sincronizando ? "wait" : "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-            <ArrowPathIcon style={{ width: 15, height: 15, animation: sincronizando ? "spin 1s linear infinite" : "none" }} /> {sincronizando ? "Sincronizando..." : "Sincronizar ClickUp"}
-          </button>
-          <button onClick={load} style={{ padding: "9px 16px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-            <ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar
-          </button>
         </div>
       </div>
 
@@ -404,27 +337,6 @@ export default function Terceirizados() {
           <option value="cancelado">Cancelados</option>
         </select>
 
-        {/* Fornecedor */}
-        <select value={filtroFornecedor} onChange={e => setFiltroFornecedor(e.target.value)}
-          style={{ ...inp, width: "auto", paddingRight: 32 }}>
-          <option value="">Fornecedor: Todos</option>
-          {fornecedoresUnicos.map(f => <option key={f} value={f}>{f}</option>)}
-        </select>
-
-        {/* Cliente */}
-        <select value={filtroCliente} onChange={e => setFiltroCliente(e.target.value)}
-          style={{ ...inp, width: "auto", paddingRight: 32 }}>
-          <option value="">Cliente: Todos</option>
-          {clientesUnicos.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-
-        {/* Setor */}
-        <select value={filtroSetor} onChange={e => setFiltroSetor(e.target.value)}
-          style={{ ...inp, width: "auto", paddingRight: 32 }}>
-          <option value="">Setor: Todos</option>
-          {SETORES_PAR.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-
         {/* Status ClickUp */}
         <select value={filtroStatusClickUp} onChange={e => { setFiltroStatusClickUp(e.target.value); setFiltroEtapa('') }}
           style={{ ...inp, width: "auto", paddingRight: 32 }}>
@@ -450,169 +362,25 @@ export default function Terceirizados() {
         )}
       </div>
 
-      {/* Tabela */}
-      {loading ? (
-        <div style={{ background: T.card, borderRadius: 12, border: `1px solid ${T.border}`, padding: 60, textAlign: "center" }}>
-          <LoadingSpinner text="Buscando terceirizados..." />
-        </div>
-      ) : (
-        <div style={{ background: T.card, borderRadius: 12, border: `1px solid ${T.border}`, overflow: "hidden" }}>
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
-              <thead>
-                <tr style={{ background: T.cardAlt }}>
-                  {[
-                    { h: "Projeto",         align: "left"   },
-                    { h: "Cliente",         align: "left"   },
-                    { h: "Fornecedor",      align: "left"   },
-                    { h: "Responsável",     align: "left"   },
-                    { h: "Serviço",         align: "left"   },
-                    { h: "Vencimento",      align: "center" },
-                    { h: "Valor Cont.",     align: "right"  },
-                    { h: "Valor pago",      align: "right"  },
-                    { h: "Saldo",           align: "right"  },
-                    { h: "Setor",           align: "center" },
-                    { h: "Status",          align: "center" },
-                    { h: "Tarefa",          align: "center" },
-                  ].map(({ h, align }) => (
-                    <th key={h} style={{ padding: "12px 14px", fontSize: 11, fontWeight: 700, color: T.text2, textAlign: align, letterSpacing: 0.5, textTransform: "uppercase", borderBottom: `1px solid ${T.border}` }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {tercFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={12} style={{ textAlign: "center", padding: 48, color: T.text2, fontSize: 13 }}>
-                      <UsersIcon style={{ width: 36, height: 36, margin: "0 auto 10px", opacity: 0.3 }} />
-                      <div>Nenhum registro encontrado</div>
-                    </td>
-                  </tr>
-                ) : tercFiltrados.map(t => {
-                  const { contratado: valorC, pago: valorL, saldo } = valoresDaLinha(t)
-                  const saldoNeg = saldo < 0
-                  // Só o status do ClickUp: o rótulo "Confirmado" era derivado pelo Par e não existe lá (decisão de 30/11).
-                  const sCUp = t.Status_ClickUp || ''
-                  const sSt = statusStyle(sCUp)
-                  const ek = getEtapaKey(t.Etapa_ClickUp)
-                  const etapaCfg = ETAPAS.find(e => e.key === ek)
-                  const setorMap = { arq: '#3B82F6', san: '#10B981', inf: '#F59E0B', adm: '#8B5CF6' }
-                  const setorColor = setorMap[Object.keys(setorMap).find(k => (t.Setor || '').toLowerCase().includes(k)) || ''] || '#94A3B8'
-                  return (
-                    <tr key={t.ID_Terceirizado || t.ID} style={{ borderBottom: `1px solid ${T.border}`, transition: "background 0.12s" }}
-                      onMouseEnter={e => e.currentTarget.style.background = isDark ? "#243048" : "#F8FAFC"}
-                      onMouseLeave={e => e.currentTarget.style.background = ""}>
-
-                      {/* Projeto */}
-                      <td style={{ padding: "11px 14px" }}>
-                        <div style={{ fontWeight: 700, fontSize: 13, color: T.text1, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }} title={t.nomeProjeto}>
-                          {t.nomeProjeto || <span style={{ color: "#CBD5E1" }}>—</span>}
-                        </div>
-                        {etapaCfg && (
-                          <span style={{ display: "inline-block", marginTop: 2, padding: "1px 7px", borderRadius: 20, fontSize: 10, fontWeight: 800, background: etapaCfg.bg, color: etapaCfg.color, border: `1px solid ${etapaCfg.border}` }}>
-                            {etapaCfg.label === 'Execução & Pagamento' ? 'Execução' : etapaCfg.label}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Cliente */}
-                      <td style={{ padding: "11px 14px", fontSize: 12, color: T.text1, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }} title={t.Cliente}>
-                        {t.Cliente || <span style={{ color: "#CBD5E1" }}>—</span>}
-                      </td>
-
-                      {/* Fornecedor */}
-                      <td style={{ padding: "11px 14px" }}>
-                        <div style={{ fontWeight: 700, fontSize: 13, color: "#00788A", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }} title={t.Fornecedor}>
-                          {t.Fornecedor || <span style={{ color: "#CBD5E1" }}>—</span>}
-                        </div>
-                        {t.CNPJ_CPF && <div style={{ fontSize: 11, color: "#94A3B8" }}>{t.CNPJ_CPF}</div>}
-                      </td>
-
-                      {/* Responsável */}
-                      <td style={{ padding: "11px 14px", fontSize: 12, color: T.text1, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }} title={nomeResponsavel(t.Responsavel)}>
-                        {nomeResponsavel(t.Responsavel) || <span style={{ color: "#CBD5E1" }}>—</span>}
-                      </td>
-
-                      {/* Serviço */}
-                      <td style={{ padding: "11px 14px", maxWidth: 220 }}>
-                        <div style={{ fontSize: 12, color: T.text1, overflow: "hidden", textOverflow: "ellipsis" }} title={t.Descricao_Servico}>
-                          {t.Descricao_Servico || t.Servico || <span style={{ color: "#CBD5E1" }}>—</span>}
-                        </div>
-                        {t.Nr_Contrato && <div style={{ fontSize: 11, color: "#7C3AED", fontWeight: 600, marginTop: 2 }}>Nº {t.Nr_Contrato}</div>}
-                      </td>
-
-                      {/* Vencimento */}
-                      <td style={{ padding: "11px 14px", textAlign: "center", fontSize: 12, color: T.text2 }}>
-                        {formatDate(t.Data_Vencimento) || "—"}
-                      </td>
-
-                      {/* Valor Contratado */}
-                      <td style={{ padding: "11px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: valorC > 0 ? T.text1 : T.text3 }}>
-                        {valorC > 0 ? formatBRL(valorC) : "—"}
-                      </td>
-
-                      {/* Valor Liquidado */}
-                      <td style={{ padding: "11px 14px", textAlign: "right", fontSize: 13, fontWeight: 700, color: valorL > 0 ? "#15803D" : "#CBD5E1" }}>
-                        {valorL > 0 ? formatBRL(valorL) : "—"}
-                      </td>
-
-                      {/* Saldo */}
-                      <td style={{ padding: "11px 14px", textAlign: "right" }}>
-                        {valorC > 0 ? (
-                          <span style={{ fontSize: 13, fontWeight: 800, color: saldoNeg ? "#DC2626" : T.text2 }}>
-                            {formatBRL(saldo)}
-                          </span>
-                        ) : <span style={{ color: "#CBD5E1" }}>—</span>}
-                      </td>
-
-                      {/* Setor */}
-                      <td style={{ padding: "11px 14px", textAlign: "center" }}>
-                        {t.Setor ? (
-                          <span style={{ fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 20, background: `${setorColor}18`, color: setorColor, border: `1px solid ${setorColor}40` }}>
-                            {t.Setor}
-                          </span>
-                        ) : <span style={{ color: "#CBD5E1" }}>—</span>}
-                      </td>
-
-                      {/* Status ClickUp */}
-                      <td style={{ padding: "11px 14px", textAlign: "center" }}>
-                        {sCUp ? (
-                          <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, background: sSt.bg, color: sSt.color, whiteSpace: 'nowrap' }}>
-                            {sCUp}
-                          </span>
-                        ) : <span style={{ color: "#CBD5E1" }}>—</span>}
-                      </td>
-
-                      {/* Doc */}
-                      <td style={{ padding: "11px 14px", textAlign: "center" }}>
-                        {linkTarefaClickUp(t) ? (
-                          <a href={linkTarefaClickUp(t)} target="_blank" rel="noopener noreferrer" title="Abrir a tarefa no ClickUp" style={{ color: "#7C3AED", display: "inline-flex", alignItems: "center" }}>
-                            <DocumentIcon style={{ width: 16, height: 16 }} />
-                          </a>
-                        ) : <span style={{ color: "#E2E8F0" }}>—</span>}
-                      </td>
-
-                    </tr>
-                  )
-                })}
-              </tbody>
-              {tercFiltrados.length > 0 && (
-                <tfoot>
-                  <tr style={{ background: T.cardAlt, borderTop: `2px solid ${T.border}` }}>
-                    <td colSpan={6} style={{ padding: "12px 14px", fontSize: 12, fontWeight: 800, color: T.text1 }}>
-                      {totalEhFiltrado ? 'Total (filtrado)' : 'Total'} · {totais.linhas} registros
-                      {totais.canceladosFora > 0 && <span style={{ fontWeight: 600, color: T.text2 }}> · {totais.canceladosFora} cancelado(s) fora da soma</span>}
-                    </td>
-                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: T.text1 }}>{formatBRL(totais.contratado)}</td>
-                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: "#15803D" }}>{formatBRL(totais.pago)}</td>
-                    <td style={{ padding: "12px 14px", textAlign: "right", fontSize: 13, fontWeight: 800, color: T.text1 }}>{formatBRL(totais.saldo)}</td>
-                    <td colSpan={3} />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
-        </div>
-      )}
+      <ListaPadrao idTela="terceirizados" titulo="Serviços terceirizados" nomeArquivo="Terceirizados" linhas={tercFiltrados} colunas={colunas}
+        chaveLinha={(t) => t.ID_Terceirizado || t.ID} carregando={loading} vazio="Nenhum registro encontrado"
+        busca={(t) => [t.nomeProjeto, t.Cliente, t.Fornecedor, nomeResponsavel(t.Responsavel), t.Descricao_Servico, t.Servico, t.Nr_Contrato].join(' ')} textoBusca="Buscar projeto, fornecedor ou serviço"
+        selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (t) => t.Fornecedor }, { chave: 'cli', rotulo: 'Cliente', get: (t) => t.Cliente }, { chave: 'resp', rotulo: 'Responsável', get: (t) => nomeResponsavel(t.Responsavel) }]}
+        setorGet={(t) => setorNormalizado(t)}
+        agrupar={[{ rotulo: 'Cliente', get: (t) => t.Cliente || 'Sem cliente' }, { rotulo: 'Setor', get: (t) => setorNormalizado(t) || 'Sem setor' }, { rotulo: 'Fornecedor', get: (t) => t.Fornecedor || 'Sem fornecedor' }]}
+        acoesExtras={<>
+          <BotaoPar onClick={() => setMostrarConcluidosPagos((v) => !v)} title="Concluídos no ClickUp e já pagos por inteiro ficam escondidos; com saldo, aparecem sempre">
+            {mostrarConcluidosPagos ? 'Ocultar concluídos e pagos' : 'Mostrar concluídos e pagos' + (qtdConcluidosPagosOcultos ? ' (' + qtdConcluidosPagosOcultos + ')' : '')}
+          </BotaoPar>
+          <BotaoPar onClick={sincronizarClickUp} disabled={sincronizando} title="Busca no ClickUp responsável, fornecedor e status" icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>{sincronizando ? 'Sincronizando...' : 'Sincronizar ClickUp'}</BotaoPar>
+          <BotaoPar onClick={load} icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>Atualizar</BotaoPar>
+        </>}
+        cards={(ls) => { const tt = somarLinhas(ls); return [
+          { rotulo: 'Registros no filtro', valor: tt.linhas, sub: tt.canceladosFora > 0 ? tt.canceladosFora + ' cancelado(s) fora da soma' : undefined },
+          { rotulo: 'Valor contratado', valor: formatBRL(tt.contratado) },
+          { rotulo: 'Valor pago', valor: formatBRL(tt.pago), tom: 'ok' },
+          { rotulo: 'Saldo', valor: formatBRL(tt.saldo), tom: tt.saldo < 0 ? 'critico' : undefined },
+        ] }} />
 
       {showModal && (
         <TerceirizadoModal item={editItem} projetos={projetos} onClose={() => setShowModal(false)} onSaved={load} />
