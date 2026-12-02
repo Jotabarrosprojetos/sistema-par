@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { reais, dataBR, somaCentavos } from '../utils/reuniaoFormat'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
 
 // Pagamentos da semana (Beto, 01/12/2026): quem tem a permissão de encaminhar marca o que vai para a aprovação; todos os envolvidos
 // veem as listas a que têm direito. A decisão e o documento final estão em ListaPagamento.jsx.
@@ -65,6 +66,27 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
     } finally { enviando.current = false; setOcupado(false) }
   }
 
+  const colunasCand = [
+    { chave: 'marca', titulo: 'Marcar', largura: 80, ordenavel: false, semExportar: true, fixa: true,
+      render: (t) => <input type="checkbox" aria-label="Marcar pagamento" checked={!!marcados[t.id]} onClick={(e) => e.stopPropagation()} onChange={(e) => setMarcados((m) => ({ ...m, [t.id]: e.target.checked }))} /> },
+    { chave: 'venc', titulo: 'Vencimento', largura: 190, valor: (t) => t.vencimento || '',
+      render: (t) => <>{dataBR(t.vencimento)}{t.diasAtraso ? <span style={{ color: '#A4262C', fontSize: 11 }}> ({t.diasAtraso}d atraso)</span> : null}</>,
+      exportar: (t) => dataBR(t.vencimento) + (t.diasAtraso ? ' (' + t.diasAtraso + 'd atraso)' : '') },
+    { chave: 'parte', titulo: 'Fornecedor', largura: 260, fixa: true, valor: (t) => t.parte || '', render: (t) => <b>{t.parte}</b> },
+    { chave: 'desc', titulo: 'Descrição', largura: 380, valor: (t) => [t.descricao, t.observacao].filter(Boolean).join(' · '),
+      render: (t) => <>{[t.descricao, t.observacao].filter(Boolean).join(' · ')}{cand?.avisos?.[t.id] ? <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '#A4262C' : '#8A5A00' }}>{cand.avisos[t.id].texto}</span> : null}</> ,
+      exportar: (t) => [t.descricao, t.observacao].filter(Boolean).join(' · ') },
+    { chave: 'aberto', titulo: 'Valor em aberto', largura: 150, alinhar: 'right', valor: (t) => t.aberto || 0, render: (t) => <b>{reais(t.aberto)}</b>, exportar: (t) => reais(t.aberto) },
+  ]
+  const colunasListas = [
+    { chave: 'periodo', titulo: 'Período', largura: 220, fixa: true, valor: (l) => l.periodo.de, render: (l) => dataBR(l.periodo.de) + ' a ' + dataBR(l.periodo.ate), exportar: (l) => dataBR(l.periodo.de) + ' a ' + dataBR(l.periodo.ate) },
+    { chave: 'criada', titulo: 'Criada por', largura: 200, valor: (l) => l.criadaPor || '' },
+    { chave: 'status', titulo: 'Status', largura: 200, valor: (l) => l.status || '', render: (l) => <b>{l.status}</b> },
+    { chave: 'itens', titulo: 'Itens', largura: 90, alinhar: 'right', valor: (l) => l.qtdItens || 0 },
+    { chave: 'aprov', titulo: 'Aprovado', largura: 160, alinhar: 'right', valor: (l) => l.totais.aprovadoCentavos || 0, render: (l) => <b>{reais(l.totais.aprovadoCentavos)}</b>, exportar: (l) => reais(l.totais.aprovadoCentavos) },
+    { chave: 'abrir', titulo: 'Abrir', largura: 90, ordenavel: false, semExportar: true, render: (l) => <Link to={'/pagamentos/' + l.id} onClick={(e) => e.stopPropagation()} style={{ color: '#5B4B8A', fontWeight: 700 }}>Abrir</Link> },
+  ]
+
   const botao = (ativo) => ({ padding: '7px 14px', borderRadius: 8, border: `1.5px solid ${ativo ? '#7C3AED' : c.borda}`, background: ativo ? '#EDE9FE' : c.card, color: ativo ? '#7C3AED' : c.texto, fontWeight: 700, fontSize: 12, cursor: 'pointer' })
   const perm = dados?.permissoes || {}
 
@@ -93,26 +115,15 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
                 <button onClick={() => setMarcados(Object.fromEntries(cand.pagar.noPeriodo.map((t) => [t.id, true])))} style={botao()}>Marcar tudo do período</button>
                 <button onClick={() => setMarcados({})} style={botao()}>Limpar marcas</button>
               </div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead><tr style={{ textAlign: 'left', color: c.fraco }}><th /><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px' }}>Descrição</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Em aberto</th></tr></thead>
-                  <tbody>
-                    {todos.map((t) => (
-                      <tr key={t.id} style={{ borderTop: `1px solid ${c.borda}`, color: c.texto }}>
-                        <td style={{ padding: '6px 8px' }}><input type="checkbox" checked={!!marcados[t.id]} onChange={(e) => setMarcados((m) => ({ ...m, [t.id]: e.target.checked }))} /></td>
-                        <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{dataBR(t.vencimento)}{t.diasAtraso ? <span style={{ color: c.ruim, fontSize: 11 }}> ({t.diasAtraso}d atraso)</span> : null}</td>
-                        <td style={{ padding: '6px 8px', fontWeight: 700 }}>{t.parte}</td>
-                        <td style={{ padding: '6px 8px', color: c.suave }}>
-                          {[t.descricao, t.observacao].filter(Boolean).join(' · ')}
-                          {cand.avisos?.[t.id] && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '#B91C1C' : '#B45309' }}>{cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '' : '↺ '}{cand.avisos[t.id].texto}</div>}
-                        </td>
-                        <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800 }}>{reais(t.aberto)}</td>
-                      </tr>
-                    ))}
-                    {todos.length === 0 && <tr><td colSpan={5} style={{ padding: 12, color: c.suave }}>Nada em aberto neste período.</td></tr>}
-                  </tbody>
-                </table>
-              </div>
+              <ListaPadrao idTela="pagamentos-candidatos" titulo="Pagamentos em aberto no OPP" nomeArquivo="Pagamentos_em_aberto" linhas={todos} colunas={colunasCand}
+                chaveLinha={(t) => t.id} vazio="Nada em aberto neste período." alturaMax="420px" busca={(t) => [t.parte, t.descricao, t.observacao].join(' ')} textoBusca="Buscar fornecedor ou descrição"
+                selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (t) => t.parte }]}
+                agrupar={[{ rotulo: 'Fornecedor', get: (t) => t.parte || 'Sem fornecedor' }]}
+                cards={(ls) => [
+                  { rotulo: 'Em aberto no filtro', valor: ls.length, sub: reais(somaCentavos(ls.map((t) => t.aberto))) },
+                  { rotulo: 'Atrasados', valor: ls.filter((t) => t.diasAtraso > 0).length, tom: ls.some((t) => t.diasAtraso > 0) ? 'critico' : undefined, sub: reais(somaCentavos(ls.filter((t) => t.diasAtraso > 0).map((t) => t.aberto))), filtro: (t) => t.diasAtraso > 0 },
+                  { rotulo: 'Marcados para encaminhar', valor: ids.length, sub: reais(totalMarcado), filtro: (t) => !!marcados[t.id] },
+                ]} />
               <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Observação para a diretoria (opcional)" style={{ width: '100%', boxSizing: 'border-box', marginTop: 10, padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
                 <button disabled={ocupado || !ids.length || !!cand.listaAberta} onClick={encaminhar} style={botao(true)}>{ocupado ? 'Enviando...' : `Encaminhar ${ids.length} pagamento(s)`}</button>
@@ -126,21 +137,13 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
       <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 18 }}>
         <div style={{ fontWeight: 800, color: c.texto, marginBottom: 10 }}>Listas</div>
         {!dados ? <div style={{ color: c.suave, fontSize: 13 }}>Carregando...</div> : dados.listas.length === 0 ? <div style={{ color: c.suave, fontSize: 13 }}>Nenhuma lista para você ainda.</div> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead><tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Período</th><th style={{ padding: '6px 8px' }}>Criada por</th><th style={{ padding: '6px 8px' }}>Situação</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Itens</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Aprovado</th><th /></tr></thead>
-            <tbody>
-              {dados.listas.map((l) => (
-                <tr key={l.id} style={{ borderTop: `1px solid ${c.borda}`, color: c.texto }}>
-                  <td style={{ padding: '6px 8px' }}>{dataBR(l.periodo.de)} a {dataBR(l.periodo.ate)}</td>
-                  <td style={{ padding: '6px 8px' }}>{l.criadaPor}</td>
-                  <td style={{ padding: '6px 8px', fontWeight: 700 }}>{l.status}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right' }}>{l.qtdItens}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800 }}>{reais(l.totais.aprovadoCentavos)}</td>
-                  <td style={{ padding: '6px 8px' }}><Link to={`/pagamentos/${l.id}`} style={{ color: '#7C3AED', fontWeight: 700 }}>Abrir</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ListaPadrao idTela="pagamentos-listas" titulo="Listas de pagamento" nomeArquivo="Listas_de_pagamento" linhas={dados.listas} colunas={colunasListas} chaveLinha={(l) => l.id}
+            onLinhaClick={(l) => navigate('/pagamentos/' + l.id)} busca={(l) => [l.criadaPor, l.status].join(' ')} textoBusca="Buscar por quem criou ou status"
+            selecoes={[{ chave: 'status', rotulo: 'Status', get: (l) => l.status }]}
+            cards={(ls) => [
+              { rotulo: 'Listas no filtro', valor: ls.length },
+              { rotulo: 'Aprovado nas listas', valor: reais(somaCentavos(ls.map((l) => l.totais.aprovadoCentavos))), tom: 'ok' },
+            ]} />
         )}
       </section>
     </div>
