@@ -640,7 +640,7 @@ export default function Dashboard() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: T.text1, letterSpacing: '-0.02em' }}>
-            {(() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' })()}, <span style={{ color: '#0284C7' }}>{(user?.nome || '').split(' ')[0]}</span> 👋
+            {(() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' })()}, <span style={{ color: '#0284C7' }}>{(user?.nome || '').split(' ')[0]}</span>
           </h1>
           <p style={{ margin: '3px 0 0', fontSize: 12, color: T.text3, textTransform: 'capitalize' }}>
             {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
