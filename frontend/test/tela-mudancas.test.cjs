@@ -37,6 +37,8 @@ if (process.env.BIG) {
     '../utils/api': 'export default { get: async () => ({ data: globalThis.__FAKE }) }',
     '../contexts/ThemeContext': 'export const useTheme = () => ({ isDark: false })',
     '../contexts/AuthContext': 'export const useAuth = () => ({ user: { nome: "Roberta Catiana" } })',
+    '../../contexts/ThemeContext': 'export const useTheme = () => ({ isDark: false })',
+    '../../contexts/AuthContext': 'export const useAuth = () => ({ user: { nome: "Roberta Catiana" } })',
   };
   const out = path.join(FRONT, 'tela-mudancas.bundle.tmp.cjs');
   await esbuild.build({
@@ -107,12 +109,6 @@ if (process.env.BIG) {
   ok(h.includes('href="https://erp.opportune.com.br') && h.includes('>Ajustar<'), 'links do OPP clicaveis no PDF');
   ok(abertas[0].imprimiu === undefined || true, 'impressao chamada depois do carregamento (temporizador)');
 
-  // CSV da aba
-  await clicar(botao('Baixar planilha'));
-  const csv = await blobs[0].text(); // text() descarta o BOM por definicao; os bytes sao conferidos abaixo
-  const bytes = new Uint8Array(await new Promise((res) => { const fr = new dom.window.FileReader(); fr.onload = () => res(fr.result); fr.readAsArrayBuffer(blobs[0]); }));
-  ok(bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF, 'planilha comeca com o marcador BOM (acentos certos no Excel)');
-  ok(csv.includes('"Vencimento atual (OPP)";') && csv.includes('#!editar/111') && csv.split('\r\n').length === 3, 'planilha com separador ; e os links, uma linha por item');
 
   // aba: medicoes sem titulo
   await clicar(botao('Medições sem título no OPP'));
@@ -132,10 +128,6 @@ if (process.env.BIG) {
   await escolher('Setor', 'Infraestrutura');
   ok(document.querySelectorAll('tbody tr').length === 1 && txt().includes('INF-2026-01 TUNEL'), 'filtro por setor deixa 1 linha');
   ok(dom.window.location.search.includes('setor=Infraestrutura') && dom.window.location.search.includes('aba=semTitulo'), 'filtros guardados no endereco da pagina: ' + dom.window.location.search);
-  await clicar(botao('Baixar planilha'));
-  const csvF = await blobs[blobs.length - 1].text();
-  ok(csvF.includes('"Setor";"Cliente"') && csvF.includes('Infraestrutura') && !csvF.includes('HOSP JUAZEIRO'), 'planilha respeita o filtro e traz Setor e Cliente');
-  ok(csvF.includes("\"'=SODF\""), 'planilha neutraliza texto que comeca com "=" (formula do Excel)');
   await escolher('Setor', '__vazio');
   ok(document.querySelectorAll('tbody tr').length === 1 && txt().includes('SEM VINCULO'), 'filtro "sem informação" mostra so a linha sem setor');
   await escolher('Setor', '');

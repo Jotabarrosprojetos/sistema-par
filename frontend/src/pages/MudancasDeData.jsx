@@ -1,3 +1,6 @@
+import TabelaPar, { ColunasPar } from '../components/tabelaPar/TabelaPar'
+import ExportarPar from '../components/tabelaPar/ExportarPar'
+import { useTabelaPar } from '../components/tabelaPar/useTabelaPar'
 import { useState, useEffect, useMemo } from "react"
 import { toast } from "react-hot-toast"
 import { CalendarDaysIcon, ArrowPathIcon, ArrowDownTrayIcon, DocumentTextIcon } from "@heroicons/react/24/outline"
@@ -35,9 +38,9 @@ const COLUNAS = {
     { t: "Cliente", w: 10, f: (a) => a.cliente || "" },
     { t: "Etapa", w: 10, f: (a) => a.etapa },
     { t: "Valor", w: 9, align: "right", f: (a) => fmtR(a.valor), csv: (a) => String(a.valor).replace(".", ",") },
-    { t: "Data\nplanejada", w: 7, f: (a) => dataBR(a.dataPlanejadaPar) },
-    { t: "Vencimento\natual (OPP)", w: 8, f: (a) => dataBR(a.vencimentoAtualOPP) },
-    { t: "Vencimento\nsugerido", w: 8, bold: true, f: (a) => dataBR(a.vencimentoSugerido) },
+    { t: "Data\nplanejada", w: 7, f: (a) => dataBR(a.dataPlanejadaPar), ord: (a) => a.dataPlanejadaPar || "" },
+    { t: "Vencimento\natual (OPP)", w: 8, f: (a) => dataBR(a.vencimentoAtualOPP), ord: (a) => a.vencimentoAtualOPP || "" },
+    { t: "Vencimento\nsugerido", w: 8, bold: true, f: (a) => dataBR(a.vencimentoSugerido), ord: (a) => a.vencimentoSugerido || "" },
     { t: "Dif.\n(dias)", w: 5, align: "right", f: (a) => `${a.diferencaDias > 0 ? "+" : ""}${a.diferencaDias}`, csv: (a) => a.diferencaDias },
     { t: "Sentido", w: 7, selo: true, f: SENTIDO },
     { t: "ClickUp", w: 5, link: (a) => a.linkClickUp, rotulo: "Projeto" },
@@ -49,7 +52,7 @@ const COLUNAS = {
     { t: "Cliente", w: 11, f: (m) => m.cliente || "" },
     { t: "Etapa", w: 13, f: (m) => m.etapa },
     { t: "Valor", w: 10, align: "right", f: (m) => fmtR(m.valor), csv: (m) => String(m.valor).replace(".", ",") },
-    { t: "Data\nplanejada", w: 8, f: (m) => dataBR(m.dataPrevisao) },
+    { t: "Data\nplanejada", w: 8, f: (m) => dataBR(m.dataPrevisao), ord: (m) => m.dataPrevisao || "" },
     { t: "Motivo provável", w: 20, f: (m) => MOTIVOS[m.motivo] || m.motivo },
     { t: "ClickUp", w: 7, link: (m) => m.linkClickUp, rotulo: "Projeto" },
   ],
@@ -59,7 +62,7 @@ const COLUNAS = {
     { t: "Setor", w: 8, f: (t) => t.setor || "" },
     { t: "Cliente", w: 12, f: (t) => t.cliente || "" },
     { t: "Valor", w: 10, align: "right", f: (t) => fmtR(t.valor), csv: (t) => String(t.valor).replace(".", ",") },
-    { t: "Vencimento", w: 9, f: (t) => dataBR(t.vencimento) },
+    { t: "Vencimento", w: 9, f: (t) => dataBR(t.vencimento), ord: (t) => t.vencimento || "" },
     { t: "Motivo provável", w: 14, f: (t) => MOTIVOS[t.motivo] || t.motivo },
     { t: "OPP", w: 7, link: (t) => t.linkOPP, rotulo: "Abrir" },
   ],
@@ -96,30 +99,25 @@ function Selo({ texto }) {
   return <span style={{ display: "inline-block", padding: "2px 7px", borderRadius: 999, fontSize: 10.5, fontWeight: 700, background: depois ? "#FEF3C7" : "#DBEAFE", color: depois ? "#92400E" : "#1E40AF", whiteSpace: "nowrap" }}>{texto}</span>
 }
 
-function Tabela({ cols, linhas, C }) {
-  const th = { textAlign: "left", padding: "8px 8px", fontSize: 10, fontWeight: 700, color: C.text2, textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: `1.5px solid ${C.border}`, whiteSpace: "pre-line", lineHeight: 1.25, verticalAlign: "bottom" }
-  const td = { padding: "7px 8px", fontSize: 12, color: C.text1, borderBottom: `1px solid ${C.border}`, verticalAlign: "top", overflowWrap: "anywhere", lineHeight: 1.3 }
+function Tabela({ cols, linhas, C, aba, titulo, descricaoFiltro, agrupar }) {
+  const colunas = useMemo(() => cols.map((c, j) => ({
+    chave: 'c' + j, titulo: c.t.replace('\n', ' '), largura: Math.max(90, Math.round(c.w * 13)), alinhar: c.align, fixa: j === 0, ordenavel: !c.link,
+    valor: (l) => (c.link ? '' : c.ord ? c.ord(l) : c.csv ? Number(String(c.csv(l)).replace(',', '.')) : c.f(l)),
+    render: (l) => {
+      if (c.link) { const u = urlSegura(c.link(l)); return u ? <a href={u} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: '#5B4B8A', fontWeight: 700, textDecoration: 'none' }}>{c.rotulo}</a> : <span style={{ color: C.text2 }}>sem link</span> }
+      const v = c.f(l); return c.selo ? <Selo texto={v} /> : (c.bold ? <b>{v}</b> : v)
+    },
+    exportar: (l) => (c.link ? (urlSegura(c.link(l)) || '') : c.f(l)),
+  })), [cols]) // eslint-disable-line
+  const tabela = useTabelaPar('mudancas-de-data-' + aba, colunas)
+  const ordenadas = tabela.ordenar(linhas)
   return (
-    <div style={{ background: C.surface, border: `1.5px solid ${C.border}`, borderRadius: 12, overflow: "hidden" }}>
-      <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
-        <colgroup>{cols.map((c, i) => <col key={i} style={{ width: `${c.w}%` }} />)}</colgroup>
-        <thead><tr style={{ background: C.surface2 }}>{cols.map((c, i) => <th key={i} style={{ ...th, textAlign: c.align || "left" }}>{c.t}</th>)}</tr></thead>
-        <tbody>
-          {linhas.map((l, i) => (
-            <tr key={i}>
-              {cols.map((c, j) => {
-                const estilo = { ...td, textAlign: c.align || "left", fontWeight: c.bold ? 700 : 400 }
-                if (c.link) {
-                  const u = urlSegura(c.link(l))
-                  return <td key={j} style={estilo}>{u ? <a href={u} target="_blank" rel="noopener noreferrer" style={{ color: "#2563EB", fontWeight: 700, textDecoration: "none" }}>{c.rotulo} </a> : <span style={{ color: C.text2 }}>sem link</span>}</td>
-                }
-                const v = c.f(l)
-                return <td key={j} style={estilo}>{c.selo ? <Selo texto={v} /> : v}</td>
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <ColunasPar colunas={colunas} tabela={tabela} />
+        <ExportarPar titulo={titulo} nomeArquivo={'Mudancas_de_data_' + aba} linhas={ordenadas} colunas={tabela.colunasVisiveis} opcoesAgrupar={agrupar} descricaoFiltro={descricaoFiltro} />
+      </div>
+      <TabelaPar colunas={colunas} linhas={ordenadas} tabela={tabela} chaveLinha={(l) => l._k} />
     </div>
   )
 }
@@ -287,8 +285,6 @@ export default function MudancasDeData() {
         <span style={{ fontWeight: 900, fontSize: 18, color: C.text1, textTransform: "uppercase", letterSpacing: "0.06em", flex: 1 }}>Mudanças de data de recebimento</span>
         <button disabled={!dados} onClick={() => gerarPDF({ titulo: "Mudanças de data de recebimento", subtitulo: `${ABAS[aba].titulo}${filtroTxt}`, cols, linhas: visiveis, cartoes, regra: regraTexto, emitidoPor: user?.nome, nota })}
           style={{ ...botao, border: "1.5px solid #C4B5FD", background: "#F5F3FF", color: C.roxo, opacity: dados ? 1 : 0.5 }}><DocumentTextIcon width={15} /> Gerar PDF</button>
-        <button disabled={!visiveis.length} onClick={() => baixarCSV(cols, visiveis, `mudancas-de-data-${aba}-${hoje}.csv`)}
-          style={{ ...botao, border: `1.5px solid ${C.border}`, background: C.surface, color: C.text1, opacity: visiveis.length ? 1 : 0.5 }}><ArrowDownTrayIcon width={15} /> Baixar planilha</button>
         <button onClick={carregar} style={{ ...botao, border: `1.5px solid ${C.border}`, background: C.surface, color: C.text2, fontWeight: 600 }}><ArrowPathIcon width={15} /> Atualizar</button>
       </div>
       {dados && <p style={{ fontSize: 12.5, color: C.text2, margin: "0 0 14px", maxWidth: 1000, lineHeight: 1.5 }}>{regraTexto}</p>}
@@ -327,7 +323,7 @@ export default function MudancasDeData() {
 
           {visiveis.length === 0
             ? <div style={{ padding: 36, textAlign: "center", color: C.text2, background: C.surface, border: `1.5px solid ${C.border}`, borderRadius: 12 }}>{todas.length === 0 ? ABAS[aba].vazio : "Nenhum resultado para este filtro."}</div>
-            : <Tabela cols={cols} linhas={visiveis} C={C} />}
+            : <Tabela key={aba} cols={cols} linhas={visiveis.map((x, i) => ({ ...x, _k: i }))} C={C} aba={aba} titulo={ABAS[aba].titulo} descricaoFiltro={filtroTxt} agrupar={[{ rotulo: "Setor", get: (x) => x.setor || "Sem setor" }, { rotulo: "Cliente", get: (x) => x.cliente || "Sem cliente" }, { rotulo: "Projeto", get: (x) => x.projeto || "Sem projeto" }]} />}
           <p style={{ fontSize: 11.5, color: C.text2, marginTop: 10, lineHeight: 1.5 }}>
             {visiveis.length} item(ns), somando {fmtR(soma(visiveis))}. {nota}
           </p>
