@@ -803,13 +803,13 @@ export default function PlanejamentoFinanceiro() {
     const statusBg = {Recebido:'#DCFCE7',Atrasada:'#FEE2E2',Pendente:'#FEF9C3'}
     const thStyle = 'padding:6px 8px;font-size:10px;font-weight:700;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;white-space:nowrap;'
     const tdStyle = 'padding:6px 8px;font-size:10px;border:1px solid #E2E8F0;white-space:nowrap;'
-    const headerRow = `<tr>${cabecalho.map(h=>`<th style="${thStyle}">${h}</th>`).join('')}</tr>`
+    const headerRow = `<tr>${cabecalho.map(h=>`<th style="${thStyle}">${esc(h)}</th>`).join('')}</tr>`
     const dataRows = linhas.map((cols,ri) => {
       const bg = ri%2===0?'#fff':'#F8FAFC'
       return `<tr style="background:${bg}">${cols.map((c,ci)=>{
         const isStatus = ci>=5 && (ci-5)%3===2
         const bc = isStatus && statusBg[c] ? `background:${statusBg[c]};color:${statusColor[c]};font-weight:700;border-radius:4px;padding:2px 6px;` : ''
-        return `<td style="${tdStyle}">${isStatus&&bc?`<span style="${bc}">${c}</span>`:c}</td>`
+        return `<td style="${tdStyle}">${isStatus&&bc?`<span style="${bc}">${esc(c)}</span>`:esc(c)}</td>`
       }).join('')}</tr>`
     }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rel. Medições</title>
@@ -919,8 +919,8 @@ export default function PlanejamentoFinanceiro() {
     const rowsHtml = (headers, rows, empty = "Nenhum item") => {
       if (!rows.length) return `<p style="color:#94A3B8;font-size:11px;padding:4px 0">${empty}</p>`
       return `<table>
-        <thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
-        <tbody>${rows.map((row, i) => `<tr class="${i % 2 === 0 ? "" : "alt"}">${row.map(c => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</tbody>
+        <thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map((row, i) => `<tr class="${i % 2 === 0 ? "" : "alt"}">${row.map(c => `<td>${esc(c ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>`
     }
 
@@ -995,7 +995,7 @@ export default function PlanejamentoFinanceiro() {
   <div class="sub">
     ${form.cliente ? `Cliente: <strong>${esc(form.cliente)}</strong> &nbsp;·&nbsp; ` : ""}
     ${form.setor   ? `Setor: <strong>${esc(form.setor)}</strong> &nbsp;·&nbsp; ` : ""}
-    ${form.tipologia ? `Tipologia: <strong>${form.tipologia}</strong> &nbsp;·&nbsp; ` : ""}
+    ${form.tipologia ? `Tipologia: <strong>${esc(form.tipologia)}</strong> &nbsp;·&nbsp; ` : ""}
     Status: <span class="status status-${(planStatus || "rascunho").toLowerCase().replace(" ", "-").replace("ã","a").replace("ç","c")}">${planStatus || "Rascunho"}</span>
   </div>
 
@@ -1036,7 +1036,7 @@ export default function PlanejamentoFinanceiro() {
       ["Entrega Contrato",       fD(form.dataEntregaContrato)],
       ["Entrega Planejada",      fD(form.dataEntregaPlanejada)],
     ].filter(([,v]) => v && v !== "—").map(([l,v]) =>
-      `<tr><td style="width:40%;color:#64748B">${l}</td><td><strong>${v}</strong></td></tr>`
+      `<tr><td style="width:40%;color:#64748B">${esc(l)}</td><td><strong>${esc(v)}</strong></td></tr>`
     ).join("")}
   </tbody></table>
 

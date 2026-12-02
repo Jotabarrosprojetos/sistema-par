@@ -117,7 +117,7 @@ function gerarRelatorio(dados) {
     const ok = r.margemPerc >= 23
     return '<tr style="background:'+(i%2===0?'#fff':'#F8FAFC')+'">'+
       '<td style="padding:7px 10px;font-weight:600;font-size:10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(r.nome)+'</td>'+
-      '<td style="padding:7px 10px"><span style="background:#EDE9FE;color:#7C3AED;padding:2px 8px;border-radius:20px;font-weight:700;font-size:9px">'+r.setor+'</span></td>'+
+      '<td style="padding:7px 10px"><span style="background:#EDE9FE;color:#7C3AED;padding:2px 8px;border-radius:20px;font-weight:700;font-size:9px">'+esc(r.setor)+'</span></td>'+
       '<td style="padding:7px 10px;font-size:10px;font-weight:600">'+fV(r.valorContrato)+'</td>'+
       '<td style="padding:7px 10px;font-size:10px">'+fV(r.lucroEstimado)+'</td>'+
       '<td style="padding:7px 10px;font-size:10px;font-weight:700;color:'+(ok?'#15803D':'#DC2626')+'">'+fN(r.margemPerc)+'%</td>'+

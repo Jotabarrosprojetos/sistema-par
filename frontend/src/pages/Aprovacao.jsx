@@ -17,7 +17,7 @@ const parseBR = (v) => parseDinheiro(v)
 function gerarPDFBaseline(b, nomeProjeto) {
   const linhas = (arr, fn) => arr.map(fn).join('')
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-  <title>Baseline ${b.versaoLabel}</title>
+  <title>Baseline ${esc(b.versaoLabel)}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 12px; color: #0F172A; padding: 32px; }
     h1 { font-size: 18px; margin-bottom: 4px; }
@@ -33,8 +33,8 @@ function gerarPDFBaseline(b, nomeProjeto) {
     .right { text-align: right; }
     .total { font-weight: 800; background: #F8FAFC; }
   </style></head><body>
-  <h1>${b.versaoLabel || 'Baseline'} — ${esc(nomeProjeto || '')}</h1>
-  <div class="sub">Travado em ${b.travadoEm ? new Date(b.travadoEm).toLocaleString('pt-BR') : '—'} por ${b.travadoPor || '—'}</div>
+  <h1>${esc(b.versaoLabel || 'Baseline')} — ${esc(nomeProjeto || '')}</h1>
+  <div class="sub">Travado em ${b.travadoEm ? new Date(b.travadoEm).toLocaleString('pt-BR') : '—'} por ${esc(b.travadoPor || '—')}</div>
 
   <h2>Financeiro</h2>
   <div class="grid">

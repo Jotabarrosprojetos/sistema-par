@@ -148,7 +148,7 @@ router.get('/:idProjeto', async (req, res, next) => {
     if (baseline) {
       const valorContrato = pBROpp(baseline.valorContrato || plano?.Valor_Contrato || projeto?.Valor_Global || 0);
       const impostosPerc  = Math.max(pBROpp(baseline.impostosPerc || 16.33), 16.33) / 100;
-      const taxaAdmPerc   = parseFloat(baseline.taxaAdmPerc  || 12)    / 100;
+      const taxaAdmPerc   = pBROpp(baseline.taxaAdmPerc || 12)    / 100;
       const comissaoPerc  = COMISSAO_FIXA_PERC / 100;
 
       planejado.receitas              = valorContrato;

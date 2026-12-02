@@ -110,8 +110,8 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
     const rowsHtml = (headers, rows) => {
       if (!rows.length) return "<p style='color:#94A3B8;font-size:11px;padding:4px 0'>Nenhum item</p>"
       return `<table>
-        <thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
-        <tbody>${rows.map(row => `<tr>${row.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+        <thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
       </table>`
     }
 
@@ -196,7 +196,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   <h2>Informações Gerais</h2>
   <table>
     <tbody>
-      ${infoRows.map(([l, v]) => `<tr><td style="width:40%;color:#64748B">${l}</td><td><strong>${v}</strong></td></tr>`).join("")}
+      ${infoRows.map(([l, v]) => `<tr><td style="width:40%;color:#64748B">${l}</td><td><strong>${esc(v)}</strong></td></tr>`).join("")}
     </tbody>
   </table>
 
