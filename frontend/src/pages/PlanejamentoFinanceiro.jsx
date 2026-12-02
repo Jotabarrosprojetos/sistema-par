@@ -12,6 +12,7 @@ import { useAuth } from "../contexts/AuthContext"
 import { perfilDecideAprovacao, perfilPodeReplanejar } from "../utils/acessoTelas"
 import * as XLSX from "xlsx"
 import ListaPlanejamentos from "../components/Planejamento/ListaPlanejamentos"
+import { TabelaMedicoesPVR, TabelaLancamentosOPP } from "../components/Planejamento/TabelasPlanVsReal"
 import { BotaoPar } from "../components/tabelaPar/ui"
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
@@ -124,7 +125,7 @@ const numParaBR = (v) => { const n = Number(v); return Number.isFinite(n) && n !
 
 function calcPAR(form) {
   const V = pBR(form.valorContrato)
-  const ip = Math.max(pBR(form.impostosPerc) || 20, 16.33)
+  const ip = Math.max(pBR(form.impostosPerc) || 16.33, 16.33)
   const ta = Math.max(pBR(form.taxaAdmPerc) || 12, 5)
   const co = 7.5
   const impostos = V * ip / 100
@@ -148,7 +149,7 @@ function calcPAR(form) {
 const FORM0 = {
   nomeProjeto: "", cliente: "", nrContratoOS: "", idCentroCustoOpp: "", nrOsOpp: "", setor: "", tipologia: "", empresa: "",
   respPlanejamento: "", respAprovacao: "", linkClickUp: "", justificativa: "",
-  valorContrato: "", impostosPerc: "20", taxaAdmPerc: "12",
+  valorContrato: "", impostosPerc: "16,33", taxaAdmPerc: "12",
   dataInicioOS: "", dataOsExterna: "", dataEntregaContrato: "", dataEntregaPlanejada: "",
   medicoes: [], terceirizados: [], equipe: [], despesas: [], despesasInternas: [],
 }
@@ -356,7 +357,7 @@ export default function PlanejamentoFinanceiro() {
         linkClickUp:       p.Link_ClickUp       || d.linkClickUp       || proj.Link_ClickUp || "",
         justificativa:     d.justificativa      || "",
         valorContrato:     p.Valor_Contrato     || d.valorContrato     || numParaBR(proj.Valor_Global),
-        impostosPerc:      p.Impostos_Perc      || d.impostosPerc      || "20",
+        impostosPerc:      p.Impostos_Perc      || d.impostosPerc      || "16,33",
         taxaAdmPerc:       p.Taxa_Adm_Perc      || d.taxaAdmPerc       || "12",
         dataInicioOS:         p.Data_Inicio_OS         || d.dataInicioOS         || "",
         dataOsExterna:        p.Data_OS_Externa        || d.dataOsExterna        || "",
@@ -1990,36 +1991,7 @@ export default function PlanejamentoFinanceiro() {
                     <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}` }}>
                       <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Medições — Plan vs Realizado</span>
                     </div>
-                    <div style={{ overflowX: "auto" }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                        <thead>
-                          <tr style={{ background: T.cardAlt }}>
-                            {["Etapa", "%", "Prev.", "Realiz.", "Desvio", "Status"].map(h => (
-                              <th key={h} style={{ padding: "9px 12px", textAlign: "left", fontSize: 10, fontWeight: 700, color: T.text3, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {comparativo.medicoes.map((m, i) => (
-                            <tr key={i} style={{ borderTop: `1px solid ${T.border}`, background: m.atrasoDias > 0 ? "rgba(239,68,68,0.05)" : T.card }}>
-                              <td style={{ padding: "10px 12px", fontSize: 12, fontWeight: 700, color: T.text1 }}>{m.etapa || "—"}</td>
-                              <td style={{ padding: "10px 12px", fontSize: 12, fontWeight: 800, color: "#7C3AED" }}>{m.percentual ? `${m.percentual}%` : "—"}</td>
-                              <td style={{ padding: "10px 12px", fontSize: 11, color: "#64748B", whiteSpace: "nowrap" }}>{m.dataPrevisaoPlanejada ? new Date(m.dataPrevisaoPlanejada + 'T00:00:00').toLocaleDateString("pt-BR") : "—"}</td>
-                              <td style={{ padding: "10px 12px", fontSize: 11, color: "#0F172A", whiteSpace: "nowrap" }}>{m.dataRealizacao ? new Date(m.dataRealizacao + 'T00:00:00').toLocaleDateString("pt-BR") : "—"}</td>
-                              <td style={{ padding: "10px 12px", fontSize: 11, fontWeight: 700, color: m.atrasoDias > 0 ? "#DC2626" : m.atrasoDias < 0 ? "#15803D" : "#94A3B8" }}>
-                                {m.atrasoDias != null ? (m.atrasoDias > 0 ? `+${m.atrasoDias}d` : m.atrasoDias < 0 ? `${m.atrasoDias}d` : "—") : "—"}
-                              </td>
-                              <td style={{ padding: "10px 12px" }}>
-                                <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 5,
-                                  background: m.statusFisico === "Concluída" || m.statusFisico === "Concluido" ? "#DCFCE7" : "#F1F5F9",
-                                  color: m.statusFisico === "Concluída" || m.statusFisico === "Concluido" ? "#15803D" : "#64748B",
-                                }}>{m.statusFisico || "Pendente"}</span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <TabelaMedicoesPVR medicoes={comparativo.medicoes} nomeProjeto={form.nomeProjeto} />
                   </div>
                 )}
               </div>
@@ -2326,54 +2298,7 @@ export default function PlanejamentoFinanceiro() {
             </div>
           ) : (
             <>
-              {/* Resumo */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
-                {[
-                  { label: "Total de Despesas", val: fmt(despesasOPP.total), color: "#EF4444" },
-                  { label: "Total Pago", val: fmt(despesasOPP.totalPago), color: "#15803D" },
-                  { label: "A Pagar", val: fmt(despesasOPP.total - despesasOPP.totalPago), color: "#B45309" },
-                ].map(k => (
-                  <div key={k.label} style={{ background: T.card, borderRadius: 12, border: `1.5px solid ${T.border}`, padding: "14px 18px" }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: T.text3, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>{k.label}</div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.val}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Tabela */}
-              <div style={{ background: T.card, borderRadius: 12, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
-                <div style={{ padding: "12px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontWeight: 700, fontSize: 13, color: T.text1 }}>Lançamentos — {despesasOPP.centroCusto}</span>
-                  <span style={{ fontSize: 12, color: T.text3 }}>{despesasOPP.lancamentos.length} registros</span>
-                </div>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                    <thead>
-                      <tr style={{ background: T.cardAlt }}>
-                        {["OC", "Descrição", "Fornecedor", "Vencimento", "Valor", "Status"].map(h => (
-                          <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontWeight: 700, color: T.text2, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {despesasOPP.lancamentos.map((l, i) => (
-                        <tr key={i} style={{ borderTop: `1px solid ${T.border}` }}>
-                          <td style={{ padding: "10px 14px", fontWeight: 700, color: "#7C3AED" }}>{l.oc || "—"}</td>
-                          <td style={{ padding: "10px 14px", color: T.text1, maxWidth: 260 }}>{l.descricao}</td>
-                          <td style={{ padding: "10px 14px", color: T.text2 }}>{l.fornecedor || "—"}</td>
-                          <td style={{ padding: "10px 14px", color: T.text2, whiteSpace: "nowrap" }}>{l.data ? new Date(l.data).toLocaleDateString("pt-BR") : "—"}</td>
-                          <td style={{ padding: "10px 14px", fontWeight: 700, color: T.text1, whiteSpace: "nowrap" }}>{fmt(l.valor)}</td>
-                          <td style={{ padding: "10px 14px" }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: l.liquidado ? "#DCFCE7" : "#FEF9C3", color: l.liquidado ? "#15803D" : "#92400E" }}>
-                              {l.liquidado ? "Pago" : "Pendente"}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <TabelaLancamentosOPP lancamentos={despesasOPP.lancamentos} centroCusto={despesasOPP.centroCusto} nomeProjeto={form.nomeProjeto} />
             </>
           )}
 

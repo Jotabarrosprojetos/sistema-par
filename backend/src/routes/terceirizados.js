@@ -218,6 +218,8 @@ router.post('/', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_CRIA_EXCLUI),
     if (!_idProjeto || !_servico || !_fornecedor) {
       return res.status(400).json({ error: 'Projeto, serviço e fornecedor são obrigatórios.' });
     }
+    const projDoNovo = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === _idProjeto);
+    if (projDoNovo && negarSeOutroSetor(req, res, projDoNovo.Setor)) return;
 
     const idProjetoFinal = _idProjeto;
     const servicoFinal = _servico;
@@ -313,6 +315,8 @@ router.put('/:id', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_EDITA), aud
   try {
     const row = await db.findOne('Terceirizados', (r) => r.ID === req.params.id);
     if (!row) return res.status(404).json({ error: 'Terceirizado não encontrado.' });
+    const projDoTerc = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === row.ID_Projeto);
+    if (negarSeOutroSetor(req, res, row.Setor || (projDoTerc && projDoTerc.Setor))) return;
 
     const WORKFLOW = [
       'Backlog', 'Autorizado', 'Em Negociação', 'Ordem de Compra',
@@ -352,6 +356,8 @@ router.delete('/:id', authMiddleware, authorize(...PERFIS.TERCEIRIZADOS_CRIA_EXC
   try {
     const row = await db.findOne('Terceirizados', (r) => r.ID === req.params.id);
     if (!row) return res.status(404).json({ error: 'Terceirizado não encontrado.' });
+    const projDoTerc = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === row.ID_Projeto);
+    if (negarSeOutroSetor(req, res, row.Setor || (projDoTerc && projDoTerc.Setor))) return;
 
     await db.updateRowById('Terceirizados', 'ID', req.params.id, { ...row, Status: 'Cancelado' });
     res.json({ message: 'Terceirizado cancelado.' });

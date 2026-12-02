@@ -355,7 +355,7 @@ async function checkAllAlerts() {
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) { toResolveIds.add(a.ID); continue; }
       // recalcula margem simplificada
-      const ip = Math.max(parseBR(dados.impostosPerc || 20), 16.33);
+      const ip = Math.max(parseBR(dados.impostosPerc || 16.33), 16.33);
       const ta = Math.max(parseBR(dados.taxaAdmPerc || 12), 5);
       const deductPct = ip + ta + 7.5;
       const recLiq = V * (1 - deductPct / 100);
@@ -372,7 +372,7 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) continue;
-      const ip = Math.max(parseBR(dados.impostosPerc || 20), 16.33);
+      const ip = Math.max(parseBR(dados.impostosPerc || 16.33), 16.33);
       const ta = Math.max(parseBR(dados.taxaAdmPerc || 12), 5);
       const deductPct = ip + ta + 7.5;
       const recLiq = V * (1 - deductPct / 100);

@@ -327,6 +327,7 @@ router.put('/:id', authorize(PERFIS.ESCRITA), audit, async (req, res, next) => {
   try {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    if (negarSeOutroSetor(req, res, project.Setor)) return;
 
     if (req.body.ID_ClickUp && req.body.ID_ClickUp !== project.ID_ClickUp) {
       const existentes = await db.readSheet('Projetos_Contratos');
@@ -360,6 +361,7 @@ router.post('/:id/vincular-clickup', authorize(PERFIS.ESCRITA), async (req, res,
 
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado' });
+    if (negarSeOutroSetor(req, res, project.Setor)) return;
 
     // Busca dados reais do ClickUp para esse list ID
     const { getListInfo } = require('../services/clickupService');

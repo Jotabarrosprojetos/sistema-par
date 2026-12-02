@@ -598,7 +598,7 @@ export default function Dashboard() {
       try {
         const dados = JSON.parse(plan.Dados_JSON || '{}')
         const V = _parseBR(dados.valorContrato || plan.Valor_Contrato)
-        const ip = Math.max(_parseBR(dados.impostosPerc || 20), 16.33)
+        const ip = Math.max(_parseBR(dados.impostosPerc || 16.33), 16.33)
         const ta = Math.max(_parseBR(dados.taxaAdmPerc || 12), 5)
         const co = 7.5
         const totalCusto = V > 0

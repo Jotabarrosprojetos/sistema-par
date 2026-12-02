@@ -11,7 +11,7 @@ const pBR = (v) => parseDinheiro(v)
 
 function calcPAR(d) {
   const V = pBR(d.valorContrato)
-  const ip = Math.max(pBR(d.impostosPerc) || 20, 16.33)
+  const ip = Math.max(pBR(d.impostosPerc) || 16.33, 16.33)
   const ta = Math.max(pBR(d.taxaAdmPerc) || 12, 5)
   const co = 7.5
   const impostos = V * ip / 100

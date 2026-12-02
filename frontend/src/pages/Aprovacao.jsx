@@ -313,7 +313,7 @@ export default function Aprovacao() {
               // dadosCompletos é o Dados_JSON já parseado + campos extras (_baseline, etc)
               const d = dadosCompletos || {}
               const V = parseBR(d.valorContrato || selected.Valor_Contrato)
-              const ip = parseBR(d.impostosPerc || 20)
+              const ip = parseBR(d.impostosPerc || 16.33)
               const ta = parseBR(d.taxaAdmPerc || 12)
               const co = 7.5
               const impostos = V * ip / 100

@@ -144,7 +144,7 @@ function calcularTotais(dados) {
   const V = parseBR(dados.valorContrato);
 
   // Taxas ajustáveis — com mínimos protegidos
-  const ip = Math.max(parseNumero(dados.impostosPerc || 20), 16.33);  // min 16.33%
+  const ip = Math.max(parseNumero(dados.impostosPerc || 16.33), 16.33);  // min 16.33%
   const ta = Math.max(parseNumero(dados.taxaAdmPerc || 12),  5);     // min 5%
   const co = 7.50;                                                     // FIXO — não ajustável
 
@@ -360,6 +360,11 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
 router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audit, async (req, res, next) => {
   try {
     const dados = req.body;
+    // PO só grava planejamento de projeto do seu setor (setor lido do cadastro do projeto, nunca do corpo da requisição)
+    if (dados.idProjeto) {
+      const projDoPlano = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === dados.idProjeto);
+      if (projDoPlano && negarSeOutroSetor(req, res, projDoPlano.Setor)) return;
+    }
     const totais = calcularTotais(dados);
 
     // Valida se medições somam 100%
@@ -948,6 +953,7 @@ router.post('/:id/baseline', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJA
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     // Somente PO, Coordenador ou Diretoria podem travar
     if (!['PO', 'Coordenador', 'Diretoria'].includes(perfilCadastroDe(req.user))) {
@@ -1611,6 +1617,7 @@ router.post('/:id/travar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAME
   try {
     const plan = await db.findOne('Planejamentos', p => p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
     // Travado vem de uma coluna TEXT: qualquer string nao-vazia e truthy em
     // JS, entao 'false' (o valor atual de todo mundo) tambem passava aqui e
     // bloqueava o travamento de QUALQUER planejamento, sempre. Comparacao
@@ -1678,6 +1685,7 @@ router.post('/:id/destravar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJ
   try {
     const plan = await db.findOne('Planejamentos', p => p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     const { motivo } = req.body;
     const dadosAtuais = (() => { try { return JSON.parse(plan.Dados_JSON || '{}') } catch { return {} } })();

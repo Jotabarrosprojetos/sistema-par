@@ -94,3 +94,20 @@ test('painéis do ClickUp: PO só vê o painel do seu setor e não abre o dos ou
   assert.equal((await ler('poArq', '/api/clickup/dashboards/inf/resumo')).status, 404);
   assert.equal((await ler('poArq', '/api/clickup/dashboards/inf/tarefas')).status, 404);
 });
+
+async function enviar(quem, metodo, rota, corpo) {
+  const token = jwt.sign({ id: 'u-' + quem, nome: quem, ...PESSOAS[quem] }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + rota, { method: metodo, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+  return r.status;
+}
+test('escrita: PO não grava em projeto de outro setor (404, nada é alterado)', async () => {
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento', { idProjeto: 'i1', nomeProjeto: 'x' }), 404);
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento/i1/travar'), 404);
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento/i1/destravar', { motivo: 'x' }), 404);
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento/pi/baseline'), 404);
+  assert.equal(await enviar('poArq', 'PUT', '/api/projetos/i1', { Nome: 'x' }), 404);
+  assert.equal(await enviar('poArq', 'POST', '/api/projetos/i1/vincular-clickup', { clickupId: '1' }), 404);
+  assert.equal(await enviar('poArq', 'PUT', '/api/terceirizados/t2', { Status: 'Autorizado' }), 404);
+  assert.equal(await enviar('poArq', 'DELETE', '/api/terceirizados/t2'), 403) // PO nem cria nem exclui terceirizado;
+  assert.equal(await enviar('poArq', 'POST', '/api/terceirizados', { idProjeto: 'i1', servico: 's', fornecedor: 'f' }), 403);
+});

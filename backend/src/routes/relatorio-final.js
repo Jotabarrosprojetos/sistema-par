@@ -40,7 +40,7 @@ router.get('/:idProjeto', async (req, res, next) => {
     } catch {}
 
     const V = pBR(dadosPlan.valorContrato || plan?.Valor_Contrato || 0);
-    const ip = Math.max(pBR(dadosPlan.impostosPerc || 20), 16.33);
+    const ip = Math.max(pBR(dadosPlan.impostosPerc || 16.33), 16.33);
     const ta = Math.max(pBR(dadosPlan.taxaAdmPerc || 12), 5);
     const co = 7.5;
     const totalDevolutivas = V * (ip + ta + co) / 100;
