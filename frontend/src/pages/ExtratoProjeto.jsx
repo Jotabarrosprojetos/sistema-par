@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
+import ExtratoLista from "../components/Planejamento/ExtratoLista"
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
@@ -288,85 +289,7 @@ export default function ExtratoProjeto() {
 
       {!loading && data && !proj && (
         <>
-          {/* KPIs globais */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12, marginBottom: 20 }}>
-            <KpiCard c={c} label="Projetos Analisados" value={data.stats.total} sub={`${data.stats.comDados} com dados OPP`} />
-            <KpiCard c={c} label="Total Receitas (1.0)" value={fmt(data.stats.totalReceitas)} style="ok" />
-            <KpiCard c={c} label="Total Despesas" value={fmt(data.stats.totalDespesas)} style="bad" />
-            <KpiCard c={c} label="Saldo" value={fmt(data.stats.totalReceitas - data.stats.totalDespesas)} style={data.stats.totalReceitas >= data.stats.totalDespesas ? "ok" : "bad"} />
-            <KpiCard c={c} label="Sem dados OPP" value={data.stats.semDados} sub="CC não vinculado" style={data.stats.semDados > 0 ? "warn" : "none"} />
-          </div>
-
-          {/* Filtros */}
-          <div style={{ background: c.surface, borderRadius: 12, padding: "12px 16px", border: `1px solid ${c.border}`, marginBottom: 16, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por projeto, cliente ou centro de custo..."
-              style={{ ...inputStyle, flex: 1, minWidth: 200 }} />
-            <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value)} style={inputStyle}>
-              <option value="">Todos os status</option>
-              {statusList.map(s => <option key={s}>{s}</option>)}
-            </select>
-            <span style={{ fontSize: 12, color: c.textFaint, fontWeight: 600 }}>{projetos.length} projetos</span>
-          </div>
-
-          {/* Tabela resumo */}
-          <div style={{ background: c.surface, borderRadius: 14, border: `1px solid ${c.border}`, overflow: "hidden" }}>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 800 }}>
-                <thead>
-                  <tr style={{ background: c.surface2 }}>
-                    {["Projeto", "Centro de Custo", "Status", "Recebido", "A receber", "Pago", "A pagar", "Terceirizados previsto no plano", "Terceirizados contratado", "Margem efetivada"].map(h => (
-                      <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 10, fontWeight: 700, color: c.textFaint, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {projetos.length === 0 ? (
-                    <tr><td colSpan={10} style={{ padding: "48px 0", textAlign: "center", color: c.textFaint }}>Nenhum projeto encontrado</td></tr>
-                  ) : projetos.map((p, i) => {
-                                        const ocOverBudget = p.ocs.budget > 0 && p.ocs.contratado > p.ocs.budget
-                    const rowBg = i % 2 === 0 ? c.surface : c.surface2
-                    return (
-                      <tr key={p.id} onClick={() => setProjetoSel(p.id)}
-                        tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setProjetoSel(p.id) } }}
-                        style={{ borderTop: `1px solid ${c.borderSoft}`, cursor: "pointer", background: rowBg, outline: "none" }}
-                        onMouseEnter={e => e.currentTarget.style.background = c.hover}
-                        onMouseLeave={e => e.currentTarget.style.background = rowBg}
-                        onFocus={e => e.currentTarget.style.background = c.hover}
-                        onBlur={e => e.currentTarget.style.background = rowBg}>
-                        <td style={{ padding: "11px 14px", maxWidth: 240 }}>
-                          <div title={p.nome} style={{ fontSize: 13, fontWeight: 700, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
-                          <div style={{ fontSize: 11, color: c.textFaint }}>{p.cliente}</div>
-                        </td>
-                        <td style={{ padding: "11px 14px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>
-                          {p.centroCusto === "—"
-                            ? <span style={{ color: "#F87171" }}>⚠ Não definido</span>
-                            : <span style={{ color: "#A78BFA" }}>{p.centroCusto}</span>}
-                        </td>
-                        <td style={{ padding: "11px 14px" }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: c.surface2, color: c.textMuted, border: `1px solid ${c.border}` }}>{p.status}</span>
-                        </td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: "#4ADE80", whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).recebido)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).aReceber)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).pago)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{fmt((p.resumo || {}).aPagar)}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, color: c.textMuted, whiteSpace: "nowrap" }}>{p.ocs.budget > 0 ? fmt(p.ocs.budget) : "—"}</td>
-                        <td style={{ padding: "11px 14px", fontSize: 12, fontWeight: 700, color: ocOverBudget ? "#F87171" : c.textMuted, whiteSpace: "nowrap" }}>{p.ocs.contratado > 0 ? fmt(p.ocs.contratado) : "—"}</td>
-                        <td style={{ padding: "11px 14px" }}>
-                          {(p.resumo || {}).margemEfetivada != null
-                            ? <span style={{ fontSize: 12, fontWeight: 800, color: (p.resumo || {}).margemEfetivada >= 23 ? "#4ADE80" : "#F87171" }}>{fmtN((p.resumo || {}).margemEfetivada)}%</span>
-                            : <span style={{ fontSize: 11, color: c.textFaint }}>—</span>}
-                          {(p.alertas || []).map(a => (
-                            <div key={a} style={{ fontSize: 10, fontWeight: 700, color: "#F87171", whiteSpace: "nowrap" }}>⚠ {ALERTA_TEXTO[a] || a}</div>
-                          ))}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <ExtratoLista projetos={data.projetos} textoAlerta={ALERTA_TEXTO} onAbrir={setProjetoSel} />
 
           <div style={{ marginTop: 12, fontSize: 12, color: c.textFaint }}>
             Clique em um projeto para ver o extrato detalhado com lançamentos e O.C.s. Recebido e pago são o valor baixado no OPP; a lista considera os lançamentos dos últimos 18 meses, então em contrato antigo os totais podem ser parciais.
@@ -379,7 +302,7 @@ export default function ExtratoProjeto() {
         <>
           <button onClick={() => setProjetoSel(null)}
             style={{ marginBottom: 20, padding: "8px 16px", borderRadius: 9, border: `1px solid ${c.border}`, background: c.surface, color: c.textMuted, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-            ← Voltar à lista
+            Voltar à lista
           </button>
 
           {/* Header do projeto */}
@@ -400,7 +323,7 @@ export default function ExtratoProjeto() {
                 <KpiCard c={c} label="Resultado do lançado" value={fmt(proj.financeiro.saldo)} sub="receber menos gastar" style={proj.financeiro.saldo >= 0 ? "ok" : "bad"} />
                 <KpiCard c={c} label="Margem Real" value={proj.financeiro.margemReal != null ? `${fmtN(proj.financeiro.margemReal)}%` : "—"}
                   style={proj.financeiro.margemReal >= 23 ? "ok" : proj.financeiro.margemReal != null ? "bad" : "none"}
-                  sub={proj.financeiro.margemReal != null ? (proj.financeiro.margemReal >= 23 ? "✓ Conforme PAR" : "⚠ Abaixo de 23%") : "Sem dados"} />
+                  sub={proj.financeiro.margemReal != null ? (proj.financeiro.margemReal >= 23 ? "Conforme PAR" : "Abaixo de 23%") : "Sem dados"} />
               </div>
             </div>
           </div>
@@ -410,7 +333,7 @@ export default function ExtratoProjeto() {
             <div style={{ fontWeight: 800, fontSize: 15, color: c.text, marginBottom: 14 }}>Lançamentos OPP por Categoria</div>
             {proj.semDados ? (
               <div style={{ textAlign: "center", padding: 40, background: "#78350F", borderRadius: 12, border: "1px solid #92400E", color: "#FCD34D" }}>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>⚠ Sem lançamentos vinculados no OPP</div>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Sem lançamentos vinculados no OPP</div>
                 {proj.ccVinculado ? (
                   <div style={{ fontSize: 12 }}>O Centro de Custo deste projeto já está confirmado, mas ainda não tem nenhum lançamento (receita ou despesa) no OPP.</div>
                 ) : (

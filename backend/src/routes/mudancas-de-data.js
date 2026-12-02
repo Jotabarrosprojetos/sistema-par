@@ -6,7 +6,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const router = express.Router();
 router.use(authMiddleware);
 // Mesma lista de perfis que ja le planejamento e medicoes (Admin sempre passa).
-router.use(authorize('PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'));
+router.use(authorize('Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'));
 
 /**
  * GET /api/mudancas-de-data
