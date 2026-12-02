@@ -25,7 +25,7 @@ const tabelas = {
   ],
   Medicoes: [], Terceirizados: [
     { ID: 't1', ID_Projeto: 'a1', Setor: 'Arquitetura' }, { ID: 't2', ID_Projeto: 'i1', Setor: '' },
-  ], OrdensCompra_OPP: [], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
+  ], OrdensCompra_OPP: [], Custos_OPP: [{ ID_Projeto: 'a1', Tipo: 'A pagar', Valor_Lancado: '1.500,50' }, { ID_Projeto: 'i1', Tipo: 'A pagar', Valor_Lancado: '9' }], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
 };
 const bancoFalso = new Proxy({
   async readSheet(t) { return tabelas[t] || []; },
@@ -44,6 +44,8 @@ app.use(express.json());
 app.use('/api/relatorios', require('../src/routes/relatorios'));
 app.use('/api/relatorio-final', require('../src/routes/relatorio-final'));
 app.use('/api/clickup', require('../src/routes/clickup'));
+app.use('/api/opp', require('../src/routes/opp'));
+app.use('/api/opportune', require('../src/routes/opportune'));
 app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
 let servidor; let base;
 test.before(async () => { await new Promise((ok) => { servidor = http.createServer(app).listen(0, ok); }); base = 'http://127.0.0.1:' + servidor.address().port; });
@@ -62,6 +64,12 @@ async function ler(quem, rota) {
   return { status: r.status, corpo };
 }
 
+
+async function enviar(quem, metodo, rota, corpo) {
+  const token = jwt.sign({ id: 'u-' + quem, nome: quem, ...PESSOAS[quem] }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + rota, { method: metodo, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+  return r.status;
+}
 
 test('auditoria JSON: PO só enxerga projetos do seu setor; Diretoria vê todos', async () => {
   const po = await ler('poArq', '/api/relatorios/auditoria');
@@ -90,4 +98,25 @@ test('relatório final e horas do ClickUp: o PO lê o do seu setor e a Diretoria
   assert.equal((await ler('poArq', '/api/clickup/horas/a1')).status, 200);
   assert.equal((await ler('diretoria', '/api/relatorio-final/i1')).status, 200);
   assert.equal((await ler('diretoria', '/api/clickup/horas/i1')).status, 200);
+});
+
+test('OPP: PO só chama status, centros de custo e extrato do seu setor; o resto é 403', async () => {
+  for (const rota of ['/api/opp/clientes', '/api/opp/os', '/api/opp/campos-disponiveis', '/api/opp/conferencia-comissoes', '/api/opp/financeiro-cliente?idCliente=1', '/api/opp/financeiro/oc/1', '/api/opp/extrato-por-projeto']) {
+    assert.equal((await ler('poArq', rota)).status, 403, rota);
+  }
+  assert.equal(await enviar('poArq', 'POST', '/api/opp/sync', {}), 403);
+  assert.equal((await ler('poArq', '/api/opp/extrato/i1')).status, 404);
+  assert.equal((await ler('poSemSetor', '/api/opp/extrato/a1')).status, 404);
+});
+
+test('OPP: Diretoria não é barrada pela trava do PO', async () => {
+  assert.notEqual((await ler('diretoria', '/api/opp/campos-disponiveis')).status, 403);
+  assert.notEqual((await ler('diretoria', '/api/opp/extrato/i1')).status, 403);
+});
+
+test('Opportune: resumo de projeto de outro setor dá 404 ao PO; no seu setor soma certo com valor em formato BR', async () => {
+  assert.equal((await ler('poArq', '/api/opportune/resumo/i1')).status, 404);
+  const r = await ler('poArq', '/api/opportune/resumo/a1');
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.totalAPagar, 1500.5);
 });

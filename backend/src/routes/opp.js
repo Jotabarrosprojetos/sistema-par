@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
+const { restricaoDeSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { resumoFinanceiro, alertasDoProjeto } = require('../utils/extratoResumo');
 const opp = require('../services/oppService');
@@ -365,6 +366,14 @@ router.use(authMiddleware);
 const ROTAS_TECNICAS_OPP = ['/debug-categoria', '/debug-oc', '/corrigir-medicoes', '/diagnostico-medicoes-1000x', '/corrigir-medicoes-1000x', '/fix-especificos'];
 const leituraOpp = authorize(PERFIS.LEITURA_FINANCEIRA, 'Leitura-Comercial');
 router.use((req, res, next) => (ROTAS_TECNICAS_OPP.includes(req.path) ? next() : leituraOpp(req, res, next)));
+// PO (perfil cadastrado) só usa do OPP o que as telas dele pedem: status da sincronização, lista de centros de custo (importar O.S. no
+// planejamento) e o extrato do projeto do seu setor. O resto (clientes, O.S., financeiro, comissões, sync) é negado (revisão de 02/12/2026).
+const OPP_DO_PO = ['/status', '/centros-custo'];
+router.use((req, res, next) => {
+  if (restricaoDeSetor(req.user) === null) return next();
+  if (req.method === 'GET' && (OPP_DO_PO.includes(req.path) || /^\/extrato\/[^/]+$/.test(req.path))) return next();
+  return res.status(403).json({ error: 'Sem permissão para esta área.' });
+});
 
 // ── GET /api/opp/status — testa conexão com o OPP ───────────────────────────
 router.get('/status', async (req, res, next) => {
@@ -522,6 +531,7 @@ router.get('/extrato/:idProjeto', async (req, res, next) => {
     ]);
 
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    if (negarSeOutroSetor(req, res, projeto.Setor)) return;
 
     // Nome do Centro de Custo travado no planejamento PAR (prioridade máxima)
     const centroCustoTravado = (planejamento?.Travado && planejamento?.Nr_Contrato_OS)

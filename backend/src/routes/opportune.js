@@ -3,6 +3,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { negarSeOutroSetor } = require('../utils/setorDoPO');
+const { parseDinheiro } = require('../utils/dinheiro');
 const { processOpportuneCSV } = require('../services/csvService');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -85,6 +87,8 @@ router.get('/custos', authorize(...PERFIS.GERENCIAL), async (req, res, next) => 
 // GET /api/opportune/resumo/:idProjeto — resumo financeiro do projeto pelo Opportune
 router.get('/resumo/:idProjeto', async (req, res, next) => {
   try {
+    const projetoDoResumo = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
+    if (negarSeOutroSetor(req, res, projetoDoResumo && projetoDoResumo.Setor)) return;
     const custos = await db.findRows('Custos_OPP', (c) => c.ID_Projeto === req.params.idProjeto);
 
     const aPagar = custos.filter((c) => c.Tipo?.toLowerCase().includes('pagar'));
@@ -92,9 +96,9 @@ router.get('/resumo/:idProjeto', async (req, res, next) => {
     const realizado = custos.filter((c) => c.Tipo?.toLowerCase().includes('realizado') || c.Tipo?.toLowerCase().includes('pago'));
 
     res.json({
-      totalAPagar: aPagar.reduce((s, c) => s + parseFloat(c.Valor_Lancado || 0), 0),
-      totalAReceber: aReceber.reduce((s, c) => s + parseFloat(c.Valor_Lancado || 0), 0),
-      totalRealizado: realizado.reduce((s, c) => s + parseFloat(c.Valor_Lancado || 0), 0),
+      totalAPagar: aPagar.reduce((s, c) => s + parseDinheiro(c.Valor_Lancado || 0), 0),
+      totalAReceber: aReceber.reduce((s, c) => s + parseDinheiro(c.Valor_Lancado || 0), 0),
+      totalRealizado: realizado.reduce((s, c) => s + parseDinheiro(c.Valor_Lancado || 0), 0),
       lancamentos: custos,
     });
   } catch (err) {
