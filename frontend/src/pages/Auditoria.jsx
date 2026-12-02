@@ -1,3 +1,7 @@
+import TabelaPar, { ColunasPar } from '../components/tabelaPar/TabelaPar'
+import ExportarPar from '../components/tabelaPar/ExportarPar'
+import { useTabelaPar } from '../components/tabelaPar/useTabelaPar'
+import { CardsResumo } from '../components/tabelaPar/ui'
 import { useState, useEffect, useCallback } from "react"
 import { Clock, Search, X, Filter, ChevronDown, ChevronRight } from "lucide-react"
 import api from "../utils/api"
@@ -108,6 +112,19 @@ export default function Auditoria() {
   useEffect(() => { setPagina(0) }, [busca, filtroTabela, filtroAcao, filtroUsuario])
   useEffect(() => { carregar() }, [carregar])
 
+  const colunas = [
+    { chave: 'registro', titulo: 'Registro', largura: 320, fixa: true, valor: (r) => r.Nome_Registro || r.ID_Registro || '', render: (r) => <b title={r.Nome_Registro}>{r.Nome_Registro || r.ID_Registro || '—'}</b> },
+    { chave: 'modulo', titulo: 'Módulo', largura: 180, valor: (r) => TABELA_LABEL[r.Tabela] || r.Tabela || '' },
+    { chave: 'acao', titulo: 'Ação', largura: 140, valor: (r) => (ACAO_LABEL[r.Acao] || {}).label || r.Acao || '',
+      render: (r) => { const a = ACAO_LABEL[r.Acao] || { label: r.Acao, cor: T.text2, bg: T.cardAlt }; return <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 10px', borderRadius: 20, color: a.cor, background: a.bg }}>{a.label}</span> } },
+    { chave: 'usuario', titulo: 'Usuário', largura: 200, valor: (r) => r.Usuario_Nome || '' },
+    { chave: 'email', titulo: 'E-mail do usuário', largura: 240, valor: (r) => r.Usuario_Email || '' },
+    { chave: 'quando', titulo: 'Data e hora', largura: 160, valor: (r) => r.Criado_Em || '', render: (r) => fmtData(r.Criado_Em), exportar: (r) => fmtData(r.Criado_Em) },
+    { chave: 'id', titulo: 'Código do registro', largura: 160, valor: (r) => r.ID_Registro || '' },
+    { chave: 'mudou', titulo: 'Tem comparação', largura: 130, valor: (r) => (r.Dados_Antes || r.Dados_Depois ? 'Sim' : 'Não') },
+  ]
+  const tabela = useTabelaPar('auditoria', colunas, { ocultas: ['email', 'id'] })
+  const linhasOrdenadas = tabela.ordenar(registros)
   const limpar = () => { setBusca(""); setFiltroTabela(""); setFiltroAcao(""); setFiltroUsuario("") }
   const temFiltro = busca || filtroTabela || filtroAcao || filtroUsuario
 
@@ -122,6 +139,10 @@ export default function Auditoria() {
         <span style={{ fontSize: 12, fontWeight: 700, color: T.text2, background: T.cardAlt, border: `1px solid ${T.border}`, padding: "4px 12px", borderRadius: 20 }}>
           {total.toLocaleString("pt-BR")} registro(s)
         </span>
+        <ColunasPar colunas={colunas} tabela={tabela} />
+        <ExportarPar titulo="Histórico de alterações" nomeArquivo="Historico_de_alteracoes" linhas={linhasOrdenadas} colunas={tabela.colunasVisiveis}
+          opcoesAgrupar={[{ rotulo: 'Módulo', get: (r) => TABELA_LABEL[r.Tabela] || r.Tabela }, { rotulo: 'Usuário', get: (r) => r.Usuario_Nome || 'Sem usuário' }]}
+          descricaoFiltro={'Página ' + (pagina + 1) + ' de ' + Math.max(1, Math.ceil(total / POR_PAGINA)) + ' (' + registros.length + ' de ' + total + ' registros)'} desabilitado={loading} />
       </div>
 
       {/* Filtros */}
@@ -172,53 +193,10 @@ export default function Auditoria() {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {registros.map(r => {
-          const acaoInfo = ACAO_LABEL[r.Acao] || { label: r.Acao, cor: T.text2, bg: T.cardAlt }
-          const expandido = aberto === r.ID_Auditoria
-          const temDiff = r.Dados_Antes || r.Dados_Depois
-
-          return (
-            <div key={r.ID_Auditoria} style={{ background: T.card, borderRadius: 10, border: `1px solid ${expandido ? "#7C3AED" : T.border}`, overflow: "hidden" }}>
-              <button className="press-feedback"
-                onClick={() => temDiff && setAberto(expandido ? null : r.ID_Auditoria)}
-                style={{ width: "100%", display: "grid", gridTemplateColumns: "auto 1fr auto auto auto", gap: 12, alignItems: "center", padding: "12px 16px", background: "transparent", border: "none", cursor: temDiff ? "pointer" : "default", textAlign: "left" }}>
-                {temDiff
-                  ? (expandido ? <ChevronDown size={14} color="#7C3AED" /> : <ChevronRight size={14} color={T.text3} />)
-                  : <span style={{ width: 14 }} />
-                }
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: T.text1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {r.Nome_Registro || r.ID_Registro || "—"}
-                  </div>
-                  <div style={{ fontSize: 11, color: T.text2, marginTop: 2 }}>
-                    {TABELA_LABEL[r.Tabela] || r.Tabela}
-                    {r.ID_Registro && <span style={{ color: T.text3 }}> · {r.ID_Registro.slice(0, 8)}…</span>}
-                  </div>
-                </div>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 20, color: acaoInfo.cor, background: acaoInfo.bg, whiteSpace: "nowrap" }}>
-                  {acaoInfo.label}
-                </span>
-                <div style={{ textAlign: "right", minWidth: 130 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: T.text1 }}>{r.Usuario_Nome || "—"}</div>
-                  <div style={{ fontSize: 10, color: T.text2 }}>{r.Usuario_Email}</div>
-                </div>
-                <div style={{ fontSize: 11, color: T.text2, whiteSpace: "nowrap", minWidth: 120, textAlign: "right" }}>
-                  {fmtData(r.Criado_Em)}
-                </div>
-              </button>
-
-              {expandido && temDiff && (
-                <div style={{ padding: "0 16px 16px", borderTop: `1px solid ${T.border}` }}>
-                  <div style={{ marginTop: 12 }}>
-                    <DiffViewer antes={r.Dados_Antes} depois={r.Dados_Depois} />
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <TabelaPar colunas={colunas} linhas={linhasOrdenadas} tabela={tabela} chaveLinha={(r) => r.ID_Auditoria}
+        onLinhaClick={(r) => { if (r.Dados_Antes || r.Dados_Depois) setAberto(aberto === r.ID_Auditoria ? null : r.ID_Auditoria) }}
+        extraAberta={aberto} linhaExtra={(r) => <div style={{ padding: 16 }}><DiffViewer antes={r.Dados_Antes} depois={r.Dados_Depois} /></div>}
+        vazio={loading ? 'Carregando' : 'Nenhum registro encontrado'} />
 
       {/* Paginação */}
       {total > POR_PAGINA && (
