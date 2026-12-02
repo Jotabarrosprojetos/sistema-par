@@ -43,7 +43,7 @@ const PESSOAS = {
   diretoria:   { perfil: 'Admin', perfilCadastro: 'Diretoria' },
   financeiro:  { perfil: 'Admin', perfilCadastro: 'Financeiro' },
   adminTI:     { perfil: 'Admin', perfilCadastro: 'Admin' },
-  po:          { perfil: 'PO', perfilCadastro: 'PO' },
+  po:          { perfil: 'PO', perfilCadastro: 'PO', email: 'arquitetura@x.com' }, // o setor do PO vem do e-mail (02/12/2026)
   coordenador: { perfil: 'Coordenador', perfilCadastro: 'Coordenador' },
   comercial:   { perfil: 'Comercial', perfilCadastro: 'Comercial' },
 };
@@ -59,7 +59,7 @@ async function chamar(quem, rota, id, corpo) {
   return { status: r.status, corpo: json };
 }
 function plano(id, status, extra) {
-  planos[id] = { ID: id, ID_Projeto: 'proj-' + id, Nome_Projeto: 'Obra X', Status: status, Criado_Por: 'outra-pessoa', Dados_JSON: '{}', ID_Centro_Custo_OPP: '', ...(extra || {}) };
+  planos[id] = { ID: id, ID_Projeto: 'proj-' + id, Nome_Projeto: 'Obra X', Setor: 'Arquitetura', Status: status, Criado_Por: 'outra-pessoa', Dados_JSON: '{}', ID_Centro_Custo_OPP: '', ...(extra || {}) };
   return id;
 }
 

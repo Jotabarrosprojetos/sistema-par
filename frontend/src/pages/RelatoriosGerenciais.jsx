@@ -1,3 +1,4 @@
+import { esc } from '../utils/escapeHtml'
 import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'react-hot-toast'
 import { DocumentChartBarIcon } from '@heroicons/react/24/outline'
@@ -17,7 +18,7 @@ const mL = (ym) => {
 function htmlBase(titulo, subtitulo, body) {
   const origem = window.location.origin
   const emissao = new Date().toLocaleString('pt-BR')
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${titulo}</title>
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
 body{font-size:11px;color:#1e293b;background:#fff}
@@ -52,8 +53,8 @@ tr:nth-child(even) td{background:#f8fafc}
     contato@jbarrosprojetos.com.br / adm@jbarrosprojetos.com.br – (85) 2138.7366 – www.jbarrosprojetos.com.br
   </div>
 </div>
-<div class="titulo">${titulo}</div>
-<div class="sub">${subtitulo} · Emitido em ${emissao}</div>
+<div class="titulo">${esc(titulo)}</div>
+<div class="sub">${esc(subtitulo)} · Emitido em ${emissao}</div>
 ${body}
 <div class="wave">
   <svg viewBox="0 0 800 110" style="width:100%;display:block" preserveAspectRatio="none">
@@ -117,7 +118,7 @@ function rel1Setores(df, filtroSetor = 'Todos') {
     const s = setores.find(x => (x.setor||'').toLowerCase().includes(nome.toLowerCase().slice(0,4))) || {}
     const ok = (s.margemMedia||0) >= 23
     return `<tr>
-      <td><strong>${nome}</strong></td>
+      <td><strong>${esc(nome)}</strong></td>
       <td>${s.qtd||0}</td>
       <td>${fV(s.carteira||0)}</td>
       <td>${fV(s.lucro||0)}</td>
@@ -136,7 +137,7 @@ function rel1Setores(df, filtroSetor = 'Todos') {
     const rows = projs.map(r => {
       const ok = r.margemPerc >= 23
       return `<tr>
-        <td style="font-weight:600">${r.nome}</td>
+        <td style="font-weight:600">${esc(r.nome)}</td>
         <td>${fV(r.valorContrato)}</td>
         <td>${fV(r.lucroEstimado)}</td>
         <td><span class="chip" style="background:${ok?'#dcfce7':'#fee2e2'};color:${ok?'#15803d':'#dc2626'}">${fN(r.margemPerc)}%</span></td>
@@ -145,7 +146,7 @@ function rel1Setores(df, filtroSetor = 'Todos') {
       </tr>`
     }).join('')
     const sub = projs.reduce((s,r)=>s+r.valorContrato,0)
-    return `<div class="sec">${setor} — ${fV(sub)} · ${projs.length} projeto(s)</div>
+    return `<div class="sec">${esc(setor)} — ${fV(sub)} · ${projs.length} projeto(s)</div>
     <table><thead><tr><th>Projeto</th><th>Contrato</th><th>Lucro Est.</th><th>Margem</th><th>Recebido</th><th>% Rec.</th></tr></thead>
     <tbody>${rows}</tbody></table>`
   }).join('')
@@ -222,7 +223,7 @@ function rel2PlanejaXReal(projetos, filtroSetor = 'Todos') {
         ? `<br/><span style="font-size:8px;color:#64748b">OPP pago: ${fV(p.custoRealOPP)}</span>`
         : ''
       return `<tr>
-        <td><strong>${p.nome}</strong>${detOPP}${detEq}</td>
+        <td><strong>${esc(p.nome)}</strong>${detOPP}${detEq}</td>
         <td style="text-align:right;font-weight:700">${fV(p.valorContrato)}</td>
         <td style="text-align:right;color:#dc2626;font-weight:700">${fV(p.custoRealTotal)}</td>
         <td style="text-align:right;color:${saldo<0?'#dc2626':'#2A1C47'};font-weight:700">${fV(saldo)}</td>
@@ -230,12 +231,12 @@ function rel2PlanejaXReal(projetos, filtroSetor = 'Todos') {
       </tr>`
     }).join('')
 
-    return `<div class="sec">${setor}</div>
+    return `<div class="sec">${esc(setor)}</div>
     <table>
       <thead><tr><th>Projeto</th><th style="text-align:right">Valor do Contrato</th><th style="text-align:right">Total Gasto</th><th style="text-align:right">Saldo</th><th style="text-align:center">%</th></tr></thead>
       <tbody>${rows}
       <tr style="font-weight:800;background:#F1EFF6">
-        <td>Subtotal ${setor}</td>
+        <td>Subtotal ${esc(setor)}</td>
         <td style="text-align:right">${fV(tPlan)}</td>
         <td style="text-align:right;color:#dc2626">${fV(tReal)}</td>
         <td style="text-align:right;color:${tSald<0?'#dc2626':'#2A1C47'}">${fV(tSald)}</td>
@@ -373,7 +374,7 @@ function rel4Comparativo(projetos, filtroSetor = 'Todos') {
       const dev = p.totalRecebido - p.valorContrato
       const ok = p.percRecebido >= 50
       return `<tr>
-        <td style="font-weight:600">${p.nome}</td>
+        <td style="font-weight:600">${esc(p.nome)}</td>
         <td>${fV(p.valorContrato)}</td>
         <td><span class="chip" style="background:${p.margemPlan>=23?'#dcfce7':'#fee2e2'};color:${p.margemPlan>=23?'#15803d':'#dc2626'}">${fN(p.margemPlan)}%</span></td>
         <td style="color:#15803d;font-weight:700">${fV(p.totalRecebido)}</td>
@@ -382,11 +383,11 @@ function rel4Comparativo(projetos, filtroSetor = 'Todos') {
       </tr>`
     }).join('')
 
-    return `<div class="sec">${setor} — ${fV(tPlan)} planejado · ${fN(pSetor)}% executado</div>
+    return `<div class="sec">${esc(setor)} — ${fV(tPlan)} planejado · ${fN(pSetor)}% executado</div>
     <table><thead><tr><th>Projeto</th><th>Contrato (R$)</th><th>Margem Plan.</th><th>Recebido (R$)</th><th>% Exec.</th><th>Desvio (R$)</th></tr></thead>
     <tbody>${rows}
     <tr style="font-weight:800;background:#F1EFF6">
-      <td>Subtotal ${setor}</td>
+      <td>Subtotal ${esc(setor)}</td>
       <td>${fV(tPlan)}</td><td>—</td>
       <td>${fV(tReal)}</td>
       <td><span class="chip" style="background:#dbeafe;color:#2A1C47">${fN(pSetor)}%</span></td>

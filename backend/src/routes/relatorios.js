@@ -100,7 +100,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
     const wsPlan = wb.addWorksheet('Planejamento Financeiro');
 
     const V = pBR(plan.Valor_Contrato || 0);
-    const ip = pBR(plan.Impostos_Perc || 16.33);
+    const ip = Math.max(pBR(plan.Impostos_Perc || 16.33), 16.33);
     const ta = pBR(plan.Taxa_Adm_Perc || 12);
     const co = COMISSAO_FIXA_PERC;
     const impostos = V * ip / 100;
@@ -241,7 +241,7 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
     doc.fontSize(10).fillColor('#1E293B');
 
     const V = pBR(plan.Valor_Contrato || 0);
-    const ip = pBR(plan.Impostos_Perc || 16.33);
+    const ip = Math.max(pBR(plan.Impostos_Perc || 16.33), 16.33);
     const ta = pBR(plan.Taxa_Adm_Perc || 12);
     const co = COMISSAO_FIXA_PERC;
     const impostos = V * ip / 100;

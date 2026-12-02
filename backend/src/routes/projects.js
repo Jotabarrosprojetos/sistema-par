@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { auditMiddleware } = require('../middleware/audit');
-const { filtrarPorSetor, podeVerSetor, negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
+const { filtrarPorSetor, podeVerSetor, negarSeOutroSetor, idsProjetosVisiveis, restricaoDeSetor } = require('../utils/setorDoPO');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -282,6 +282,10 @@ router.post('/', authorize(PERFIS.ESCRITA), audit, async (req, res, next) => {
     if (!nome || !cliente) {
       return res.status(400).json({ error: 'Nome e cliente são obrigatórios.' });
     }
+    // PO só cria projeto no seu setor
+    if (restricaoDeSetor(req.user) !== null && !podeVerSetor(req.user, setor)) {
+      return res.status(403).json({ error: 'Você só cadastra projeto do seu setor.' });
+    }
 
     if (idClickUp) {
       const existentes = await db.readSheet('Projetos_Contratos');
@@ -328,6 +332,11 @@ router.put('/:id', authorize(PERFIS.ESCRITA), audit, async (req, res, next) => {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' });
     if (negarSeOutroSetor(req, res, project.Setor)) return;
+    // PO não passa o projeto para outro setor
+    if (restricaoDeSetor(req.user) !== null) {
+      const novo = req.body.Setor !== undefined ? req.body.Setor : req.body.setor
+      if (novo !== undefined && !podeVerSetor(req.user, novo)) return res.status(403).json({ error: 'Você não pode mudar o projeto para outro setor.' });
+    }
 
     if (req.body.ID_ClickUp && req.body.ID_ClickUp !== project.ID_ClickUp) {
       const existentes = await db.readSheet('Projetos_Contratos');

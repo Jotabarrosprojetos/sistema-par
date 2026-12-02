@@ -111,3 +111,31 @@ test('escrita: PO não grava em projeto de outro setor (404, nada é alterado)',
   assert.equal(await enviar('poArq', 'DELETE', '/api/terceirizados/t2'), 403) // PO nem cria nem exclui terceirizado;
   assert.equal(await enviar('poArq', 'POST', '/api/terceirizados', { idProjeto: 'i1', servico: 's', fornecedor: 'f' }), 403);
 });
+
+test('aprovar, rejeitar e replanejar: PO de outro setor recebe 404; id que não existe também', async () => {
+  for (const rota of ['/api/planejamento/pi/aprovar', '/api/planejamento/pi/rejeitar']) {
+    assert.equal(await enviar('poArq', 'POST', rota, { comentario: 'x' }), 404, rota);
+  }
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento/pi/aprovar', { acao: 'replanejamento', comentario: 'reabrir' }), 404);
+  assert.equal(await enviar('poSemSetor', 'POST', '/api/planejamento/pa/aprovar', { acao: 'replanejamento', comentario: 'reabrir' }), 404);
+});
+
+test('leituras do plano de outro setor: comparativo, despesas do OPP e importar O.S. dão 404 ao PO', async () => {
+  for (const rota of ['/api/planejamento/pi/comparativo', '/api/planejamento/i1/comparativo', '/api/planejamento/i1/despesas-opp',
+    '/api/planejamento/i1/despesas-opp?centroCusto=123', '/api/planejamento/pi/importar-os', '/api/planejamento/i1/importar-os?nrOs=999', '/api/planejamento/zzz/importar-os?nrOs=999']) {
+    const r = await ler('poArq', rota);
+    assert.equal(r.status, 404, rota);
+  }
+});
+
+test('POST /api/planejamento: PO precisa informar um projeto que exista, do seu setor', async () => {
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento', { nomeProjeto: 'sem projeto' }), 400);
+  assert.equal(await enviar('poArq', 'POST', '/api/planejamento', { idProjeto: 'nao-existe', nomeProjeto: 'x' }), 404);
+});
+
+test('projetos: PO não cria projeto em outro setor nem muda o setor do seu', async () => {
+  assert.equal(await enviar('poArq', 'POST', '/api/projetos', { nome: 'Novo', cliente: 'C', setor: 'Infraestrutura' }), 403);
+  assert.equal(await enviar('poArq', 'POST', '/api/projetos', { nome: 'Novo', cliente: 'C' }), 403);
+  assert.equal(await enviar('poArq', 'PUT', '/api/projetos/a1', { Setor: 'Infraestrutura' }), 403);
+  assert.equal(await enviar('poArq', 'PUT', '/api/projetos/a1', { setor: 'Saneamento' }), 403);
+});

@@ -1,3 +1,4 @@
+import { esc } from '../utils/escapeHtml'
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { FileText, ChevronDown, ChevronRight, Printer, Search, X, ArrowLeft } from "lucide-react"
@@ -131,7 +132,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Relatório PAR — ${plano.Nome_Projeto || ""}</title>
+  <title>Relatório PAR — ${esc(plano.Nome_Projeto || "")}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; font-size: 11px; color: #0F172A; padding: 28px; }
@@ -160,10 +161,10 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 </head>
 <body>
   <div style="font-size:9px;font-weight:700;color:#7C3AED;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Relatório PAR — Planejamento Aprovado</div>
-  <h1>${plano.Nome_Projeto || ""}</h1>
+  <h1>${esc(plano.Nome_Projeto || "")}</h1>
   <div class="sub">
-    ${plano.Cliente ? `Cliente: <strong>${plano.Cliente}</strong> &nbsp;·&nbsp; ` : ""}
-    ${plano.Setor ? `Setor: <strong>${plano.Setor}</strong> &nbsp;·&nbsp; ` : ""}
+    ${plano.Cliente ? `Cliente: <strong>${esc(plano.Cliente)}</strong> &nbsp;·&nbsp; ` : ""}
+    ${plano.Setor ? `Setor: <strong>${esc(plano.Setor)}</strong> &nbsp;·&nbsp; ` : ""}
     Status: <strong style="color:#15803D">Aprovado</strong>
   </div>
 
@@ -263,7 +264,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 
   ${d.justificativa ? `
   <h2>Justificativa / Observações</h2>
-  <div class="obs">${d.justificativa}</div>` : ""}
+  <div class="obs">${esc(d.justificativa)}</div>` : ""}
 </body>
 </html>`
 
@@ -518,7 +519,7 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
           <tbody>
             ${medicoes.map((m, i) => `
               <tr style="background:${i % 2 === 0 ? '#fff' : '#F8FAFC'}">
-                <td style="padding:6px 10px;border:1px solid #E2E8F0;color:#0F172A;font-weight:600">${m.etapa || "—"}</td>
+                <td style="padding:6px 10px;border:1px solid #E2E8F0;color:#0F172A;font-weight:600">${esc(m.etapa || "—")}</td>
                 <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:center;color:#7C3AED;font-weight:700">${m.percentual ? m.percentual + "%" : "—"}</td>
                 <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:right;color:#0F172A;font-weight:700">${m.valor ? fV(pBR(m.valor)) : "—"}</td>
                 <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:center;color:#475569">${fD(m.dataPrevisao || m.data_previsao)}</td>
@@ -530,8 +531,8 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
     return `
       <div style="break-inside:avoid;margin-bottom:28px;border:1.5px solid #E2E8F0;border-radius:10px;overflow:hidden">
         <div style="background:#F8FAFC;padding:14px 18px;border-bottom:1px solid #E2E8F0">
-          <div style="font-size:15px;font-weight:800;color:#0F172A">${p.Nome_Projeto || "—"}</div>
-          <div style="font-size:12px;color:#64748B;margin-top:3px">${p.Cliente || "—"}</div>
+          <div style="font-size:15px;font-weight:800;color:#0F172A">${esc(p.Nome_Projeto || "—")}</div>
+          <div style="font-size:12px;color:#64748B;margin-top:3px">${esc(p.Cliente || "—")}</div>
         </div>
         <div style="padding:12px 18px">
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">

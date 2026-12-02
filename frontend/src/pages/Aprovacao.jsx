@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { esc } from '../utils/escapeHtml'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import { ShieldCheckIcon, LockClosedIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline'
@@ -32,16 +33,16 @@ function gerarPDFBaseline(b, nomeProjeto) {
     .right { text-align: right; }
     .total { font-weight: 800; background: #F8FAFC; }
   </style></head><body>
-  <h1>${b.versaoLabel || 'Baseline'} — ${nomeProjeto || ''}</h1>
+  <h1>${b.versaoLabel || 'Baseline'} — ${esc(nomeProjeto || '')}</h1>
   <div class="sub">Travado em ${b.travadoEm ? new Date(b.travadoEm).toLocaleString('pt-BR') : '—'} por ${b.travadoPor || '—'}</div>
 
   <h2>Financeiro</h2>
   <div class="grid">
     <div class="card"><div class="card-label">Valor do Contrato</div><div class="card-val">${fmtCur(b.valorContrato)}</div></div>
-    <div class="card"><div class="card-label">Impostos</div><div class="card-val">${b.impostosPerc || 0}%</div></div>
+    <div class="card"><div class="card-label">Impostos</div><div class="card-val">${b.impostosPerc || 16.33}%</div></div>
     <div class="card"><div class="card-label">Taxa Adm</div><div class="card-val">${b.taxaAdmPerc || 0}%</div></div>
     <div class="card"><div class="card-label">Comissão</div><div class="card-val">${b.comissaoPerc || 7.5}%</div></div>
-    <div class="card"><div class="card-label">Receita Líquida</div><div class="card-val">${fmtCur(b.valorContrato * (1 - (b.impostosPerc || 0) / 100 - (b.taxaAdmPerc || 0) / 100 - (b.comissaoPerc || 7.5) / 100))}</div></div>
+    <div class="card"><div class="card-label">Receita Líquida</div><div class="card-val">${fmtCur(b.valorContrato * (1 - (b.impostosPerc || 16.33) / 100 - (b.taxaAdmPerc || 0) / 100 - (b.comissaoPerc || 7.5) / 100))}</div></div>
   </div>
 
   <h2>Datas Planejadas</h2>
@@ -61,21 +62,21 @@ function gerarPDFBaseline(b, nomeProjeto) {
   ${(b.terceirizados || []).length > 0 ? `
   <h2>Serviços Terceirizados</h2>
   <table><tr><th>Descrição</th><th>Fornecedor</th><th class="right">Valor</th></tr>
-  ${linhas(b.terceirizados, t => `<tr><td>${t.descricao}</td><td>${t.fornecedor || '—'}</td><td class="right">${fmtCur(t.custo)}</td></tr>`)}
+  ${linhas(b.terceirizados, t => `<tr><td>${esc(t.descricao)}</td><td>${esc(t.fornecedor || '—')}</td><td class="right">${fmtCur(t.custo)}</td></tr>`)}
   <tr class="total"><td colspan="2">Total</td><td class="right">${fmtCur(b.terceirizados.reduce((s, t) => s + t.custo, 0))}</td></tr>
   </table>` : ''}
 
   ${(b.despesas || []).length > 0 ? `
   <h2>Despesas Gerais</h2>
   <table><tr><th>Descrição</th><th class="right">Valor</th></tr>
-  ${linhas(b.despesas, d => `<tr><td>${d.descricao}</td><td class="right">${fmtCur(d.valor)}</td></tr>`)}
+  ${linhas(b.despesas, d => `<tr><td>${esc(d.descricao)}</td><td class="right">${fmtCur(d.valor)}</td></tr>`)}
   <tr class="total"><td>Total</td><td class="right">${fmtCur(b.despesas.reduce((s, d) => s + d.valor, 0))}</td></tr>
   </table>` : ''}
 
   ${(b.medicoes || []).length > 0 ? `
   <h2>Medições Planejadas</h2>
   <table><tr><th>Etapa</th><th class="right">%</th><th class="right">Valor</th><th>Previsão</th></tr>
-  ${linhas(b.medicoes, m => `<tr><td>${m.etapa}</td><td class="right">${m.percentual}%</td><td class="right">${fmtCur(m.valor)}</td><td>${m.dataPrevisao ? new Date(m.dataPrevisao + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</td></tr>`)}
+  ${linhas(b.medicoes, m => `<tr><td>${esc(m.etapa)}</td><td class="right">${m.percentual}%</td><td class="right">${fmtCur(m.valor)}</td><td>${m.dataPrevisao ? new Date(m.dataPrevisao + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</td></tr>`)}
   </table>` : ''}
 
   </body></html>`
@@ -611,10 +612,10 @@ export default function Aprovacao() {
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 14 }}>
                       {[
                         ["Valor do Contrato", fmtCur(versaoViewing.valorContrato)],
-                        ["Impostos", `${versaoViewing.impostosPerc || 0}%`],
+                        ["Impostos", `${versaoViewing.impostosPerc || 16.33}%`],
                         ["Taxa Adm", `${versaoViewing.taxaAdmPerc || 0}%`],
                         ["Comissão", `${versaoViewing.comissaoPerc || 7.5}%`],
-                        ["Receita Líquida", fmtCur((versaoViewing.valorContrato || 0) * (1 - (versaoViewing.impostosPerc || 0) / 100 - (versaoViewing.taxaAdmPerc || 0) / 100 - (versaoViewing.comissaoPerc || 7.5) / 100))],
+                        ["Receita Líquida", fmtCur((versaoViewing.valorContrato || 0) * (1 - (versaoViewing.impostosPerc || 16.33) / 100 - (versaoViewing.taxaAdmPerc || 0) / 100 - (versaoViewing.comissaoPerc || 7.5) / 100))],
                       ].map(([label, val]) => (
                         <div key={label} style={{ padding: "8px 10px", borderRadius: 8, background: T.bg, border: `1px solid ${T.border}` }}>
                           <div style={{ fontSize: 10, color: T.text3, fontWeight: 600 }}>{label}</div>

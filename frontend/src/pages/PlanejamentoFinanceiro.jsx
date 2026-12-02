@@ -1,3 +1,4 @@
+import { esc } from '../utils/escapeHtml'
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { toast } from "react-hot-toast"
@@ -814,7 +815,7 @@ export default function PlanejamentoFinanceiro() {
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rel. Medições</title>
     <style>body{font-family:Arial,sans-serif;margin:20px}table{border-collapse:collapse}@media print{.noprint{display:none}}</style></head><body>
     <div style="margin-bottom:12px">
-      <strong style="font-size:14px">Relatório de Medições — ${setor==='Todos'?'Todos os Setores':setor}</strong><br>
+      <strong style="font-size:14px">Relatório de Medições — ${esc(setor==='Todos'?'Todos os Setores':setor)}</strong><br>
       <span style="font-size:11px;color:#64748B">Gerado em: ${agora} | ${lista.length} projetos aprovados</span>
     </div>
     <table>${headerRow}${dataRows}</table>
@@ -949,7 +950,7 @@ export default function PlanejamentoFinanceiro() {
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Relatório PAR — ${form.nomeProjeto || ""}</title>
+<title>Relatório PAR — ${esc(form.nomeProjeto || "")}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: Arial, sans-serif; font-size: 11px; color: #0F172A; padding: 24px; }
@@ -990,10 +991,10 @@ export default function PlanejamentoFinanceiro() {
 </head>
 <body>
   <div class="tag">Planejamento Financeiro — Sistema PAR · Jota Barros Projetos</div>
-  <h1>${form.nomeProjeto || projetoSelecionado?.Nome || ""}</h1>
+  <h1>${esc(form.nomeProjeto || projetoSelecionado?.Nome || "")}</h1>
   <div class="sub">
-    ${form.cliente ? `Cliente: <strong>${form.cliente}</strong> &nbsp;·&nbsp; ` : ""}
-    ${form.setor   ? `Setor: <strong>${form.setor}</strong> &nbsp;·&nbsp; ` : ""}
+    ${form.cliente ? `Cliente: <strong>${esc(form.cliente)}</strong> &nbsp;·&nbsp; ` : ""}
+    ${form.setor   ? `Setor: <strong>${esc(form.setor)}</strong> &nbsp;·&nbsp; ` : ""}
     ${form.tipologia ? `Tipologia: <strong>${form.tipologia}</strong> &nbsp;·&nbsp; ` : ""}
     Status: <span class="status status-${(planStatus || "rascunho").toLowerCase().replace(" ", "-").replace("ã","a").replace("ç","c")}">${planStatus || "Rascunho"}</span>
   </div>
@@ -1089,7 +1090,7 @@ export default function PlanejamentoFinanceiro() {
 
   ${form.justificativa ? `
   <h2>Justificativa / Observações</h2>
-  <div class="obs">${form.justificativa}</div>` : ""}
+  <div class="obs">${esc(form.justificativa)}</div>` : ""}
 
   <div class="footer">
     <span>Sistema PAR · Jota Barros Projetos</span>
@@ -1622,7 +1623,7 @@ export default function PlanejamentoFinanceiro() {
                   <div style={{ display: "flex", gap: 4, alignSelf: "end" }}>
                     {isEditing ? (<>
                       <button onClick={() => salvarMedicao(i)} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #BBF7D0", background: "#F0FDF4", color: "#15803D", cursor: "pointer", fontWeight: 700, fontSize: 12 }}>Salvar</button>
-                      <button onClick={() => setEditingMedicao(null)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", color: "#64748B", cursor: "pointer", fontSize: 12 }}>✕</button>
+                      <button onClick={() => setEditingMedicao(null)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", color: "#64748B", cursor: "pointer", fontSize: 12 }}>×</button>
                     </>) : (<>
                       <button onClick={() => setEditingMedicao(i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #BFDBFE", background: "#EFF6FF", color: "#2563EB", cursor: "pointer", fontSize: 12 }}>Editar</button>
                       <button onClick={() => delRow("medicoes", i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #FECACA", background: "#FEF2F2", color: "#DC2626", cursor: "pointer" }}><Trash2 size={14} /></button>
@@ -2196,7 +2197,7 @@ export default function PlanejamentoFinanceiro() {
                   Travado em {new Date(baselineViewing.travadoEm).toLocaleDateString("pt-BR")} por {baselineViewing.travadoPor}
                 </span>
               </div>
-              <button onClick={() => setBaselineViewing(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#94A3B8", fontSize: 20, lineHeight: 1 }}>✕</button>
+              <button onClick={() => setBaselineViewing(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#94A3B8", fontSize: 20, lineHeight: 1 }}>×</button>
             </div>
 
             <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 20 }}>

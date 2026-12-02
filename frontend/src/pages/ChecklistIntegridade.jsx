@@ -82,7 +82,7 @@ function ErroModal({ projeto, onClose }) {
             <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A", marginTop: 2 }}>{projeto.Nome}</div>
             {projeto.Cliente && <div style={{ fontSize: 12, color: "#94A3B8" }}>{projeto.Cliente}</div>}
           </div>
-          <button className="press-feedback" onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#94A3B8", fontSize: 18, lineHeight: 1 }}>✕</button>
+          <button className="press-feedback" onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "#94A3B8", fontSize: 18, lineHeight: 1 }}>×</button>
         </div>
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
           {(projeto.Erros || []).map((e, i) => (

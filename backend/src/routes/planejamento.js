@@ -7,7 +7,7 @@ const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
-const { filtrarPorSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
+const { filtrarPorSetor, negarSeOutroSetor, restricaoDeSetor } = require('../utils/setorDoPO');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
 
 // ── Constantes hardcoded PAR (Metodologia Jota Barros) ───────────────────────
@@ -337,6 +337,16 @@ async function negarPlanoDeOutroSetor(req, res, plan) {
   return negarSeOutroSetor(req, res, setor);
 }
 
+// PO só lê o que é do seu setor, também nas rotas que aceitam centro de custo ou O.S. pela query:
+// para PO o id da rota precisa ser de um plano ou projeto do setor dele (senão 404).
+async function negarIdDeOutroSetor(req, res, id) {
+  if (restricaoDeSetor(req.user) === null) return false;
+  const plan = await db.findOne('Planejamentos', (p) => p.ID === id || p.ID_Projeto === id);
+  if (plan) return negarPlanoDeOutroSetor(req, res, plan);
+  const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === id);
+  return negarSeOutroSetor(req, res, proj && proj.Setor);
+}
+
 // GET /api/planejamento/:id — detalhe de um planejamento
 router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
   try {
@@ -364,6 +374,9 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
     if (dados.idProjeto) {
       const projDoPlano = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === dados.idProjeto);
       if (projDoPlano && negarSeOutroSetor(req, res, projDoPlano.Setor)) return;
+      if (!projDoPlano && restricaoDeSetor(req.user) !== null) return res.status(404).json({ error: 'Não encontrado.' });
+    } else if (restricaoDeSetor(req.user) !== null) {
+      return res.status(400).json({ error: 'Informe o projeto do planejamento.' });
     }
     const totais = calcularTotais(dados);
 
@@ -551,6 +564,7 @@ async function handleAprovar(req, res, next, acaoForced) {
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     const acao = acaoForced || req.body.acao || 'aprovar';
     const comentario = req.body.comentario || req.body.justificativa || '';
@@ -1065,6 +1079,7 @@ router.get('/:id/comparativo', authMiddleware, authorize('PO','Comercial','Finan
     // Aceita tanto o ID do planejamento quanto o ID do projeto
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     let dados = {};
     try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
@@ -1381,6 +1396,7 @@ router.get('/:id/comparativo', authMiddleware, authorize('PO','Comercial','Finan
 // GET /api/planejamento/:id/despesas-opp — busca despesas reais do OPP pelo centro de custo
 router.get('/:id/despesas-opp', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
   try {
+    if (await negarIdDeOutroSetor(req, res, req.params.id)) return;
     // Aceita centro de custo direto via query param (para importação sem salvar antes)
     let centroCusto = req.query.centroCusto || '';
     let ccIdConfirmado = null;
@@ -1523,6 +1539,7 @@ router.get('/opp/ordens-servico', authMiddleware, authorize('PO','Comercial','Fi
 // GET /api/planejamento/:id/importar-os — importa terceirizados via número da O.S. no OPP
 router.get('/:id/importar-os', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
   try {
+    if (await negarIdDeOutroSetor(req, res, req.params.id)) return;
     const { oppRequest } = require('../services/oppService');
 
     // Aceita nrOs direto via query param ou lê do planejamento salvo
