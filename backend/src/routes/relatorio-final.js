@@ -2,6 +2,7 @@ const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { negarSeOutroSetor } = require('../utils/setorDoPO');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -29,6 +30,7 @@ router.get('/:idProjeto', async (req, res, next) => {
     ]);
 
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    if (negarSeOutroSetor(req, res, projeto.Setor)) return;
 
     let dadosPlan = {};
     let baseline = null;

@@ -4,6 +4,7 @@ const axios = require('axios');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
+const { negarSeOutroSetor } = require('../utils/setorDoPO');
 const { processWebhookEvent } = require('../services/clickupService');
 
 const router = express.Router();
@@ -202,6 +203,8 @@ router.post('/sync-horas/:idProjeto', authorize(PERFIS.SINCRONIZAR), async (req,
 // GET /api/clickup/horas/:idProjeto — horas estimadas vs logadas por projeto
 router.get('/horas/:idProjeto', async (req, res, next) => {
   try {
+    const projetoDasHoras = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
+    if (negarSeOutroSetor(req, res, projetoDasHoras && projetoDasHoras.Setor)) return;
     const logs = await db.findRows('Log_Horas', (l) => l.ID_Projeto === req.params.idProjeto);
     const plan = await db.findOne('Planejamentos', (p) => p.ID_Projeto === req.params.idProjeto);
 

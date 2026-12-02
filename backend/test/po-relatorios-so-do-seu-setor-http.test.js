@@ -1,0 +1,93 @@
+// Relatórios, relatório final e horas do ClickUp: o PO só recebe o que é do seu setor (revisão de 02/12/2026).
+process.env.JWT_SECRET = 'segredo-de-teste';
+delete process.env.USE_POSTGRES;
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const http = require('node:http');
+const jwt = require('jsonwebtoken');
+const express = require('express');
+
+const tabelas = {
+  Projetos_Contratos: [
+    { ID_Projeto: 'a1', Nome: 'ARQ-1 Escola', Setor: 'Arquitetura', Status: 'Em Andamento' },
+    { ID_Projeto: 'i1', Nome: 'INF-1 Estrada', Setor: 'Infraestrutura', Status: 'Em Andamento' },
+    { ID_Projeto: 's1', Nome: 'SAN-1 Esgoto', Setor: 'Saneamento', Status: 'Em Andamento' },
+  ],
+  Planejamentos: [
+    { ID: 'pa', ID_Projeto: 'a1', Setor: 'Arquitetura', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '100' },
+    { ID: 'pi', ID_Projeto: 'i1', Setor: '', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '200' },
+    { ID: 'ps', ID_Projeto: 's1', Setor: 'Saneamento', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '300' },
+  ],
+  Alertas: [
+    { ID: 'x1', ID_Projeto: 'a1', Status: 'ativo', Setor_Destino: 'PO', Nivel: 'warn', Data_Geracao: '2026-12-01' },
+    { ID: 'x2', ID_Projeto: 'i1', Status: 'ativo', Setor_Destino: 'PO', Nivel: 'warn', Data_Geracao: '2026-12-01' },
+  ],
+  Medicoes: [], Terceirizados: [
+    { ID: 't1', ID_Projeto: 'a1', Setor: 'Arquitetura' }, { ID: 't2', ID_Projeto: 'i1', Setor: '' },
+  ], OrdensCompra_OPP: [], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
+};
+const bancoFalso = new Proxy({
+  async readSheet(t) { return tabelas[t] || []; },
+  async findRows(t, pred) { return (tabelas[t] || []).filter(pred); },
+  async findOne(t, pred) { return (tabelas[t] || []).find(pred) || null; },
+}, { get: (alvo, nome) => alvo[nome] || (async () => []) });
+function injetar(rel, exportado) {
+  const f = require.resolve(path.join(__dirname, '..', rel));
+  require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
+}
+injetar('src/services/googleSheetsService.js', bancoFalso);
+injetar('src/services/alertService.js', { createAlert: async () => {}, checkAllAlerts: async () => {} });
+
+const app = express();
+app.use(express.json());
+app.use('/api/relatorios', require('../src/routes/relatorios'));
+app.use('/api/relatorio-final', require('../src/routes/relatorio-final'));
+app.use('/api/clickup', require('../src/routes/clickup'));
+app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+let servidor; let base;
+test.before(async () => { await new Promise((ok) => { servidor = http.createServer(app).listen(0, ok); }); base = 'http://127.0.0.1:' + servidor.address().port; });
+test.after(() => { servidor.close(); setTimeout(() => process.exit(process.exitCode || 0), 300).unref(); });
+
+const PESSOAS = {
+  poArq: { perfil: 'PO', perfilCadastro: 'PO', email: 'arquitetura@x.com' },
+  poSan: { perfil: 'PO', perfilCadastro: 'PO', email: 'saneamento@x.com' },
+  poSemSetor: { perfil: 'PO', perfilCadastro: 'PO', email: 'cassio@x.com' },
+  diretoria: { perfil: 'Admin', perfilCadastro: 'Diretoria', email: 'roberto@x.com' },
+};
+async function ler(quem, rota) {
+  const token = jwt.sign({ id: 'u-' + quem, nome: quem, ...PESSOAS[quem] }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + rota, { headers: { authorization: 'Bearer ' + token } });
+  let corpo = null; try { corpo = await r.json(); } catch {}
+  return { status: r.status, corpo };
+}
+
+
+test('auditoria JSON: PO só enxerga projetos do seu setor; Diretoria vê todos', async () => {
+  const po = await ler('poArq', '/api/relatorios/auditoria');
+  assert.equal(po.status, 200);
+  assert.ok(!JSON.stringify(po.corpo).match(/INF-1|SAN-1/), 'PO viu projeto de outro setor');
+  const dir = await ler('diretoria', '/api/relatorios/auditoria');
+  assert.equal(dir.status, 200);
+  assert.ok(dir.corpo.projetos.length >= po.corpo.projetos.length);
+});
+
+test('relatório de terceirizados: PO só recebe os do seu setor', async () => {
+  assert.deepEqual((await ler('poArq', '/api/relatorios/terceirizados')).corpo.map((t) => t.ID), ['t1']);
+  assert.equal((await ler('diretoria', '/api/relatorios/terceirizados')).corpo.length, 2);
+  assert.equal((await ler('poSemSetor', '/api/relatorios/terceirizados')).corpo.length, 0);
+});
+
+test('Excel e PDF do planejamento, relatório final e horas do ClickUp: projeto de outro setor dá 404 ao PO', async () => {
+  for (const rota of ['/api/relatorios/planejamento/i1/excel', '/api/relatorios/planejamento/i1/pdf', '/api/relatorio-final/i1', '/api/clickup/horas/i1']) {
+    assert.equal((await ler('poArq', rota)).status, 404, rota);
+    assert.equal((await ler('poSemSetor', rota)).status, 404, 'sem setor ' + rota);
+  }
+});
+
+test('relatório final e horas do ClickUp: o PO lê o do seu setor e a Diretoria lê qualquer um', async () => {
+  assert.equal((await ler('poArq', '/api/relatorio-final/a1')).status, 200);
+  assert.equal((await ler('poArq', '/api/clickup/horas/a1')).status, 200);
+  assert.equal((await ler('diretoria', '/api/relatorio-final/i1')).status, 200);
+  assert.equal((await ler('diretoria', '/api/clickup/horas/i1')).status, 200);
+});

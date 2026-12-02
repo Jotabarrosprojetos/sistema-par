@@ -2,6 +2,7 @@
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import api from '../utils/api'
 import ListaPadrao from '../components/tabelaPar/ListaPadrao'
+import { parseDinheiro } from '../utils/dinheiro'
 
 const SETORES = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
 
@@ -21,7 +22,7 @@ const concl = (m) => ['Concluida', 'Concluída', 'Concluido', 'Realizada', 'Real
 const colunasMedicoes = [
   { chave: 'med', titulo: 'Medição', largura: 240, fixa: true, valor: (m) => m.descricao || m.etapa || 'Medição ' + (m._i + 1), render: (m) => <b>{m.descricao || m.etapa || 'Medição ' + (m._i + 1)}</b> },
   { chave: 'prev', titulo: 'Data prevista', largura: 130, valor: (m) => m.dataPrevista || m.dataPrevisaoPlanejada || '' },
-  { chave: 'vplan', titulo: 'Valor planejado', largura: 150, alinhar: 'right', valor: (m) => parseFloat(m.valor || m.valorPlanejado || 0) || 0, render: (m) => <b style={{ color: '#7C3AED' }}>{fmt(m.valor || m.valorPlanejado)}</b>, exportar: (m) => fmt(m.valor || m.valorPlanejado) },
+  { chave: 'vplan', titulo: 'Valor planejado', largura: 150, alinhar: 'right', valor: (m) => parseDinheiro(m.valor || m.valorPlanejado || 0) || 0, render: (m) => <b style={{ color: '#7C3AED' }}>{fmt(m.valor || m.valorPlanejado)}</b>, exportar: (m) => fmt(m.valor || m.valorPlanejado) },
   { chave: 'vreal', titulo: 'Valor realizado', largura: 150, alinhar: 'right', valor: (m) => Number(m.valorRealizado) || 0, render: (m) => (m.valorRealizado > 0 ? <b style={{ color: '#15803D' }}>{fmt(m.valorRealizado)}</b> : '—'), exportar: (m) => (m.valorRealizado > 0 ? fmt(m.valorRealizado) : '') },
   { chave: 'fis', titulo: 'Físico', largura: 140, valor: (m) => m.statusFisico || 'Não iniciado',
     render: (m) => selo(m.statusFisico || 'Não iniciado', concl(m) ? '#DCFCE7' : m.statusFisico === 'Cancelada' ? '#F1F5F9' : '#EFF6FF', concl(m) ? '#15803D' : m.statusFisico === 'Cancelada' ? '#64748B' : '#2563EB') },
@@ -343,7 +344,7 @@ export default function Acompanhamento() {
               <div style={{ padding: '18px 24px', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ fontWeight: 800, fontSize: 15, color: '#0F172A' }}>Medições ({comparativo.medicoes.length})</div>
                 <div style={{ fontSize: 12, color: '#64748B' }}>
-                  Total planejado: <strong style={{ color: '#7C3AED' }}>{fmt(comparativo.medicoes.reduce((s, m) => s + parseFloat(m.valor || m.valorPlanejado || 0), 0))}</strong>
+                  Total planejado: <strong style={{ color: '#7C3AED' }}>{fmt(comparativo.medicoes.reduce((s, m) => s + (parseDinheiro(m.valor || m.valorPlanejado || 0) || 0), 0))}</strong>
                 </div>
               </div>
               <div style={{ padding: 12 }}>
@@ -353,7 +354,7 @@ export default function Acompanhamento() {
                   cards={(ls) => [
                     { rotulo: 'Medições no filtro', valor: ls.length },
                     { rotulo: 'Atrasadas', valor: ls.filter((m) => m.atrasoDias > 0).length, tom: ls.some((m) => m.atrasoDias > 0) ? 'critico' : undefined, filtro: (m) => m.atrasoDias > 0 },
-                    { rotulo: 'Valor planejado', valor: fmt(ls.reduce((a, m) => a + (parseFloat(m.valor || m.valorPlanejado || 0) || 0), 0)) },
+                    { rotulo: 'Valor planejado', valor: fmt(ls.reduce((a, m) => a + (parseDinheiro(m.valor || m.valorPlanejado || 0) || 0), 0)) },
                     { rotulo: 'Valor realizado', valor: fmt(ls.reduce((a, m) => a + (Number(m.valorRealizado) || 0), 0)), tom: 'ok' },
                   ]} />
               </div>

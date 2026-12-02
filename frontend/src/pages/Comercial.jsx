@@ -41,6 +41,7 @@ export default function Comercial() {
 
   // Clientes filters
   const [filtroSituacao, setFiltroSituacao] = useState("Ativo")
+  const [filtroTipo, setFiltroTipo] = useState("")
 
   const padraoAplicado = useRef(false)
 
@@ -74,8 +75,10 @@ export default function Comercial() {
 
   const clientesFiltrados = useMemo(() => clientes.filter(c => {
     const matchSituacao = !filtroSituacao || c.situacao_cliente === filtroSituacao
-    return matchSituacao
-  }), [clientes, filtroSituacao])
+    const matchTipo = !filtroTipo || c.tipo_cadastro === filtroTipo
+    return matchSituacao && matchTipo
+  }), [clientes, filtroSituacao, filtroTipo])
+  const tiposDaBase = useMemo(() => [...new Set(clientes.map(c => c.tipo_cadastro).filter(Boolean))].sort(), [clientes])
 
   const colunas = [
     { chave: "razao", titulo: "Razão social", largura: 300, fixa: true, valor: (c) => c.razao_cliente || "", render: (c) => <b>{c.razao_cliente || "—"}</b> },
@@ -150,6 +153,9 @@ export default function Comercial() {
             <Chip label="Todos" active={!filtroSituacao} onClick={() => setFiltroSituacao("")} />
             <Chip label="Ativo" active={filtroSituacao === "Ativo"} onClick={() => setFiltroSituacao("Ativo")} />
             <Chip label="Inativo" active={filtroSituacao === "Inativo"} onClick={() => setFiltroSituacao("Inativo")} />
+            <span style={{ width: 12 }} />
+            <Chip label="Todos os tipos" active={!filtroTipo} onClick={() => setFiltroTipo("")} />
+            {tiposDaBase.map(t => <Chip key={t} label={t} active={filtroTipo === t} onClick={() => setFiltroTipo(t)} />)}
           </div>
           <ListaPadrao idTela="fornecedores-clientes" titulo="Fornecedores e clientes (OPP)" nomeArquivo="Fornecedores_e_clientes_OPP" linhas={clientesFiltrados} colunas={colunas}
             chaveLinha={(c) => c.id_cliente || c.cnpj_cliente || c.cpf_cliente || c.razao_cliente} onLinhaClick={abrirDetalhe} carregando={loading} vazio="Nenhum cliente encontrado"

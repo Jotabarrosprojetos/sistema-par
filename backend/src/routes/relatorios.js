@@ -5,6 +5,7 @@ const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -55,6 +56,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
 
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
+    if (negarSeOutroSetor(req, res, project && project.Setor)) return;
     let dados = {};
     try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
 
@@ -196,6 +198,8 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID_Projeto === req.params.idProjeto);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    const projetoDoPdf = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
+    if (negarSeOutroSetor(req, res, projetoDoPdf && projetoDoPdf.Setor)) return;
 
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
     res.setHeader('Content-Type', 'application/pdf');
@@ -314,7 +318,9 @@ router.get('/terceirizados', async (req, res, next) => {
       if (id) porOC[id] = pBROpp(oc.Valor_Total || 0);
     }
 
-    const enriched = tercs.map((t) => {
+    const idsVisiveis = idsProjetosVisiveis(req.user, projects);
+    const tercsVisiveis = idsVisiveis ? tercs.filter((t) => idsVisiveis.has(t.ID_Projeto)) : tercs;
+    const enriched = tercsVisiveis.map((t) => {
       const proj = map[t.ID_Projeto] || {};
       const valorOC = t.OC ? porOC[String(t.OC).trim()] : undefined;
       const valorContratado = valorOC !== undefined && valorOC > 0 ? valorOC : pBR(t.Valor_Contratado || 0);
@@ -331,6 +337,13 @@ router.get('/terceirizados', async (req, res, next) => {
     next(err);
   }
 });
+
+// PO só enxerga projetos do seu setor nos relatórios de auditoria (os demais perfis veem tudo).
+function restringirAuditoria(req, projetos, terceirizados, alertas) {
+  const ids = idsProjetosVisiveis(req.user, projetos);
+  if (!ids) return [projetos, terceirizados, alertas];
+  return [projetos.filter((p) => ids.has(p.ID_Projeto)), terceirizados.filter((t) => ids.has(t.ID_Projeto)), alertas.filter((a) => ids.has(a.ID_Projeto))];
+}
 
 // ── Helpers de auditoria ──────────────────────────────────────────────────────
 
@@ -412,7 +425,8 @@ router.get('/auditoria', withTimeout(20000), async (req, res, next) => {
       db.readSheet('Terceirizados'),
       db.readSheet('Alertas'),
     ]);
-    const data = await buildAuditData(projetos, terceirizados, alertas);
+    const [projetosVis, tercVis, alertasVis] = restringirAuditoria(req, projetos, terceirizados, alertas);
+    const data = await buildAuditData(projetosVis, tercVis, alertasVis);
     res.json({ projetos: data, geradoEm: new Date().toISOString() });
   } catch (err) {
     next(err);
@@ -427,7 +441,8 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
       db.readSheet('Terceirizados'),
       db.readSheet('Alertas'),
     ]);
-    const data = await buildAuditData(projetos, terceirizados, alertas);
+    const [projetosVis, tercVis, alertasVis] = restringirAuditoria(req, projetos, terceirizados, alertas);
+    const data = await buildAuditData(projetosVis, tercVis, alertasVis);
     const erros = data.filter((p) => p.Auditoria === 'ERRO');
 
     const doc = new PDFDocument({ margin: 45, size: 'A4', layout: 'landscape' });
@@ -538,7 +553,8 @@ router.get('/auditoria/excel', withTimeout(25000), async (req, res, next) => {
       db.readSheet('Terceirizados'),
       db.readSheet('Alertas'),
     ]);
-    const data = await buildAuditData(projetos, terceirizados, alertas);
+    const [projetosVis, tercVis, alertasVis] = restringirAuditoria(req, projetos, terceirizados, alertas);
+    const data = await buildAuditData(projetosVis, tercVis, alertasVis);
 
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Sistema PAR — Jota Barros Projetos';
