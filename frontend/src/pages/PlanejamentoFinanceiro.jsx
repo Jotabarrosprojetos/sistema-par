@@ -4,13 +4,15 @@ import { toast } from "react-hot-toast"
 import {
   BadgeDollarSign, Save, Calculator, AlertTriangle, Plus, Trash2,
   CheckCircle, ChevronDown, ChevronRight, ArrowLeft, Lock, RefreshCw,
-  FileSpreadsheet, ThumbsUp, TrendingUp, Search, Printer,
+  FileSpreadsheet, ThumbsUp, TrendingUp, Search, Printer, XCircle, Clock,
 } from "lucide-react"
 import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
 import { perfilDecideAprovacao, perfilPodeReplanejar } from "../utils/acessoTelas"
 import * as XLSX from "xlsx"
+import ListaPlanejamentos from "../components/Planejamento/ListaPlanejamentos"
+import { BotaoPar } from "../components/tabelaPar/ui"
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
@@ -195,7 +197,7 @@ function DespesasOPPCard({ despesasOPP, fmt }) {
   return (
     <div style={{ background: Td.card, borderRadius: 14, border: `1.5px solid ${Td.border}`, overflow: "hidden" }}>
       <div style={{ padding: "14px 20px", borderBottom: `1px solid ${Td.borderSub}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: Td.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>💰 Despesas Reais — OPP</span>
+        <span style={{ fontSize: 11, fontWeight: 800, color: Td.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Despesas Reais — OPP</span>
         <div style={{ display: "flex", gap: 20 }}>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 10, color: Td.text3, fontWeight: 600, textTransform: "uppercase" }}>Total Contratado</div>
@@ -214,7 +216,7 @@ function DespesasOPPCard({ despesasOPP, fmt }) {
             <div key={gi} style={{ border: `1px solid ${Td.borderSub}`, borderRadius: 10, overflow: "hidden" }}>
               <button onClick={() => toggle(gi)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: Td.cardAlt, border: "none", cursor: "pointer", textAlign: "left" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 11, color: Td.text2, display: "inline-block", transform: aberto ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.15s" }}>▶</span>
+                  <span style={{ fontSize: 11, color: Td.text2, display: "inline-block", transform: aberto ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.15s" }}>›</span>
                   <span style={{ fontSize: 12, fontWeight: 700, color: Td.text1 }}>{grupo.categoria || "Sem categoria"}</span>
                   <span style={{ fontSize: 11, color: Td.text3 }}>({grupo.lancamentos.length})</span>
                 </div>
@@ -322,7 +324,7 @@ export default function PlanejamentoFinanceiro() {
   }, [])
 
   // Sync URL param → state
-  useEffect(() => { if (paramId) setProjetoId(paramId) }, [paramId])
+  useEffect(() => { setProjetoId(paramId || "") }, [paramId])
 
   const carregar = useCallback(async (id) => {
     if (!id) return
@@ -821,9 +823,9 @@ export default function PlanejamentoFinanceiro() {
         <span style="color:#15803D;font-weight:700">Rec. OPP: ${fmtFn(totRecOPPPDF)}</span>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <span style="background:#DCFCE7;color:#15803D;padding:4px 10px;border-radius:6px;font-weight:700">✓ Recebido: ${fmtFn(totRecOPPPDF)}</span>
-        <span style="background:#FEF9C3;color:#92400E;padding:4px 10px;border-radius:6px;font-weight:700">⏳ A Faturar: ${fmtFn(totPendente)}</span>
-        <span style="background:#FEE2E2;color:#DC2626;padding:4px 10px;border-radius:6px;font-weight:700">⚠ Atrasada: ${fmtFn(totAtrasada)}</span>
+        <span style="background:#DCFCE7;color:#15803D;padding:4px 10px;border-radius:6px;font-weight:700">Recebido: ${fmtFn(totRecOPPPDF)}</span>
+        <span style="background:#FEF9C3;color:#92400E;padding:4px 10px;border-radius:6px;font-weight:700">A Faturar: ${fmtFn(totPendente)}</span>
+        <span style="background:#FEE2E2;color:#DC2626;padding:4px 10px;border-radius:6px;font-weight:700">Atrasada: ${fmtFn(totAtrasada)}</span>
         <span style="background:#EFF6FF;color:#1D4ED8;padding:4px 10px;border-radius:6px;font-weight:700;border-left:2px solid #3B82F6">Total Medições: ${fmtFn(totRecOPPPDF+totPendente+totAtrasada)}</span>
       </div>
     </div>
@@ -1116,11 +1118,10 @@ export default function PlanejamentoFinanceiro() {
     <div style={{ paddingBottom: 60 }}>
 
       {/* ── Header ── */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
-        <button onClick={() => navigate("/projetos")}
-          style={{ display: "flex", alignItems: "center", gap: 4, padding: "7px 12px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
-          <ArrowLeft size={15} /> Projetos
-        </button>
+      {projetoId && (<div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
+        {projetoId && (
+          <BotaoPar onClick={() => navigate("/planejamento")} icone={<ArrowLeft size={15} />}>Voltar para a lista</BotaoPar>
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <BadgeDollarSign size={20} color="#7C3AED" />
@@ -1143,7 +1144,7 @@ export default function PlanejamentoFinanceiro() {
         {/* Action buttons */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button onClick={() => navigate("/relatorios-planejamento")}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.cardAlt, color: T.text2, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
             <FileSpreadsheet size={15} /> Relatórios
           </button>
           <button onClick={abrirRelMed}
@@ -1173,7 +1174,7 @@ export default function PlanejamentoFinanceiro() {
 
           {planId && (
             <button onClick={travarBaseline} disabled={lockingBaseline}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: "1.5px solid #C7D2FE", background: "#EEF2FF", color: "#4338CA", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               <Lock size={14} /> {lockingBaseline ? "Travando..." : "Baseline"}
             </button>
           )}
@@ -1181,7 +1182,7 @@ export default function PlanejamentoFinanceiro() {
           {/* PDF disponível quando há projeto selecionado */}
           {projetoId && (
             <button onClick={gerarPDF}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: "1.5px solid #C7D2FE", background: "#EEF2FF", color: "#4338CA", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               <Printer size={14} /> PDF
             </button>
           )}
@@ -1189,14 +1190,14 @@ export default function PlanejamentoFinanceiro() {
           {/* Excel só disponível após aprovação */}
           {planId && planStatus === "Aprovado" && (
             <button onClick={downloadExcel}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: "1.5px solid #BBF7D0", background: "#F0FDF4", color: "#15803D", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               <FileSpreadsheet size={14} /> Excel
             </button>
           )}
 
           {planId && planStatus === "Pendente Aprovação" && isDiretor && (
             <button onClick={aprovar} disabled={approving}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", borderRadius: 8, border: "none", background: "#22C55E", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px solid #5B4B8A", background: "#5B4B8A", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
               <ThumbsUp size={14} /> {approving ? "Aprovando..." : "Aprovar"}
             </button>
           )}
@@ -1206,91 +1207,14 @@ export default function PlanejamentoFinanceiro() {
             </span>
           )}
         </div>
-      </div>
-
-      {/* ── Project selector com filtros ── */}
-      {!paramId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
-          {/* Linha 1: busca única */}
-          <div style={{ position: "relative" }}>
-            <Search size={16} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#94A3B8", pointerEvents: "none" }} />
-            <input value={filtroBusca} onChange={e => { setFiltroBusca(e.target.value); setFiltroCliente("") }} placeholder="Buscar por projeto, cliente ou número..."
-              style={{ width: "100%", padding: "9px 12px 9px 40px", borderRadius: 8, border: `1px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 13, fontFamily: "inherit", outline: "none", boxSizing: "border-box" }} />
-          </div>
-
-          {/* Linha 2: chips setor + status + contador */}
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.06em", marginRight: 2 }}>Setor:</span>
-            {[{ label: "Todos", val: "" }, { label: "ARQ", val: "Arquitetura" }, { label: "INF", val: "Infraestrutura" }, { label: "SAN", val: "Saneamento" }].map(({ label, val }) => (
-              <button key={label} onClick={() => setFiltroSetor(val)}
-                style={{ padding: "4px 12px", borderRadius: 8, border: `1.5px solid ${filtroSetor === val ? "#7C3AED" : T.border}`, fontSize: 12, fontWeight: 700, cursor: "pointer", transition: "all 0.15s",
-                  background: filtroSetor === val ? "#EDE9FE" : T.card,
-                  color: filtroSetor === val ? "#7C3AED" : T.text2,
-                }}>
-                {filtroSetor === val && val !== "" && "✓ "}{label}
-              </button>
-            ))}
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.06em", marginLeft: 8, marginRight: 2 }}>Status:</span>
-            {[
-              { label: "Backlog",                color: "#7C3AED", bg: "#EDE9FE" },
-              { label: "Em Andamento",           color: "#D97706", bg: "#FEF3C7" },
-              { label: "Em Análise",             color: "#0891B2", bg: "#CFFAFE" },
-              { label: "Paralisado",             color: "#DC2626", bg: "#FEE2E2" },
-              { label: "Concluído",              color: "#16A34A", bg: "#DCFCE7" },
-              { label: "Arquivado",              color: "#475569", bg: "#E2E8F0" },
-              { label: "Aguardando Faturamento", color: "#1D4ED8", bg: "#DBEAFE" },
-              { label: "Pendência",              color: "#BE185D", bg: "#FCE7F3" },
-            ].map(({ label, color, bg }) => {
-              const active = filtroStatus === label
-              return (
-                <button key={label} onClick={() => setFiltroStatus(active ? "" : label)}
-                  style={{ padding: "4px 12px", borderRadius: 8, border: `1.5px solid ${active ? color : T.border}`, fontSize: 12, fontWeight: 700, cursor: "pointer", transition: "all 0.15s",
-                    background: active ? bg : T.card, color: active ? color : T.text2,
-                  }}>
-                  {active && "✓ "}{label}
-                </button>
-              )
-            })}
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", textTransform: "uppercase", letterSpacing: "0.06em", marginLeft: 8, marginRight: 2 }}>Planej.:</span>
-            {[
-              { label: "Aprovado",      val: "aprovado",  color: "#16A34A", bg: "#DCFCE7" },
-              { label: "Sem Planej.",   val: "sem_plan",  color: "#DC2626", bg: "#FEE2E2" },
-            ].map(({ label, val, color, bg }) => {
-              const active = filtroPlan === val
-              return (
-                <button key={val} onClick={() => setFiltroPlan(active ? "" : val)}
-                  style={{ padding: "4px 12px", borderRadius: 8, border: `1.5px solid ${active ? color : T.border}`, fontSize: 12, fontWeight: 700, cursor: "pointer", transition: "all 0.15s",
-                    background: active ? bg : T.card, color: active ? color : T.text2,
-                  }}>
-                  {active && "✓ "}{label}
-                </button>
-              )
-            })}
-            {(filtroSetor || filtroStatus || filtroBusca || filtroPlan) && (
-              <button onClick={() => { setFiltroSetor(""); setFiltroCliente(""); setFiltroStatus(""); setFiltroBusca(""); setFiltroPlan("") }}
-                style={{ padding: "4px 12px", borderRadius: 8, border: "1.5px solid #FECACA", background: "#FEF2F2", color: "#DC2626", fontSize: 12, fontWeight: 700, cursor: "pointer", marginLeft: 4 }}>
-                Limpar
-              </button>
-            )}
-            <span style={{ marginLeft: "auto", fontSize: 12, fontWeight: 600, color: "#94A3B8" }}>
-              {loadingProjetos ? "..." : `${projetosFiltrados.length} de ${projetos.length} projeto${projetos.length !== 1 ? "s" : ""}`}
-            </span>
-          </div>
-
-          {/* Select de projeto */}
-          <select value={projetoId} onChange={e => { setProjetoId(e.target.value); setTab("planejamento") }} disabled={loadingProjetos}
-            style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 14, fontFamily: "inherit", outline: "none" }}>
-            <option value="">— {projetosFiltrados.length} projeto(s) disponível(is) —</option>
-            {projetosFiltrados.map(p => <option key={p.ID_Projeto} value={p.ID_Projeto}>{p.Nome}{p.Cliente ? ` · ${p.Cliente}` : ""} [{p.Status}]</option>)}
-          </select>
-        </div>
-      )}
+      </div>)}
 
       {!projetoId && (
-        <div style={{ textAlign: "center", padding: 60, background: T.cardAlt, borderRadius: 16, border: `2px dashed ${T.border}` }}>
-          <Calculator size={40} color={T.text3} style={{ margin: "0 auto 12px" }} />
-          <div style={{ fontWeight: 700, fontSize: 16, color: T.text2 }}>Selecione um projeto para planejar</div>
-        </div>
+        <ListaPlanejamentos projetos={projetos} carregando={loadingProjetos} onAbrir={(id) => navigate(`/planejamento/${id}`)}
+          acoesExtras={<>
+            <BotaoPar onClick={() => navigate("/relatorios-planejamento")} icone={<FileSpreadsheet size={15} />}>Relatórios</BotaoPar>
+            <BotaoPar onClick={abrirRelMed} icone={<TrendingUp size={15} />}>REL. MED</BotaoPar>
+          </>} />
       )}
 
       {loading && <div style={{ textAlign: "center", padding: 48, color: "#64748b" }}>Carregando planejamento...</div>}
@@ -1308,7 +1232,7 @@ export default function PlanejamentoFinanceiro() {
         {/* Banner: projeto sem planejamento financeiro salvo */}
         {!planId && (
           <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 10, background: isDark ? '#1C1917' : '#FFFBEB', border: `1.5px solid ${isDark ? '#78350F' : '#FDE68A'}`, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <span style={{ fontSize: 18 }}>⚠️</span>
+            <AlertTriangle size={18} color="#B45309" style={{ flexShrink: 0, marginTop: 1 }} />
             <div>
               <div style={{ fontWeight: 700, fontSize: 13, color: isDark ? '#FCD34D' : '#92400E', marginBottom: 2 }}>Planejamento financeiro ainda não salvo</div>
               <div style={{ fontSize: 12, color: isDark ? '#D4A017' : '#78350F' }}>
@@ -1343,7 +1267,7 @@ export default function PlanejamentoFinanceiro() {
         {tab === "planejamento" && (<div className="space-y-4" style={{ position: 'relative' }}>
           {planStatus === "Rejeitado" && (
             <div style={{ background: "#FEF2F2", border: "1.5px solid #FECACA", borderRadius: 12, padding: "14px 20px", display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span style={{ fontSize: 20 }}>❌</span>
+              <XCircle size={20} color="#B91C1C" style={{ flexShrink: 0 }} />
               <div>
                 <div style={{ fontWeight: 800, fontSize: 14, color: "#DC2626", marginBottom: 4 }}>Planejamento Rejeitado</div>
                 {planComentario ? (
@@ -1372,7 +1296,7 @@ export default function PlanejamentoFinanceiro() {
           {formBloqueado && (
             <div style={{ position: 'absolute', inset: 0, zIndex: 10, borderRadius: 12, background: isDark ? 'rgba(15,23,42,0.45)' : 'rgba(248,250,252,0.55)', backdropFilter: 'blur(1.5px)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 80 }}>
               <div style={{ background: isDark ? '#1E293B' : '#fff', border: `1.5px solid #FDE68A`, borderRadius: 12, padding: '18px 28px', textAlign: 'center', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
-                <div style={{ fontSize: 22, marginBottom: 6 }}>⏳</div>
+                <div style={{ marginBottom: 6, display: "flex", justifyContent: "center" }}><Clock size={22} color="#92400E" /></div>
                 <div style={{ fontWeight: 800, fontSize: 15, color: '#92400E' }}>
                   {planStatus === 'Pendente Replanejamento' ? 'Aguardando Aprovação de Replanejamento' : 'Aguardando Aprovação'}
                 </div>
@@ -1481,12 +1405,12 @@ export default function PlanejamentoFinanceiro() {
                     </div>
                     {planTravado ? (
                       <button onClick={() => setShowEstornoModal(true)} title="Estornar planejamento aprovado para edição" style={{ padding: "9px 14px", borderRadius: 8, background: "#FEF3C7", border: "1.5px solid #FDE68A", color: "#B45309", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                        ↩ Estornar Planejamento
+                        Estornar Planejamento
                       </button>
                     ) : planStatus === "Aprovado" && form.nrContratoOS ? (
                       <button onClick={travarOPP} disabled={travandoOPP} title="Trava o vínculo com o OPP. Após travar, o nome não pode ser alterado."
                         style={{ padding: "9px 12px", borderRadius: 8, border: "1.5px solid #FDE68A", background: "#FFFBEB", color: "#B45309", fontWeight: 700, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
-                        {travandoOPP ? "Travando..." : "🔒 Travar OPP"}
+                        {travandoOPP ? "Travando..." : "Travar OPP"}
                       </button>
                     ) : null}
                   </div>
@@ -1496,7 +1420,7 @@ export default function PlanejamentoFinanceiro() {
                     const confirmado = !!form.idCentroCustoOpp
                     return (
                       <div style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "8px 12px", borderRadius: 8, background: confirmado ? "#F0FDF4" : "#FFFBEB", border: `1px solid ${confirmado ? "#86EFAC" : "#FDE68A"}` }}>
-                        <span style={{ fontSize: 14, lineHeight: 1 }}>{confirmado ? "✅" : "⏳"}</span>
+                        <span style={{ lineHeight: 1, display: "inline-flex" }}>{confirmado ? <CheckCircle size={15} color="#15803D" /> : <Clock size={15} color="#B45309" />}</span>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: 12, fontWeight: 700, color: confirmado ? "#15803D" : "#B45309" }}>
                             {confirmado ? `Vínculo confirmado com o OPP (ID ${form.idCentroCustoOpp})` : "Ainda não confirmado — selecione na lista abaixo"}
@@ -1510,12 +1434,12 @@ export default function PlanejamentoFinanceiro() {
                         <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                           <button onClick={() => { navigator.clipboard.writeText(form.nrContratoOS); toast.success("Nome copiado!") }}
                             style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #E2E8F0", background: "#fff", fontSize: 11, fontWeight: 700, color: "#475569", cursor: "pointer", whiteSpace: "nowrap" }}>
-                            📋 Copiar
+                            Copiar
                           </button>
                           <button onClick={() => carregarCentrosCusto(true)}
                             title="Recarregar lista do OPP"
                             style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #E2E8F0", background: "#fff", fontSize: 11, fontWeight: 700, color: "#475569", cursor: "pointer", whiteSpace: "nowrap" }}>
-                            🔄
+                            Atualizar
                           </button>
                         </div>
                       </div>
@@ -1641,7 +1565,7 @@ export default function PlanejamentoFinanceiro() {
             <div style={{ marginTop: 16 }}>
               {somaMedicoes > 0 && (
                 <div style={{ marginBottom: 10, fontSize: 12, fontWeight: 700, color: somaMedicoes === 100 ? "#15803D" : "#DC2626" }}>
-                  {somaMedicoes === 100 ? "✓ Medições somam 100%" : `⚠ Medições somam ${fmtN(somaMedicoes, 2).replace('.', ',')}% (necessário 100% para aprovação)`}
+                  {somaMedicoes === 100 ? "Medições somam 100%" : `Atenção: medições somam ${fmtN(somaMedicoes, 2).replace('.', ',')}% (necessário 100% para aprovação)`}
                 </div>
               )}
               {(form.medicoes || []).map((m, i) => {
@@ -1748,7 +1672,7 @@ export default function PlanejamentoFinanceiro() {
                       return (
                         <div title={over ? "Custo acima de 25% do valor de referência do item — não aceito pela metodologia PAR" : undefined}
                           style={{ ...INPUT, background: over ? "#FEF2F2" : "#F0FDF4", color: over ? "#DC2626" : "#15803D", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, border: over ? "1.5px solid #FECACA" : undefined }}>
-                          {val !== null ? `${percCustoSobreRef}%${over ? " ⚠" : ""}` : "—"}
+                          {val !== null ? `${percCustoSobreRef}%${over ? " (acima do limite)" : ""}` : "—"}
                         </div>
                       )
                     })()}
@@ -1820,7 +1744,7 @@ export default function PlanejamentoFinanceiro() {
                           return (
                             <div title={over ? "Custo acima de 25% do valor de referência do item — não aceito pela metodologia PAR" : undefined}
                               style={{ ...INPUT, background: over ? "#FEF2F2" : "#F0FDF4", color: over ? "#DC2626" : "#15803D", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, border: over ? "1.5px solid #FECACA" : undefined }}>
-                              {val !== null ? `${percCustoSobreRef}%${over ? " ⚠" : ""}` : "—"}
+                              {val !== null ? `${percCustoSobreRef}%${over ? " (acima do limite)" : ""}` : "—"}
                             </div>
                           )
                         })()}
@@ -1868,14 +1792,14 @@ export default function PlanejamentoFinanceiro() {
             {planStatus === "Pendente Aprovação" ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span style={{ fontSize: 13, color: "#92400E", background: "#FEF3C7", padding: "10px 18px", borderRadius: 10, fontWeight: 700, border: "1.5px solid #FDE68A" }}>
-                  ⏳ Aguardando aprovação da diretoria — edição bloqueada
+                  Aguardando aprovação da diretoria — edição bloqueada
                 </span>
               </div>
             ) : planStatus === "Pendente Replanejamento" ? (
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <span style={{ fontSize: 13, color: "#92400E", background: "#FEF3C7", padding: "10px 18px", borderRadius: 10, fontWeight: 700, border: "1.5px solid #FDE68A" }}>
-                    ⏳ Aguardando aprovação da diretoria para replanejamento
+                    Aguardando aprovação da diretoria para replanejamento
                   </span>
                   {planJustificativaReplan && (
                     <span style={{ fontSize: 12, color: "#78350F", background: "#FEF9C3", padding: "6px 14px", borderRadius: 8, border: "1px solid #FDE68A" }}>
@@ -1986,7 +1910,7 @@ export default function PlanejamentoFinanceiro() {
               {/* ── HORAS ── */}
               <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                 <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>⏱ Horas — Planejado vs Rastreado</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Horas — Planejado vs Rastreado</span>
                 </div>
                 <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
                   {/* KPI row */}
@@ -2028,7 +1952,7 @@ export default function PlanejamentoFinanceiro() {
                 {comparativo.datas && (
                   <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                     <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}` }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>📅 Datas — Planejado vs Atual</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Datas — Planejado vs Atual</span>
                     </div>
                     <div style={{ padding: "16px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
                       {[
@@ -2064,7 +1988,7 @@ export default function PlanejamentoFinanceiro() {
                 {comparativo.medicoes?.length > 0 && (
                   <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                     <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}` }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>📋 Medições — Plan vs Realizado</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Medições — Plan vs Realizado</span>
                     </div>
                     <div style={{ overflowX: "auto" }}>
                       <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -2131,7 +2055,7 @@ export default function PlanejamentoFinanceiro() {
                   return (previsto > 0 || gasto > 0) ? (
                     <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                       <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>🏗 Terceirizados</span>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Terceirizados</span>
                         <div style={{ display: "flex", gap: 16 }}>
                           <div style={{ textAlign: "right" }}>
                             <div style={{ fontSize: 10, color: T.text3, fontWeight: 600, textTransform: "uppercase" }}>Previsto</div>
@@ -2168,7 +2092,7 @@ export default function PlanejamentoFinanceiro() {
                   return (
                     <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                       <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>📎 Despesas Internas</span>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Despesas Internas</span>
                         <div style={{ textAlign: "right" }}>
                           <div style={{ fontSize: 10, color: T.text3, fontWeight: 600, textTransform: "uppercase" }}>Total Planejado</div>
                           <div style={{ fontSize: 13, fontWeight: 800, color: T.text1 }}>{fmt(total)}</div>
@@ -2198,7 +2122,7 @@ export default function PlanejamentoFinanceiro() {
                 return (
                   <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflow: "hidden" }}>
                     <div style={{ padding: "14px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>👥 Equipe Interna</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.07em" }}>Equipe Interna</span>
                       <div style={{ display: "flex", gap: 20 }}>
                         <div style={{ textAlign: "right" }}>
                           <div style={{ fontSize: 10, color: T.text3, fontWeight: 600, textTransform: "uppercase" }}>Planejado</div>
@@ -2250,7 +2174,7 @@ export default function PlanejamentoFinanceiro() {
           <div style={{ background: T.card, borderRadius: 16, padding: 28, maxWidth: 480, width: "100%", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}
             onClick={e => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-              <span style={{ fontSize: 22 }}>↩</span>
+              <ArrowLeft size={22} />
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: T.text1 }}>Estornar Planejamento</h3>
             </div>
             <p style={{ margin: "0 0 16px", fontSize: 13, color: T.text2, lineHeight: 1.6 }}>
@@ -2528,7 +2452,7 @@ export default function PlanejamentoFinanceiro() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
                 <TrendingUp size={20} color="#0EA5E9" />
                 <span style={{ fontWeight: 900, fontSize: 17, color: T.text1 }}>Relatório de Medições</span>
-                <span style={{ fontSize: 11, color: '#0369A1', background: '#E0F2FE', padding: '3px 8px', borderRadius: 6, fontWeight: 700 }}>🔄 Dados ao vivo do OPP</span>
+                <span style={{ fontSize: 11, color: '#0369A1', background: '#E0F2FE', padding: '3px 8px', borderRadius: 6, fontWeight: 700 }}>Dados ao vivo do OPP</span>
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
                   {setores.map(s => (
                     <button key={s} onClick={() => setRelMedSetor(s)}
@@ -2538,7 +2462,7 @@ export default function PlanejamentoFinanceiro() {
                   ))}
                   <button onClick={() => { setRelMedData([]); setRelMedLoading(true); api.get('/baseline-real').then(r => setRelMedData(r.data?.projetos || [])).catch(() => toast.error('Erro ao atualizar')).finally(() => setRelMedLoading(false)) }}
                     style={{ padding: '5px 12px', borderRadius: 7, border: '1.5px solid #0EA5E9', background: '#E0F2FE', color: '#0369A1', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    🔄 Atualizar
+                    Atualizar
                   </button>
                   <button onClick={() => exportarRelMed(lista, maxMed)}
                     style={{ padding: '5px 14px', borderRadius: 7, border: '1.5px solid #16A34A', background: '#DCFCE7', color: '#15803D', fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -2546,7 +2470,7 @@ export default function PlanejamentoFinanceiro() {
                   </button>
                   <button onClick={() => exportarRelMedPDF(lista, maxMed, relMedSetor, statusMed, badgeMed, fmt)}
                     style={{ padding: '5px 14px', borderRadius: 7, border: '1.5px solid #DC2626', background: '#FEE2E2', color: '#DC2626', fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    📄 Exportar PDF
+                    Exportar PDF
                   </button>
                   <button onClick={() => setShowRelMed(false)}
                     style={{ padding: '5px 14px', borderRadius: 7, border: '1.5px solid #E2E8F0', background: '#F1F5F9', color: '#64748B', fontWeight: 700, fontSize: 13, cursor: 'pointer', marginLeft: 4 }}>
@@ -2644,9 +2568,9 @@ export default function PlanejamentoFinanceiro() {
                             </td>
                             <td colSpan={maxMed * 2} style={{ padding: '10px 16px' }}>
                               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#14532D':'#DCFCE7', color: '#4ADE80', fontWeight: 800, fontSize: 12 }}>✓ Recebido: {fmt(totRecOPP)}</span>
-                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#78350F':'#FEF9C3', color: '#FCD34D', fontWeight: 800, fontSize: 12 }}>⏳ A Faturar: {fmt(totPendente)}</span>
-                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#7F1D1D':'#FEE2E2', color: '#F87171', fontWeight: 800, fontSize: 12 }}>⚠ Atrasada: {fmt(totAtrasada)}</span>
+                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#14532D':'#DCFCE7', color: '#4ADE80', fontWeight: 800, fontSize: 12 }}>Recebido: {fmt(totRecOPP)}</span>
+                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#78350F':'#FEF9C3', color: '#FCD34D', fontWeight: 800, fontSize: 12 }}>A Faturar: {fmt(totPendente)}</span>
+                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#7F1D1D':'#FEE2E2', color: '#F87171', fontWeight: 800, fontSize: 12 }}>Atrasada: {fmt(totAtrasada)}</span>
                                 <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#1E3A5F':'#EFF6FF', color: '#3B82F6', fontWeight: 800, fontSize: 12, borderLeft: `2px solid #3B82F6` }}>
                                   Total Medições: {fmt(totMedicoes)}
                                 </span>
