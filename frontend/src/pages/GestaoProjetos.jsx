@@ -10,6 +10,11 @@ import Modal from '../components/common/Modal'
 import Input from '../components/common/Input'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { parseDinheiro } from '../utils/dinheiro'
+import TabelaPar, { ColunasPar } from '../components/tabelaPar/TabelaPar'
+import ExportarPar from '../components/tabelaPar/ExportarPar'
+import { useTabelaPar } from '../components/tabelaPar/useTabelaPar'
+import { BotaoPar, ChipPar, CardsResumo, COR } from '../components/tabelaPar/ui'
 
 const SETORES = ['ARQ', 'INF', 'SAN']
 // "Concluído" e "Arquivado" ficam fora de propósito: Planejamento Físico é
@@ -50,6 +55,186 @@ function StatusMultiSelect({ value, onChange, options = STATUS_LIST }) {
       onChange([s])
     }
   }
+
+
+  // ── Kit de tabela do Par: cards, filtros, colunas, exportação (padrão pedido pelo Beto em 02/12/2026) ──
+  const ehPO = (user?.perfilCadastro || user?.perfil) === 'PO'
+  const STATUS_CHIPS = ['Backlog', 'Em Andamento', 'Em Análise', 'Paralisado', 'Aguardando Faturamento', 'Pendência']
+  const [filtroCard, setFiltroCard] = useState('')
+  const alternarCard = (k) => setFiltroCard((atual) => (atual === k ? '' : k))
+  const semPendencia = (p) => !(p.totalAlertas > 0) && p.statusAuditoria !== 'ERRO' && p.statusAuditoria !== 'AVISO' && !p.temAtrasada && !p.temSemResponsavel
+  const baseCards = projects
+  const contaCard = useMemo(() => ({
+    ok: baseCards.filter(semPendencia).length,
+    alerta: baseCards.filter((p) => p.totalAlertas > 0).length,
+    erro: baseCards.filter((p) => p.statusAuditoria === 'ERRO').length,
+    atrasado: baseCards.filter((p) => p.temAtrasada).length,
+    semResp: baseCards.filter((p) => p.temSemResponsavel).length,
+  }), [baseCards])
+  const aplicaCard = (p) => (
+    !filtroCard ? true
+      : filtroCard === 'ok' ? semPendencia(p)
+      : filtroCard === 'alerta' ? p.totalAlertas > 0
+      : filtroCard === 'erro' ? p.statusAuditoria === 'ERRO'
+      : filtroCard === 'atrasado' ? !!p.temAtrasada
+      : filtroCard === 'semResp' ? !!p.temSemResponsavel : true)
+  const clientes = useMemo(() => [...new Set(allProjects.map((p) => (p.Cliente || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [allProjects])
+  const pesoAud = { ERRO: 2, AVISO: 1 }
+  const colunas = [
+    { chave: 'nome', titulo: 'Projeto', largura: 340, fixa: true, valor: (p) => p.Nome || '',
+      render: (p) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          {expandedId === p.ID_Projeto
+            ? <ChevronDownIcon style={{ width: 13, height: 13, color: COR.acao, flexShrink: 0 }} />
+            : <ChevronRightIcon style={{ width: 13, height: 13, color: T.text3, flexShrink: 0 }} />}
+          <div style={{ minWidth: 0 }}>
+            <p style={{ fontWeight: 700, fontSize: 12.5, color: T.text1, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.Nome}>{p.Nome}</p>
+            {p.Nr_Contrato && <p style={{ fontSize: 10.5, color: T.text3, margin: '2px 0 0' }}>{`#${String(p.Nr_Contrato).padStart(4, '0')}`}</p>}
+          </div>
+        </div>
+      ),
+      exportar: (p) => p.Nome || '' },
+    { chave: 'cliente', titulo: 'Cliente', largura: 210, valor: (p) => p.Cliente || '', render: (p) => <span title={p.Cliente}>{p.Cliente || '—'}</span> },
+    { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
+    { chave: 'status', titulo: 'Status', largura: 170, valor: (p) => p.Status || '' },
+    { chave: 'valor', titulo: 'Valor', largura: 130, alinhar: 'right', valor: (p) => parseDinheiro(p.Valor_Global), render: (p) => <b>{formatBRL(p.Valor_Global)}</b>, exportar: (p) => formatBRL(p.Valor_Global) },
+    { chave: 'entrega', titulo: 'Entrega', largura: 110, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
+    { chave: 'progresso', titulo: 'Progresso', largura: 140, valor: (p) => Math.min(parseFloat(p.Progresso_Perc || 0), 100),
+      render: (p) => {
+        const perc = Math.min(parseFloat(p.Progresso_Perc || 0), 100)
+        const cor = perc >= 100 ? '#2F7D4F' : perc >= 60 ? COR.acao : perc >= 30 ? '#8A5A00' : '#66667A'
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ flex: 1, height: 5, background: T.border, borderRadius: 4, overflow: 'hidden' }}><div style={{ width: `${perc}%`, height: '100%', background: cor }} /></div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: cor, minWidth: 30 }}>{perc}%</span>
+          </div>
+        )
+      }, exportar: (p) => `${Math.min(parseFloat(p.Progresso_Perc || 0), 100)}%` },
+    { chave: 'alertas', titulo: 'Alertas', largura: 90, alinhar: 'center', valor: (p) => p.totalAlertas || 0,
+      render: (p) => p.totalAlertas > 0
+        ? <span onClick={(e) => abrirPopup(e, 'alertas', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11.5, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>{p.totalAlertas}</span>
+        : <span style={{ color: T.text3 }}>—</span> },
+    { chave: 'auditoria', titulo: 'Auditoria', largura: 100, alinhar: 'center', valor: (p) => p.statusAuditoria || 'OK', valorOrdem: (p) => pesoAud[p.statusAuditoria] || 0,
+      render: (p) => p.statusAuditoria === 'ERRO'
+        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.vermelhoFundo, color: COR.vermelho, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>ERRO</span>
+        : p.statusAuditoria === 'AVISO'
+        ? <span onClick={(e) => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: COR.ambarFundo, color: COR.ambar, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, cursor: 'pointer' }}>AVISO</span>
+        : <span style={{ display: 'inline-block', background: COR.verdeFundo, color: COR.verde, fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20 }}>OK</span> },
+    { chave: 'abrir', titulo: 'Abrir', largura: 120, alinhar: 'center', ordenavel: false, semExportar: true,
+      render: (p) => (
+        <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }} onClick={(e) => e.stopPropagation()}>
+          {p.Link_ClickUp && (
+            <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" title="Abrir no ClickUp"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: COR.nevoa, color: COR.acao, border: `1px solid ${COR.destaque}` }}>
+              <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} />
+            </a>
+          )}
+          <button type="button" onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }} title="Ir para o planejamento financeiro"
+            style={{ background: COR.nevoa, border: `1px solid ${COR.destaque}`, color: COR.acao, padding: '4px 10px', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Planej.</button>
+        </div>
+      ) },
+  ]
+  const tabela = useTabelaPar('planejamento-fisico', colunas, { ocultas: ['status'] })
+  const linhasTabela = tabela.ordenar(projects.filter(aplicaCard))
+  const descricaoFiltro = [
+    filters.cliente && `Cliente: ${filters.cliente}`,
+    filters.setor && `Setor: ${filters.setor}`,
+    filters.status.length > 0 && `Status: ${filters.status.filter((x) => x !== 'Em Andamento (Atrasado)').join(', ')}`,
+    filtroCard && `Cartão: ${{ ok: 'sem pendência', alerta: 'com alerta', erro: 'erro de auditoria', atrasado: 'tarefa atrasada', semResp: 'sem responsável' }[filtroCard]}`,
+    filters.busca && `Busca: ${filters.busca}`,
+  ].filter(Boolean).join(' · ') || 'Todos os projetos'
+
+  // Conteúdo que abre embaixo da linha: tarefas do projeto no ClickUp
+  const renderTarefas = (p) => {
+    const tarefasAll = tarefasMap[p.ID_Projeto] || []
+    const tarefas = tarefasAll.filter(t => filtroTarefas.some(f => t.status === TAREFA_STATUS_MAP[f]))
+    const loadingT = loadingTarefas[p.ID_Projeto]
+    return (
+      <div onClick={(e) => e.stopPropagation()}>
+                            {loadingT ? (
+                              <div style={{ padding: '16px 20px', color: T.text2, fontSize: 12 }}>Carregando tarefas...</div>
+                            ) : tarefasAll.length === 0 ? (
+                              <div style={{ padding: '16px 20px', color: T.text3, fontSize: 12 }}>Nenhuma tarefa encontrada no ClickUp.</div>
+                            ) : (
+                              <div style={{ overflowX: 'auto' }}>
+                                <div style={{ display: 'flex', gap: 6, padding: '10px 14px', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+                                  {TAREFA_FILTROS.map(f => {
+                                    const active = filtroTarefas.includes(f.key)
+                                    return (
+                                    <button key={f.key} type="button" onClick={() => {
+                                      setFiltroTarefas(prev => {
+                                        const novo = prev.includes(f.key) ? prev.filter(k => k !== f.key) : [...prev, f.key]
+                                        return novo.length === 0 ? [f.key] : novo
+                                      })
+                                    }}
+                                      style={{
+                                        padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                                        border: active ? '1.5px solid #7C3AED' : `1.5px solid ${T.border}`,
+                                        background: active ? '#7C3AED' : 'transparent',
+                                        color: active ? '#fff' : T.text2,
+                                      }}>
+                                      {f.label}
+                                    </button>
+                                    )
+                                  })}
+                                </div>
+                                {tarefas.length === 0 ? (
+                                  <div style={{ padding: '4px 20px 16px', color: T.text3, fontSize: 12 }}>
+                                    Nenhuma tarefa em "{TAREFA_FILTROS.filter(f => filtroTarefas.includes(f.key)).map(f => f.label).join(', ')}".
+                                  </div>
+                                ) : (
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                                  <thead>
+                                    <tr style={{ background: isDark ? '#1E293B' : '#EEF2FF' }}>
+                                      {['Tarefa', 'Resp.', 'Status', 'Etiquetas', 'Vencimento', 'Link'].map(h => (
+                                        <th key={h} style={{ padding: '7px 14px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{h}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {tarefas.map((t, i) => {
+                                      const stColor = t.status === 'EM ANDAMENTO' ? { bg: '#FEF3C7', color: '#92400E' }
+                                        : t.status === 'CONCLUÍDO' ? { bg: '#DCFCE7', color: '#15803D' }
+                                        : t.status === 'ARQUIVADO' ? { bg: '#E2E8F0', color: '#475569' }
+                                        : { bg: '#EDE9FE', color: '#7C3AED' }
+                                      return (
+                                        <tr key={t.id} style={{ borderTop: `1px solid ${T.border}`, background: i % 2 === 0 ? 'transparent' : (isDark ? '#0F172A22' : '#F1F5F933') }}>
+                                          <td style={{ padding: '8px 14px', fontWeight: 600, color: T.text1, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.nome}</td>
+                                          <td style={{ padding: '8px 14px', color: T.text2, whiteSpace: 'nowrap' }}>{t.responsaveis.join(', ') || '—'}</td>
+                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}>
+                                            <span style={{ background: stColor.bg, color: stColor.color, fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 12 }}>{t.status || '—'}</span>
+                                          </td>
+                                          <td style={{ padding: '8px 14px', maxWidth: 200 }}>
+                                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                                              {t.etiquetas.length > 0 ? t.etiquetas.map(e => (
+                                                <span key={e} style={{ background: '#CFFAFE', color: '#0E7490', fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10 }}>{e}</span>
+                                              )) : <span style={{ color: T.text3 }}>—</span>}
+                                            </div>
+                                          </td>
+                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap', color: t.vencido ? '#DC2626' : T.text2, fontWeight: t.vencido ? 700 : 400 }}>{fmtData(t.vencimento)}</td>
+                                          <td style={{ padding: '8px 14px' }}>
+                                            {t.url ? <a href={t.url} target="_blank" rel="noreferrer" style={{ color: '#7C3AED', fontWeight: 600, fontSize: 11 }}>Abrir</a> : '—'}
+                                          </td>
+                                        </tr>
+                                      )
+                                    })}
+                                  </tbody>
+                                </table>
+                                )}
+                                <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'flex-end' }}>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }}
+                                    style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    Ir para Planejamento Financeiro →
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+      </div>
+    )
+  }
+
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -222,182 +407,73 @@ export default function GestaoProjetos() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <FolderIcon className="w-5 h-5 text-par-400" />
+            <FolderIcon className="w-5 h-5" style={{ color: COR.acao }} />
             <h1 className="page-title">Planejamento Físico</h1>
           </div>
           <p className="text-sm text-slate-500">
-            {loading ? 'Carregando' : projects.length} projetos encontrados no sistema
+            {loading ? 'Carregando' : linhasTabela.length} projetos encontrados{ehPO ? ' no seu setor' : ' no sistema'}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={syncClickUp}
-            disabled={syncing}
-            className="btn-secondary flex items-center gap-2"
-            title="Sincronizar projetos do ClickUp"
-          >
-            <ArrowPathIcon className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <BotaoPar onClick={syncClickUp} disabled={syncing} title="Sincronizar projetos do ClickUp" icone={<ArrowPathIcon className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />}>
             {syncing ? 'Sincronizando...' : 'Sync ClickUp'}
-          </button>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`btn-secondary flex items-center gap-2 ${showFilters ? 'ring-2 ring-slate-200 bg-slate-50' : ''}`}
-          >
-            <FunnelIcon className="w-4 h-4" />
-            Filtros {filters.status.length > 0 && <span className="w-2 h-2 rounded-full bg-par-500 pulse-dot ml-1" />}
-          </button>
+          </BotaoPar>
+          <ColunasPar colunas={colunas} tabela={tabela} />
+          <ExportarPar titulo="Planejamento Físico" nomeArquivo="Planejamento_fisico" linhas={linhasTabela} colunas={tabela.colunasVisiveis}
+            opcoesAgrupar={[{ rotulo: 'Cliente', get: (p) => p.Cliente }, { rotulo: 'Setor', get: (p) => p.Setor }]}
+            descricaoFiltro={descricaoFiltro} desabilitado={loading} />
         </div>
       </div>
 
-      {/* ── Filtros ── */}
-      {showFilters && (
-        <div className="card-glass p-5 grid grid-cols-1 md:grid-cols-4 gap-4 slide-in-right origin-top rounded-2xl">
-          <div className="relative">
-            <MagnifyingGlassIcon className="absolute left-3 top-2.5 w-5 h-5 text-slate-400 pointer-events-none" />
-            <input
-              className="form-input pl-10 w-full"
-              placeholder="Buscar projeto..."
-              value={filters.busca}
-              onChange={(e) => setFilters({ ...filters, busca: e.target.value })}
-            />
-          </div>
-          <div>
-            <input
-              className="form-input w-full"
-              placeholder="Nome do cliente"
-              value={filters.cliente}
-              onChange={(e) => setFilters({ ...filters, cliente: e.target.value })}
-            />
-          </div>
-          <div>
-            <select className="form-select w-full" value={filters.setor} onChange={(e) => setFilters({ ...filters, setor: e.target.value })}>
-              <option value="">Todos</option>
-              <option value="ARQ">ARQ — Arquitetura</option>
-              <option value="INF">INF — Infraestrutura</option>
-              <option value="SAN">SAN — Saneamento</option>
-            </select>
-          </div>
-          <div className="md:col-span-4 mt-2">
-            <p className="form-label mb-2">Filtrar por Status</p>
-            <StatusMultiSelect
-              value={filters.status}
-              onChange={(v) => setFilters({ ...filters, status: v })}
-              options={statusReais}
-            />
-          </div>
-          <div className="md:col-span-4 mt-2 flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-100 pt-4 gap-4">
-            <label className="flex items-center gap-3 text-sm text-slate-600 font-medium cursor-pointer group">
-              <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all ${filters.verTarefas ? 'bg-par-500 border-par-500' : 'bg-white border-slate-300 group-hover:border-par-500'}`}>
-                {filters.verTarefas && <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
-              </div>
-              <input
-                type="checkbox"
-                className="hidden"
-                checked={filters.verTarefas}
-                onChange={(e) => setFilters({ ...filters, verTarefas: e.target.checked })}
-              />
-              Mostrar links das tarefas do ClickUp
-            </label>
-            <button 
-              onClick={() => setFilters({ busca: '', setor: '', cliente: '', status: DEFAULT_STATUS, margemDias: '', verTarefas: false })} 
-              className="text-xs text-par-500 hover:text-par-600 font-bold transition-colors uppercase tracking-widest"
-            >
-              Limpar Filtros
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* ── Busca + Setor sempre visíveis ── */}
-      {!showFilters && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* Barra de busca */}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <MagnifyingGlassIcon style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#94A3B8', pointerEvents: 'none' }} />
-              <input
-                className="form-input"
-                style={{ paddingLeft: 40, background: T.inputBg, border: `1px solid ${T.border}`, width: '100%', color: T.text1 }}
-                placeholder="Buscar por projeto, cliente ou número..."
-                value={filters.busca}
-                onChange={(e) => setFilters({ ...filters, busca: e.target.value })}
-              />
-            </div>
-            <input
-              className="form-input"
-              style={{ width: 200, background: T.inputBg, border: `1px solid ${T.border}`, color: T.text1 }}
-              placeholder="Nome do cliente"
-              value={filters.cliente}
-              onChange={(e) => setFilters({ ...filters, cliente: e.target.value })}
-            />
-          </div>
+      {/* ── Cards de resumo (clicar filtra) ── */}
+      <CardsResumo itens={[
+        { rotulo: 'Projetos no filtro', valor: loading ? '...' : baseCards.length, sub: `de ${allProjects.length} ativos`, onClick: () => setFiltroCard(''), ativo: !filtroCard },
+        { rotulo: 'Sem pendência', valor: contaCard.ok, tom: 'ok', dica: 'Sem alerta, sem erro de auditoria, sem tarefa atrasada e com responsável', onClick: () => alternarCard('ok'), ativo: filtroCard === 'ok' },
+        { rotulo: 'Com alerta', valor: contaCard.alerta, tom: contaCard.alerta ? 'atencao' : undefined, onClick: () => alternarCard('alerta'), ativo: filtroCard === 'alerta' },
+        { rotulo: 'Erro de auditoria', valor: contaCard.erro, tom: contaCard.erro ? 'critico' : undefined, onClick: () => alternarCard('erro'), ativo: filtroCard === 'erro' },
+        { rotulo: 'Tarefa atrasada', valor: contaCard.atrasado, tom: contaCard.atrasado ? 'critico' : undefined, onClick: () => alternarCard('atrasado'), ativo: filtroCard === 'atrasado' },
+        { rotulo: 'Sem responsável', valor: contaCard.semResp, tom: contaCard.semResp ? 'atencao' : undefined, onClick: () => alternarCard('semResp'), ativo: filtroCard === 'semResp' },
+      ]} />
 
-          {/* Chips de setor + status */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: 2 }}>Setor:</span>
-            {['', ...SETORES].map((s) => {
-              const active = filters.setor === s
-              return (
-                <button key={s || 'todos'} onClick={() => setFilters({ ...filters, setor: s })}
-                  style={{ padding: '4px 12px', borderRadius: 8, border: '1.5px solid', fontSize: 12, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
-                    borderColor: active ? '#7C3AED' : '#E2E8F0',
-                    background: active ? '#EDE9FE' : '#fff',
-                    color: active ? '#7C3AED' : '#64748B',
-                  }}>
-                  {s || 'Todos'}
-                </button>
-              )
-            })}
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em', marginLeft: 8, marginRight: 2 }}>Status:</span>
-            {[
-              { label: 'Backlog',                color: '#7C3AED', bg: '#EDE9FE' },
-              { label: 'Em Andamento',           color: '#D97706', bg: '#FEF3C7' },
-              { label: 'Em Análise',             color: '#0891B2', bg: '#CFFAFE' },
-              { label: 'Paralisado',             color: '#DC2626', bg: '#FEE2E2' },
-              { label: 'Aguardando Faturamento', color: '#1D4ED8', bg: '#DBEAFE' },
-              { label: 'Pendência',              color: '#BE185D', bg: '#FCE7F3' },
-            ].map(({ label, color, bg }) => {
-              const isEmAndamento = label === 'Em Andamento'
-              const emAndamentoAtivo = filters.status.includes('Em Andamento') && filters.status.includes('Em Andamento (Atrasado)')
-              const active = isEmAndamento ? emAndamentoAtivo : filters.status.includes(label)
-              return (
-                <button key={label} onClick={() => {
-                  let novoStatus
-                  if (isEmAndamento) {
-                    novoStatus = active
-                      ? filters.status.filter(s => s !== 'Em Andamento' && s !== 'Em Andamento (Atrasado)')
-                      : [...filters.status, 'Em Andamento', 'Em Andamento (Atrasado)']
-                  } else {
-                    novoStatus = active
-                      ? filters.status.filter(s => s !== label)
-                      : [...filters.status, label]
-                  }
-                  setFilters(f => ({ ...f, status: novoStatus }))
-                  loadProjects(novoStatus)
-                }}
-                  style={{ padding: '4px 12px', borderRadius: 8, border: '2px solid', fontSize: 12, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
-                    borderColor: active ? color : '#E2E8F0',
-                    background: active ? color : '#fff',
-                    color: active ? '#fff' : '#94A3B8',
-                    opacity: 1,
-                    boxShadow: active ? `0 0 0 2px ${color}33` : 'none',
-                  }}>
-                  {active ? '✓ ' : ''}{label}
-                </button>
-              )
-            })}
-            {(filters.setor || filters.status.length > 0 || filters.busca || filters.cliente || filters.margemDias) && (
-              <button onClick={() => setFilters({ busca: '', setor: '', cliente: '', status: DEFAULT_STATUS, margemDias: '', verTarefas: false })}
-                style={{ padding: '4px 12px', borderRadius: 8, border: '1.5px solid #FECACA', background: '#FEF2F2', color: '#DC2626', fontSize: 12, fontWeight: 700, cursor: 'pointer', marginLeft: 4 }}>
-                Limpar
-              </button>
-            )}
-            <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: '#94A3B8' }}>
-              {loading ? '...' : `${projects.length} de ${allProjects.length} projeto${allProjects.length !== 1 ? 's' : ''} ativo${allProjects.length !== 1 ? 's' : ''} (sem concluídos/arquivados)`}
-            </span>
-          </div>
-        </div>
-      )}
+      {/* ── Filtros (ênfase), busca menor ── */}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <select value={filters.cliente} onChange={(e) => setFilters({ ...filters, cliente: e.target.value })} aria-label="Cliente"
+          style={{ padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text1, fontSize: 13, fontFamily: 'inherit', maxWidth: 240 }}>
+          <option value="">Cliente: todos</option>
+          {clientes.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        {!ehPO && ['', ...SETORES].map((st) => (
+          <ChipPar key={st || 'todos'} ativo={filters.setor === st} onClick={() => setFilters({ ...filters, setor: st })}>{st || 'Todos os setores'}</ChipPar>
+        ))}
+        <input value={filters.busca} onChange={(e) => setFilters({ ...filters, busca: e.target.value })} placeholder="Buscar projeto ou número" aria-label="Buscar"
+          style={{ padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text1, fontSize: 13, fontFamily: 'inherit', width: 200 }} />
+        {(filters.setor || filters.busca || filters.cliente || filtroCard || filters.status.join() !== DEFAULT_STATUS.join()) && (
+          <BotaoPar variante="perigo" onClick={() => { setFilters({ busca: '', setor: '', cliente: '', status: DEFAULT_STATUS, margemDias: '', verTarefas: false }); setFiltroCard(''); loadProjects(DEFAULT_STATUS) }}>Limpar</BotaoPar>
+        )}
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: 11, fontWeight: 800, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: 2 }}>Status</span>
+        {STATUS_CHIPS.map((label) => {
+          const isEmAndamento = label === 'Em Andamento'
+          const emAndamentoAtivo = filters.status.includes('Em Andamento') && filters.status.includes('Em Andamento (Atrasado)')
+          const active = isEmAndamento ? emAndamentoAtivo : filters.status.includes(label)
+          return (
+            <ChipPar key={label} ativo={active} onClick={() => {
+              let novoStatus
+              if (isEmAndamento) {
+                novoStatus = active
+                  ? filters.status.filter(x => x !== 'Em Andamento' && x !== 'Em Andamento (Atrasado)')
+                  : [...filters.status, 'Em Andamento', 'Em Andamento (Atrasado)']
+              } else {
+                novoStatus = active ? filters.status.filter(x => x !== label) : [...filters.status, label]
+              }
+              setFilters(f => ({ ...f, status: novoStatus }))
+              loadProjects(novoStatus)
+            }}>{label}</ChipPar>
+          )
+        })}
+      </div>
 
       {/* ── Tabela ── */}
       {loading ? (
@@ -405,238 +481,15 @@ export default function GestaoProjetos() {
           <LoadingSpinner text="Buscando projetos..." />
         </div>
       ) : (
-        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 16, overflow: 'hidden' }}>
-
-          {/* Scrollbar espelhado no topo */}
-          <div
-            ref={topScrollRef}
-            style={{ overflowX: 'auto', overflowY: 'hidden', height: 10 }}
-            onScroll={e => { if (bodyScrollRef.current) bodyScrollRef.current.scrollLeft = e.currentTarget.scrollLeft }}
-          >
-            <div style={{ height: 1, minWidth: 700 }} />
-          </div>
-
-          <div
-            ref={bodyScrollRef}
-            style={{ overflowX: 'auto' }}
-            onScroll={e => { if (topScrollRef.current) topScrollRef.current.scrollLeft = e.currentTarget.scrollLeft }}
-          >
-            <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', minWidth: 700 }}>
-              <thead>
-                <tr>
-                  <th style={{ paddingLeft: 20, paddingRight: 12, paddingTop: 10, paddingBottom: 10, fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '28%' }}>Projeto</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '16%' }}>Cliente</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '9%' }}>Setor</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '10%', textAlign: 'right' }}>Valor</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '9%' }}>Entrega</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '10%' }}>Progresso</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '7%', textAlign: 'center' }}>Alertas</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '7%', textAlign: 'center' }}>Auditoria</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 700, color: T.text3, textTransform: 'uppercase', letterSpacing: '0.06em', background: T.cardAlt, borderBottom: `1px solid ${T.border}`, width: '4%', textAlign: 'center' }} />
-                </tr>
-              </thead>
-              <tbody>
-                {projects.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '64px 16px' }}>
-                      <FolderIcon style={{ width: 40, height: 40, color: '#CBD5E1', margin: '0 auto 10px', display: 'block' }} />
-                      <p style={{ fontSize: 13, color: '#94A3B8' }}>Nenhum projeto encontrado com os filtros aplicados</p>
-                    </td>
-                  </tr>
-                ) : (
-                  projects.map((p) => {
-                    const accentColor = statusAccentColor(p.Status)
-                    const isExpanded = expandedId === p.ID_Projeto
-                    const tarefasAll = tarefasMap[p.ID_Projeto] || []
-                    const tarefas = !isExpanded ? tarefasAll
-                      : tarefasAll.filter(t => filtroTarefas.some(f => t.status === TAREFA_STATUS_MAP[f]))
-                    const loadingT = loadingTarefas[p.ID_Projeto]
-                    return (
-                      <React.Fragment key={p.ID_Projeto}>
-                      <tr
-                        style={{ borderBottom: isExpanded ? 'none' : `1px solid ${T.border}`, background: isExpanded ? (isDark ? '#1A2540' : '#F0F4FF') : T.card, transition: 'background 0.12s', cursor: 'pointer', outline: 'none' }}
-                        onClick={() => toggleExpand(p)}
-                        tabIndex={0}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(p) } }}
-                        onMouseEnter={e => { if (!isExpanded) e.currentTarget.style.background = T.hover }}
-                        onMouseLeave={e => { if (!isExpanded) e.currentTarget.style.background = T.card }}
-                        onFocus={e => { e.currentTarget.style.boxShadow = 'inset 3px 0 0 #7C3AED' }}
-                        onBlur={e => { e.currentTarget.style.boxShadow = '' }}
-                      >
-                        <td style={{ paddingLeft: 16, paddingRight: 12, paddingTop: 11, paddingBottom: 11 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            {isExpanded
-                              ? <ChevronDownIcon style={{ width: 13, height: 13, color: '#7C3AED', flexShrink: 0 }} />
-                              : <ChevronRightIcon style={{ width: 13, height: 13, color: T.text3, flexShrink: 0 }} />}
-                            <div style={{ width: 3, height: 28, borderRadius: 4, background: accentColor, flexShrink: 0 }} />
-                            <div style={{ minWidth: 0 }}>
-                              <p style={{ fontWeight: 700, fontSize: 12.5, color: T.text1, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {p.Nome}
-                              </p>
-                              {p.Nr_Contrato && (
-                                <p style={{ fontSize: 10.5, color: T.text3, margin: '2px 0 0', fontWeight: 500 }}>
-                                  {`#${String(p.Nr_Contrato).padStart(4,'0')}`}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: '11px 12px', fontSize: 12.5, color: T.text2, fontWeight: 500, maxWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {p.Cliente || '—'}
-                        </td>
-                        <td style={{ padding: '11px 12px', fontSize: 11.5, color: T.text3, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                          {p.Setor || '—'}
-                        </td>
-                        <td style={{ padding: '11px 12px', fontSize: 12.5, fontWeight: 700, color: T.text1, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          {formatBRL(p.Valor_Global)}
-                        </td>
-                        <td style={{ padding: '11px 12px', fontSize: 11.5, color: T.text2, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                          {formatDate(p.Data_Entrega_Contrato) || '—'}
-                        </td>
-                        <td style={{ padding: '11px 14px', minWidth: 90 }}>
-                          {(() => {
-                            const perc = Math.min(parseFloat(p.Progresso_Perc || 0), 100)
-                            const cor = perc >= 100 ? '#16A34A' : perc >= 60 ? '#2563EB' : perc >= 30 ? '#D97706' : '#94A3B8'
-                            return (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <div style={{ flex: 1, height: 5, background: T.border, borderRadius: 4, overflow: 'hidden' }}>
-                                  <div style={{ width: `${perc}%`, height: '100%', background: cor, borderRadius: 4, transition: 'width 0.3s' }} />
-                                </div>
-                                <span style={{ fontSize: 11, fontWeight: 700, color: cor, minWidth: 30 }}>{perc}%</span>
-                              </div>
-                            )
-                          })()}
-                        </td>
-                        <td style={{ padding: '11px 12px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                          {p.totalAlertas > 0
-                            ? <span onClick={e => abrirPopup(e, 'alertas', p)} style={{ display: 'inline-block', background: '#FEF3C7', color: '#92400E', fontWeight: 800, fontSize: 11.5, padding: '2px 9px', borderRadius: 20, border: '1.5px solid #FDE68A', cursor: 'pointer' }}>{p.totalAlertas}</span>
-                            : <span style={{ color: T.text3, fontSize: 12 }}>—</span>}
-                        </td>
-                        <td style={{ padding: '11px 12px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                          {p.statusAuditoria === 'ERRO'
-                            ? <span onClick={e => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: '#FEE2E2', color: '#DC2626', fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, border: '1.5px solid #FECACA', cursor: 'pointer' }}>ERRO</span>
-                            : p.statusAuditoria === 'AVISO'
-                            ? <span onClick={e => abrirPopup(e, 'auditoria', p)} style={{ display: 'inline-block', background: '#FEF3C7', color: '#92400E', fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, border: '1.5px solid #FDE68A', cursor: 'pointer' }}>AVISO</span>
-                            : <span style={{ display: 'inline-block', background: '#DCFCE7', color: '#15803D', fontWeight: 800, fontSize: 11, padding: '2px 9px', borderRadius: 20, border: '1.5px solid #86EFAC' }}>OK</span>}
-                        </td>
-                        <td style={{ padding: '11px 8px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                          <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
-                            {p.Link_ClickUp && (
-                              <a href={p.Link_ClickUp} target="_blank" rel="noreferrer" title="Abrir no ClickUp"
-                                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: '#EDE9FE', color: '#7C3AED', border: '1px solid #DDD6FE', transition: 'all 0.15s' }}
-                              >
-                                <ArrowTopRightOnSquareIcon style={{ width: 13, height: 13 }} />
-                              </a>
-                            )}
-                            <button
-                              onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }}
-                              title="Ir para Planejamento Financeiro"
-                              style={{
-                                background: '#EDE9FE', border: '1px solid #DDD6FE', color: '#7C3AED',
-                                padding: '4px 10px', borderRadius: 7, fontSize: 11, fontWeight: 700,
-                                cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s', whiteSpace: 'nowrap',
-                              }}
-                            >
-                              Planej.
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      {isExpanded && (
-                        <tr style={{ borderBottom: `1px solid ${T.border}` }}>
-                          <td colSpan={9} style={{ padding: 0, background: isDark ? '#111827' : '#F8FAFC' }}>
-                            {loadingT ? (
-                              <div style={{ padding: '16px 20px', color: T.text2, fontSize: 12 }}>Carregando tarefas...</div>
-                            ) : tarefasAll.length === 0 ? (
-                              <div style={{ padding: '16px 20px', color: T.text3, fontSize: 12 }}>Nenhuma tarefa encontrada no ClickUp.</div>
-                            ) : (
-                              <div style={{ overflowX: 'auto' }}>
-                                <div style={{ display: 'flex', gap: 6, padding: '10px 14px', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
-                                  {TAREFA_FILTROS.map(f => {
-                                    const active = filtroTarefas.includes(f.key)
-                                    return (
-                                    <button key={f.key} type="button" onClick={() => {
-                                      setFiltroTarefas(prev => {
-                                        const novo = prev.includes(f.key) ? prev.filter(k => k !== f.key) : [...prev, f.key]
-                                        return novo.length === 0 ? [f.key] : novo
-                                      })
-                                    }}
-                                      style={{
-                                        padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                                        border: active ? '1.5px solid #7C3AED' : `1.5px solid ${T.border}`,
-                                        background: active ? '#7C3AED' : 'transparent',
-                                        color: active ? '#fff' : T.text2,
-                                      }}>
-                                      {f.label}
-                                    </button>
-                                    )
-                                  })}
-                                </div>
-                                {tarefas.length === 0 ? (
-                                  <div style={{ padding: '4px 20px 16px', color: T.text3, fontSize: 12 }}>
-                                    Nenhuma tarefa em "{TAREFA_FILTROS.filter(f => filtroTarefas.includes(f.key)).map(f => f.label).join(', ')}".
-                                  </div>
-                                ) : (
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                                  <thead>
-                                    <tr style={{ background: isDark ? '#1E293B' : '#EEF2FF' }}>
-                                      {['Tarefa', 'Resp.', 'Status', 'Etiquetas', 'Vencimento', 'Link'].map(h => (
-                                        <th key={h} style={{ padding: '7px 14px', textAlign: 'left', fontSize: 10, fontWeight: 700, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{h}</th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {tarefas.map((t, i) => {
-                                      const stColor = t.status === 'EM ANDAMENTO' ? { bg: '#FEF3C7', color: '#92400E' }
-                                        : t.status === 'CONCLUÍDO' ? { bg: '#DCFCE7', color: '#15803D' }
-                                        : t.status === 'ARQUIVADO' ? { bg: '#E2E8F0', color: '#475569' }
-                                        : { bg: '#EDE9FE', color: '#7C3AED' }
-                                      return (
-                                        <tr key={t.id} style={{ borderTop: `1px solid ${T.border}`, background: i % 2 === 0 ? 'transparent' : (isDark ? '#0F172A22' : '#F1F5F933') }}>
-                                          <td style={{ padding: '8px 14px', fontWeight: 600, color: T.text1, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.nome}</td>
-                                          <td style={{ padding: '8px 14px', color: T.text2, whiteSpace: 'nowrap' }}>{t.responsaveis.join(', ') || '—'}</td>
-                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}>
-                                            <span style={{ background: stColor.bg, color: stColor.color, fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 12 }}>{t.status || '—'}</span>
-                                          </td>
-                                          <td style={{ padding: '8px 14px', maxWidth: 200 }}>
-                                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                                              {t.etiquetas.length > 0 ? t.etiquetas.map(e => (
-                                                <span key={e} style={{ background: '#CFFAFE', color: '#0E7490', fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10 }}>{e}</span>
-                                              )) : <span style={{ color: T.text3 }}>—</span>}
-                                            </div>
-                                          </td>
-                                          <td style={{ padding: '8px 14px', whiteSpace: 'nowrap', color: t.vencido ? '#DC2626' : T.text2, fontWeight: t.vencido ? 700 : 400 }}>{fmtData(t.vencimento)}</td>
-                                          <td style={{ padding: '8px 14px' }}>
-                                            {t.url ? <a href={t.url} target="_blank" rel="noreferrer" style={{ color: '#7C3AED', fontWeight: 600, fontSize: 11 }}>Abrir</a> : '—'}
-                                          </td>
-                                        </tr>
-                                      )
-                                    })}
-                                  </tbody>
-                                </table>
-                                )}
-                                <div style={{ padding: '8px 14px', display: 'flex', justifyContent: 'flex-end' }}>
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); navigate(`/planejamento/${p.ID_Projeto}`) }}
-                                    style={{ background: '#7C3AED', color: '#fff', border: 'none', padding: '6px 16px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-                                  >
-                                    Ir para Planejamento Financeiro →
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      )}
-                      </React.Fragment>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TabelaPar
+          colunas={colunas} linhas={linhasTabela} tabela={tabela}
+          chaveLinha={(p) => p.ID_Projeto} onLinhaClick={toggleExpand}
+          extraAberta={expandedId} linhaExtra={renderTarefas}
+          estiloLinha={(p) => ({ boxShadow: `inset 3px 0 0 ${statusAccentColor(p.Status)}` })}
+          vazio="Nenhum projeto encontrado com os filtros aplicados"
+        />
       )}
+
 
       {/* ── Popup Alertas / Auditoria ── */}
       {popup && (() => {
@@ -663,7 +516,7 @@ export default function GestaoProjetos() {
               <ul style={{ margin: 0, padding: '8px 0', listStyle: 'none' }}>
                 {itens.map((it, i) => (
                   <li key={i} style={{ padding: '7px 14px', display: 'flex', gap: 8, alignItems: 'flex-start', borderTop: i > 0 ? `1px solid ${isDark ? '#1E293B' : '#F1F5F9'}` : 'none' }}>
-                    <span style={{ fontSize: 13, marginTop: 1 }}>{it.nivel === 'error' ? '🔴' : '🟡'}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 5, flexShrink: 0, background: it.nivel === 'error' ? '#A4262C' : '#C98A12' }} />
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 12, color: isDark ? '#E2E8F0' : '#1E293B', fontWeight: 500 }}>{it.mensagem}</div>
                       {it.link && <a href={it.link} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: '#7C3AED', textDecoration: 'underline' }}>Ver no ClickUp</a>}
