@@ -37,6 +37,7 @@ function injetar(rel, exportado) {
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
 }
 injetar('src/services/googleSheetsService.js', bancoFalso);
+injetar('src/services/oppService.js', { oppRequest: async () => [] });
 injetar('src/services/alertService.js', { createAlert: async () => {}, checkAllAlerts: async () => {} });
 
 const app = express();
@@ -44,6 +45,8 @@ app.use(express.json());
 app.use('/api/relatorios', require('../src/routes/relatorios'));
 app.use('/api/relatorio-final', require('../src/routes/relatorio-final'));
 app.use('/api/clickup', require('../src/routes/clickup'));
+app.use('/api/baseline-real', require('../src/routes/baseline-real'));
+app.use('/api/dashboard-financeiro', require('../src/routes/dashboard-financeiro'));
 app.use('/api/opp', require('../src/routes/opp'));
 app.use('/api/opportune', require('../src/routes/opportune'));
 app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
@@ -136,4 +139,14 @@ test('OPP e Opportune: o PO mantém o que é dele; barra final e maiúsculas nã
 test('Opportune: log de importações do PO só traz os projetos do seu setor', async () => {
   assert.deepEqual((await ler('poArq', '/api/opportune/logs')).corpo.map((l) => l.Arquivo), ['a.csv']);
   assert.equal((await ler('diretoria', '/api/opportune/logs')).corpo.length, 3);
+});
+
+test('baseline real: PO só vê projetos do seu setor, mesmo quando o plano vem sem setor; dashboard financeiro é 403 ao PO', async () => {
+  const po = await ler('poArq', '/api/baseline-real');
+  assert.equal(po.status, 200);
+  assert.deepEqual(po.corpo.projetos.map((p) => p.idProjeto), ['a1']);
+  const infraPO = await ler('poSemSetor', '/api/baseline-real');
+  assert.equal(infraPO.corpo.projetos.length, 0);
+  assert.equal((await ler('diretoria', '/api/baseline-real')).corpo.projetos.length, 3);
+  assert.equal((await ler('poArq', '/api/dashboard-financeiro')).status, 403);
 });

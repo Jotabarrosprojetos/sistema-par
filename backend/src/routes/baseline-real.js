@@ -128,12 +128,16 @@ async function fetchOppBatchSemCache() {
 
 router.get('/', async (req, res, next) => {
   try {
-    const [planejamentos, medicoes, logHoras, oppData] = await Promise.all([
+    const [planejamentos, medicoes, logHoras, oppData, projetosCadastro] = await Promise.all([
       db.readSheet('Planejamentos'),
       db.readSheet('Medicoes'),
       db.readSheet('Log_Horas'),
       fetchOppBatch(),
+      db.readSheet('Projetos_Contratos'),
     ])
+    // O setor do projeto cadastrado vale mais que o gravado no plano (o plano pode vir sem setor)
+    const setorDoProjeto = {}
+    projetosCadastro.forEach(pr => { setorDoProjeto[pr.ID_Projeto] = pr.Setor })
 
     const aprovados = planejamentos.filter(p => p.Status === 'Aprovado')
 
@@ -255,7 +259,7 @@ router.get('/', async (req, res, next) => {
         idProjeto:   plan.ID_Projeto,
         nome:        plan.Nome_Projeto,
         cliente:     plan.Cliente || '',
-        setor:       plan.Setor,
+        setor:       setorDoProjeto[plan.ID_Projeto] || plan.Setor,
         responsavel: plan.Resp_Planejamento || '',
         ccLigado:    !!ccIdConfirmado,
         recebimentos,
