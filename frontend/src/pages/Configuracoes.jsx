@@ -1,3 +1,5 @@
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
+import { BotaoPar } from '../components/tabelaPar/ui'
 import { useState, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import { Settings, RefreshCw, Database, Bell, Link, CheckCircle, AlertTriangle, Users, Trash2 } from "lucide-react"
@@ -243,6 +245,25 @@ export default function Configuracoes() {
   const btnPrimary = { padding: "10px 20px", borderRadius: 8, border: "none", background: "#7C3AED", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }
   const btnSecondary = { padding: "10px 20px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.cardAlt, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }
 
+  const colunasUsuarios = [
+    { chave: 'nome', titulo: 'Nome', largura: 240, fixa: true, valor: (u) => u.nome || '', render: (u) => <b>{u.nome}</b> },
+    { chave: 'email', titulo: 'E-mail', largura: 280, valor: (u) => u.email || '' },
+    { chave: 'perfil', titulo: 'Perfil', largura: 150, valor: (u) => u.perfil || '' },
+    { chave: 'situacao', titulo: 'Situação', largura: 110, valor: (u) => (u.ativo === 'true' ? 'Ativo' : 'Inativo'),
+      render: (u) => <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: u.ativo === 'true' ? '#E3F1E8' : '#F8E5E6', color: u.ativo === 'true' ? '#2F7D4F' : '#A4262C' }}>{u.ativo === 'true' ? 'Ativo' : 'Inativo'}</span> },
+    { chave: 'encaminha', titulo: 'Encaminha pagamentos', largura: 190, valor: (u) => (u.encaminhaPagamentos ? 'sim' : 'não'),
+      render: (u) => (souDiretoria && ['Financeiro', 'Comercial', 'Diretoria'].includes(u.perfil)
+        ? <BotaoPar onClick={(e) => { e.stopPropagation(); togglePagamentos(u, 'encaminha') }} title="Pode montar e encaminhar a lista de pagamentos para a diretoria" style={{ padding: '4px 10px', fontSize: 12 }}>{u.encaminhaPagamentos ? 'Sim' : 'Não'}</BotaoPar> : '—') },
+    { chave: 'aprova', titulo: 'Aprova pagamentos', largura: 170, valor: (u) => (u.aprovaPagamentos ? 'sim' : 'não'),
+      render: (u) => (souDiretoria && u.perfil === 'Diretoria'
+        ? <BotaoPar onClick={(e) => { e.stopPropagation(); togglePagamentos(u, 'aprova') }} title="Vota na aprovação dos pagamentos (na reunião valem todos os aprovadores)" style={{ padding: '4px 10px', fontSize: 12 }}>{u.aprovaPagamentos ? 'Sim' : 'Não'}</BotaoPar> : '—') },
+    { chave: 'acoes', titulo: 'Ações', largura: 210, ordenavel: false, semExportar: true,
+      render: (u) => <span style={{ display: 'inline-flex', gap: 6 }}>
+        <BotaoPar onClick={(e) => { e.stopPropagation(); toggleAtivo(u) }} style={{ padding: '4px 10px', fontSize: 12 }}>{u.ativo === 'true' ? 'Desativar' : 'Ativar'}</BotaoPar>
+        <BotaoPar variante="perigo" onClick={(e) => { e.stopPropagation(); excluirUsuario(u) }} title="Excluir usuário" style={{ padding: '4px 10px', fontSize: 12 }}>Excluir</BotaoPar>
+      </span> },
+  ]
+
   return (
     <div style={{ padding: "28px 32px" }}>
       <div style={{ marginBottom: 24, display: "flex", alignItems: "center", gap: 12 }}>
@@ -284,37 +305,16 @@ export default function Configuracoes() {
             </form>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {usuarios.map(u => (
-              <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: T.cardAlt, borderRadius: 10, border: `1px solid ${T.border}` }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: T.text1 }}>{u.nome}</div>
-                  <div style={{ fontSize: 12, color: T.text2, marginTop: 2 }}>{u.email} · <span style={{ color: "#7C3AED", fontWeight: 600 }}>{u.perfil}</span></div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: u.ativo === "true" ? "#DCFCE7" : "#FEE2E2", color: u.ativo === "true" ? "#15803D" : "#DC2626" }}>
-                    {u.ativo === "true" ? "Ativo" : "Inativo"}
-                  </span>
-                  {souDiretoria && ["Financeiro", "Comercial", "Diretoria"].includes(u.perfil) && (
-                    <button className="press-feedback" onClick={() => togglePagamentos(u, "encaminha")} title="Pode montar e encaminhar a lista de pagamentos para a diretoria" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 6, border: `1.5px solid ${u.encaminhaPagamentos ? "#7C3AED" : T.border}`, background: u.encaminhaPagamentos ? "#EDE9FE" : T.card, color: u.encaminhaPagamentos ? "#7C3AED" : T.text2, fontWeight: 700, cursor: "pointer" }}>
-                      Encaminha pagamentos: {u.encaminhaPagamentos ? "sim" : "não"}
-                    </button>
-                  )}
-                  {souDiretoria && u.perfil === "Diretoria" && (
-                    <button className="press-feedback" onClick={() => togglePagamentos(u, "aprova")} title="Vota na aprovação dos pagamentos (na reunião valem todos os aprovadores)" style={{ fontSize: 11, padding: "5px 10px", borderRadius: 6, border: `1.5px solid ${u.aprovaPagamentos ? "#15803D" : T.border}`, background: u.aprovaPagamentos ? "#DCFCE7" : T.card, color: u.aprovaPagamentos ? "#15803D" : T.text2, fontWeight: 700, cursor: "pointer" }}>
-                      Aprova pagamentos: {u.aprovaPagamentos ? "sim" : "não"}
-                    </button>
-                  )}
-                  <button className="press-feedback" onClick={() => toggleAtivo(u)} style={{ fontSize: 11, padding: "5px 12px", borderRadius: 6, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, cursor: "pointer", fontWeight: 600 }}>
-                    {u.ativo === "true" ? "Desativar" : "Ativar"}
-                  </button>
-                  <button className="press-feedback" onClick={() => excluirUsuario(u)} title="Excluir usuário" style={{ fontSize: 11, padding: "5px 8px", borderRadius: 6, border: "1.5px solid #FCA5A5", background: "#FFF1F2", color: "#DC2626", cursor: "pointer", display: "flex", alignItems: "center" }}>
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <ListaPadrao idTela="usuarios" titulo="Usuários do Par" nomeArquivo="Usuarios" linhas={usuarios} colunas={colunasUsuarios} chaveLinha={(u) => u.id}
+            busca={(u) => [u.nome, u.email, u.perfil].join(' ')} textoBusca="Buscar nome, e-mail ou perfil"
+            selecoes={[{ chave: 'perfil', rotulo: 'Perfil', get: (u) => u.perfil }]}
+            chips={[{ chave: 'sit', rotulo: 'Situação', get: (u) => (u.ativo === 'true' ? 'Ativo' : 'Inativo'), valores: ['Ativo', 'Inativo'] }]}
+            agrupar={[{ rotulo: 'Perfil', get: (u) => u.perfil || 'Sem perfil' }]}
+            cards={(ls) => [
+              { rotulo: 'Usuários no filtro', valor: ls.length },
+              { rotulo: 'Ativos', valor: ls.filter((u) => u.ativo === 'true').length, tom: 'ok', filtro: (u) => u.ativo === 'true' },
+              { rotulo: 'Inativos', valor: ls.filter((u) => u.ativo !== 'true').length, tom: ls.some((u) => u.ativo !== 'true') ? 'atencao' : undefined, filtro: (u) => u.ativo !== 'true' },
+            ]} />
         </Section>
       )}
 
