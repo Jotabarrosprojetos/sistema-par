@@ -6,6 +6,7 @@ import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { useAuth } from '../contexts/AuthContext'
 import { perfilDecideAprovacao } from '../utils/acessoTelas'
+import ListaAprovacao from '../components/Planejamento/ListaAprovacao'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -31,7 +32,7 @@ function gerarPDFBaseline(b, nomeProjeto) {
     .right { text-align: right; }
     .total { font-weight: 800; background: #F8FAFC; }
   </style></head><body>
-  <h1>📋 ${b.versaoLabel || 'Baseline'} — ${nomeProjeto || ''}</h1>
+  <h1>${b.versaoLabel || 'Baseline'} — ${nomeProjeto || ''}</h1>
   <div class="sub">Travado em ${b.travadoEm ? new Date(b.travadoEm).toLocaleString('pt-BR') : '—'} por ${b.travadoPor || '—'}</div>
 
   <h2>Financeiro</h2>
@@ -190,6 +191,8 @@ export default function Aprovacao() {
   const [filtroBusca, setFiltroBusca] = useState("")
 
   const planejamentosFiltrados = useMemo(() => planejamentos.filter(p => {
+    // filtros agora ficam dentro da lista (ListaAprovacao); aqui só passa tudo
+    if (!filtroSetor && !filtroBusca) return true;
     if (filtroSetor && !(p.Setor || '').toLowerCase().includes(filtroSetor.toLowerCase())) return false
     if (filtroBusca) {
       const b = filtroBusca.toLowerCase()
@@ -230,75 +233,9 @@ export default function Aprovacao() {
         ))}
       </div>
 
-      {/* Filtros */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {SETORES_PAR.map(s => (
-          <button className="press-feedback" key={s} onClick={() => setFiltroSetor(filtroSetor === s ? "" : s)}
-            style={{ padding: "5px 14px", borderRadius: 20, border: `1.5px solid ${filtroSetor === s ? "#818cf8" : "rgba(255,255,255,0.1)"}`, background: filtroSetor === s ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.04)", color: filtroSetor === s ? "#a5b4fc" : "#94a3b8", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-            {s}
-          </button>
-        ))}
-        <input value={filtroBusca} onChange={e => setFiltroBusca(e.target.value)} placeholder="Buscar projeto..."
-          style={{ padding: "6px 14px", borderRadius: 20, border: `1.5px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 12, fontFamily: "inherit", outline: "none", width: 180 }} />
-        {(filtroSetor || filtroBusca) && (
-          <button className="press-feedback" onClick={() => { setFiltroSetor(""); setFiltroBusca("") }}
-            style={{ padding: "5px 14px", borderRadius: 20, border: "1.5px solid rgba(239,68,68,0.3)", background: "rgba(239,68,68,0.08)", color: "#f87171", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-            Limpar
-          </button>
-        )}
-      </div>
-
       {aba === "aprovacao" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 20 }}>
-          {/* Lista pendentes */}
-          <div className="card-glass">
-            <div style={{ padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,0.06)", fontWeight: 700, fontSize: 14, color: "#94a3b8" }}>
-              Pendentes de Aprovacao ({pendentes.length})
-            </div>
-            {loading ? <div style={{ padding: 32, textAlign: "center", color: "#64748B" }}>Carregando...</div> : pendentes.length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", color: "#64748B", fontSize: 13 }}>Nenhum planejamento pendente</div>
-            ) : (
-              <div style={{ padding: "8px 12px" }}>
-                {pendentes.map(p => {
-                  let temRessalva = false
-                  try { const dj = JSON.parse(p.Dados_JSON || '{}'); temRessalva = !!dj.temRessalva } catch {}
-                  return (
-                  <div key={p.ID} onClick={() => { setSelected(p); setSuccessMsg(""); setJustificativa("") }}
-                    role="option"
-                    aria-selected={selected?.ID === p.ID}
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p); setSuccessMsg(""); setJustificativa("") } }}
-                    style={{ padding: "12px 14px", borderRadius: 10, marginBottom: 6, cursor: "pointer",
-                      background: selected?.ID === p.ID ? (isDark ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.08)") : T.cardAlt,
-                      border: `1px solid ${selected?.ID === p.ID ? "rgba(99,102,241,0.5)" : temRessalva ? "#FECACA" : T.border}`,
-                      transition: "all 0.18s", outline: "none" }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: T.text1 }}>{p.Nome_Projeto || p.ID_Projeto}</div>
-                    <div style={{ fontSize: 11, color: T.text2, marginTop: 2 }}>{p.Resp_Planejamento} · {p.Setor}</div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: "#7C3AED" }}>{fmt(parseBR(p.Valor_Contrato))}</span>
-                      {temRessalva && (
-                        <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: isDark ? "#2a0f0f" : "#FEF2F2", padding: "2px 8px", borderRadius: 20, border: "1px solid #FECACA" }}>
-                          ⚠ Ressalva PAR
-                        </span>
-                      )}
-                      {(() => {
-                        const dias = diasPendente(p)
-                        if (dias === null) return null
-                        const cor = dias <= 3 ? '#16A34A' : dias <= 7 ? '#D97706' : '#DC2626'
-                        const bg  = dias <= 3 ? (isDark ? '#052e16' : '#F0FDF4') : dias <= 7 ? (isDark ? '#1c1008' : '#FFFBEB') : (isDark ? '#1f0707' : '#FEF2F2')
-                        return (
-                          <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: bg, padding: '2px 8px', borderRadius: 20, border: `1px solid ${cor}30` }}>
-                            há {dias}d
-                          </span>
-                        )
-                      })()}
-                    </div>
-                  </div>
-                )})}
-
-              </div>
-            )}
-          </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <ListaAprovacao tipo="pendentes" planejamentos={pendentes} carregando={loading} selecionadoId={selected?.ID} onSelecionar={(p) => { setSelected(p); setSuccessMsg(""); setJustificativa("") }} />
 
           {/* Detalhe */}
           <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, overflowY: "auto", maxHeight: "78vh", display: "flex", flexDirection: "column" }}>
@@ -365,7 +302,7 @@ export default function Aprovacao() {
                     {/* ── Alerta de Ressalva PAR ── */}
                     {d.temRessalva && (
                       <div style={{ padding: "12px 16px", borderRadius: 10, background: isDark ? "#2a1500" : "#FFFBEB", border: "1.5px solid #FCD34D" }}>
-                        <div style={{ fontWeight: 800, color: "#D97706", fontSize: 13, marginBottom: 6 }}>⚠ Planejamento enviado com ressalva</div>
+                        <div style={{ fontWeight: 800, color: "#D97706", fontSize: 13, marginBottom: 6 }}>Planejamento enviado com ressalva</div>
                         <div style={{ fontSize: 12, color: isDark ? "#FCD34D" : "#92400E", marginBottom: 6 }}>Este planejamento foi encaminhado com requisitos PAR não cumpridos:</div>
                         {(d.ressalvasPAR || []).map((r, i) => (
                           <div key={i} style={{ fontSize: 12, color: isDark ? "#FCA5A5" : "#B91C1C" }}>• {r}</div>
@@ -398,7 +335,7 @@ export default function Aprovacao() {
                     {/* ── Aviso PAR ── */}
                     {(!margemOk || !tercOk) && (
                       <div style={{ padding: "12px 16px", borderRadius: 10, background: isDark ? "#2a0f0f" : "#FEF2F2", border: "1.5px solid #FECACA" }}>
-                        <div style={{ fontWeight: 700, color: "#DC2626", fontSize: 13, marginBottom: 4 }}>⚠ Fora da Metodologia PAR</div>
+                        <div style={{ fontWeight: 700, color: "#DC2626", fontSize: 13, marginBottom: 4 }}>Fora da Metodologia PAR</div>
                         {!margemOk && <div style={{ fontSize: 12, color: "#B91C1C" }}>• Margem ({lucroPerc.toFixed(1)}%) abaixo do mínimo de 23%</div>}
                         {itensTerc25.map((t, i) => {
                           const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
@@ -426,7 +363,7 @@ export default function Aprovacao() {
                       ]
                       return (
                         <div>
-                          <SectionLabel>💰 Financeiro</SectionLabel>
+                          <SectionLabel>Financeiro</SectionLabel>
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                             {rows.map(([label, val, color]) => (
                               <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "7px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}`, fontSize: 12 }}>
@@ -458,7 +395,7 @@ export default function Aprovacao() {
                       if (!infos.length) return null
                       return (
                         <div>
-                          <SectionLabel>📋 Informações Gerais</SectionLabel>
+                          <SectionLabel>Informações Gerais</SectionLabel>
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                             {infos.map(([label, val]) => (
                               <div key={label} style={{ display: "flex", flexDirection: "column", padding: "8px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}` }}>
@@ -479,7 +416,7 @@ export default function Aprovacao() {
                     {/* ── Medições ── */}
                     {medicoes.length > 0 && (
                       <div>
-                        <SectionLabel>📅 Medições ({medicoes.length})</SectionLabel>
+                        <SectionLabel>Medições ({medicoes.length})</SectionLabel>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                           {medicoes.map((m, i) => (
                             <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}`, fontSize: 12 }}>
@@ -498,7 +435,7 @@ export default function Aprovacao() {
                     {/* ── Equipe Interna ── */}
                     {(d.equipe || []).length > 0 && (
                       <div>
-                        <SectionLabel>👥 Equipe Interna — {fmt(totalEq)}</SectionLabel>
+                        <SectionLabel>Equipe Interna — {fmt(totalEq)}</SectionLabel>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                           {d.equipe.map((e, i) => {
                             const custo = parseBR(e.horas) * (parseBR(e.mediaHora) || 36.4)
@@ -520,14 +457,14 @@ export default function Aprovacao() {
                     {/* ── Terceirizados ── */}
                     {(d.terceirizados || []).length > 0 && (
                       <div>
-                        <SectionLabel>🏗 Terceirizados — {fmt(totalTerc)}</SectionLabel>
+                        <SectionLabel>Terceirizados — {fmt(totalTerc)}</SectionLabel>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                           {d.terceirizados.map((t, i) => (
                             <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}`, fontSize: 12 }}>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ color: T.text1, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
                                   {t.servico || t.descricao || "—"}
-                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return passaDoLimitePercentual(custo, ref) ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>⚠ {fmt(excessoSobreLimite(custo, ref))} acima de 25% do ref</span> : null })()}
+                                  {(() => { const ref = parseBR(t.valorRef); const custo = parseBR(t.custo); return passaDoLimitePercentual(custo, ref) ? <span style={{ fontSize: 10, fontWeight: 700, color: "#DC2626", background: "#FEF2F2", padding: "1px 6px", borderRadius: 10, border: "1px solid #FECACA", whiteSpace: "nowrap" }}>{fmt(excessoSobreLimite(custo, ref))} acima de 25% do ref</span> : null })()}
                                 </div>
                                 {t.fornecedor && <div style={{ color: T.text3, fontSize: 11 }}>{t.fornecedor}</div>}
                               </div>
@@ -541,7 +478,7 @@ export default function Aprovacao() {
                     {/* ── Despesas Internas ── */}
                     {(d.despesasInternas || []).length > 0 && (
                       <div>
-                        <SectionLabel>🏢 Despesas Internas — {fmt(totalDespInt)}</SectionLabel>
+                        <SectionLabel>Despesas Internas — {fmt(totalDespInt)}</SectionLabel>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                           {d.despesasInternas.map((x, i) => (
                             <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}`, fontSize: 12 }}>
@@ -556,7 +493,7 @@ export default function Aprovacao() {
                     {/* ── Despesas Gerais ── */}
                     {(d.despesas || []).length > 0 && (
                       <div>
-                        <SectionLabel>📎 Despesas Gerais — {fmt(totalDesp)}</SectionLabel>
+                        <SectionLabel>Despesas Gerais — {fmt(totalDesp)}</SectionLabel>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                           {d.despesas.map((x, i) => (
                             <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", borderRadius: 8, background: T.cardAlt, border: `1px solid ${T.border}`, fontSize: 12 }}>
@@ -585,7 +522,7 @@ export default function Aprovacao() {
                         </button>
                         <button className="press-feedback" onClick={() => acao("aprovar")} disabled={actionLoading || (!tercOk && !justBypass)}
                           style={{ padding: "10px 24px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#4F46E5,#7C3AED)", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-                          {actionLoading ? "Processando..." : "✓ Aprovar Planejamento"}
+                          {actionLoading ? "Processando..." : "Aprovar Planejamento"}
                         </button>
                       </div>
                     </div>
@@ -600,33 +537,8 @@ export default function Aprovacao() {
       )}
 
       {aba === "baseline" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 20 }}>
-          <div className="card-glass">
-            <div style={{ padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,0.06)", fontWeight: 700, fontSize: 14, color: "#94a3b8" }}>
-              Planejamentos Aprovados ({aprovados.length})
-            </div>
-            {aprovados.length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", color: "#64748B", fontSize: 13 }}>Nenhum planejamento aprovado</div>
-            ) : (
-              <div style={{ padding: "8px 12px" }}>
-                {aprovados.map(p => (
-                  <div key={p.ID} onClick={() => { setSelected(p); setBaselineMsg("") }}
-                    role="option"
-                    aria-selected={selected?.ID === p.ID}
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p); setBaselineMsg("") } }}
-                    style={{ padding: "12px 14px", borderRadius: 10, marginBottom: 6, cursor: "pointer",
-                      background: selected?.ID === p.ID ? (isDark ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.08)") : T.cardAlt,
-                      border: `1px solid ${selected?.ID === p.ID ? "rgba(99,102,241,0.5)" : T.border}`,
-                      transition: "all 0.18s", outline: "none" }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: T.text1 }}>{p.Nome_Projeto || p.ID_Projeto}</div>
-                    <div style={{ fontSize: 11, color: T.text2, marginTop: 2 }}>{p.Setor}</div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "#15803D", marginTop: 4 }}>{fmt(parseBR(p.Valor_Contrato))}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <ListaAprovacao tipo="aprovados" planejamentos={aprovados} carregando={loading} selecionadoId={selected?.ID} onSelecionar={(p) => { setSelected(p); setBaselineMsg("") }} />
 
           <div style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${T.border}`, padding: "22px 24px", overflowY: "auto", maxHeight: "75vh" }}>
             {!selected ? (
@@ -650,7 +562,7 @@ export default function Aprovacao() {
                           style={{ textAlign: "left", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${versaoViewing?.versao === b.versao ? "rgba(99,102,241,0.6)" : "rgba(255,255,255,0.08)"}`, background: versaoViewing?.versao === b.versao ? "rgba(99,102,241,0.15)" : "rgba(255,255,255,0.03)", cursor: "pointer", transition: "all 0.15s" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <span style={{ fontWeight: 700, fontSize: 13, color: versaoViewing?.versao === b.versao ? "#a78bfa" : "#94a3b8" }}>
-                              🔒 {b.versaoLabel || `Versão ${b.versao}`}
+                              {b.versaoLabel || `Versão ${b.versao}`}
                             </span>
                             <span style={{ fontSize: 11, color: "#64748B" }}>{b.dataTravamento ? new Date(b.dataTravamento).toLocaleDateString("pt-BR") : ""}</span>
                           </div>
@@ -663,7 +575,7 @@ export default function Aprovacao() {
                           style={{ textAlign: "left", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${versaoViewing?.versao === baselineInfo.versao ? "#4F46E5" : "rgba(99,102,241,0.35)"}`, background: versaoViewing?.versao === baselineInfo.versao ? "rgba(99,102,241,0.2)" : "rgba(99,102,241,0.07)", cursor: "pointer", transition: "all 0.15s" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <span style={{ fontWeight: 700, fontSize: 13, color: "#a78bfa" }}>
-                              🔒 {baselineInfo.versaoLabel || `Versão ${baselineInfo.versao}`} <span style={{ fontSize: 10, background: "rgba(99,102,241,0.3)", padding: "1px 6px", borderRadius: 4, marginLeft: 4, color: "#c4b5fd" }}>ATUAL</span>
+                              {baselineInfo.versaoLabel || `Versão ${baselineInfo.versao}`} <span style={{ fontSize: 10, background: "rgba(99,102,241,0.3)", padding: "1px 6px", borderRadius: 4, marginLeft: 4, color: "#c4b5fd" }}>ATUAL</span>
                             </span>
                             <span style={{ fontSize: 11, color: "#64748B" }}>{baselineInfo.dataTravamento ? new Date(baselineInfo.dataTravamento).toLocaleDateString("pt-BR") : ""}</span>
                           </div>
@@ -683,7 +595,7 @@ export default function Aprovacao() {
                   <div style={{ marginBottom: 20, padding: "16px 18px", borderRadius: 12, background: T.cardAlt, border: `1.5px solid ${T.border}` }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                       <div style={{ fontWeight: 800, fontSize: 14, color: "#a78bfa" }}>
-                        🔒 {versaoViewing.versaoLabel || `Versão ${versaoViewing.versao}`}
+                        {versaoViewing.versaoLabel || `Versão ${versaoViewing.versao}`}
                         <span style={{ fontSize: 11, color: T.text2, fontWeight: 500, marginLeft: 8 }}>
                           Travado em {versaoViewing.travadoEm ? new Date(versaoViewing.travadoEm).toLocaleDateString("pt-BR") : "—"} por {versaoViewing.travadoPor || "—"}
                         </span>
