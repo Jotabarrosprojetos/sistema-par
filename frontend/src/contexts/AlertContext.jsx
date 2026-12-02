@@ -10,8 +10,11 @@ export function AlertProvider({ children }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [ws, setWs] = useState(null)
 
+  // Conta com senha provisória só pode trocar a senha: sem alertas nem WebSocket até a troca
+  const ativo = !!user && !user.deveTrocarSenha
+
   const fetchAlerts = useCallback(async () => {
-    if (!user) return
+    if (!ativo) return
     try {
       const res = await api.get('/alertas')
       setAlerts(res.data)
@@ -20,11 +23,11 @@ export function AlertProvider({ children }) {
     } catch {
       // silencioso
     }
-  }, [user])
+  }, [ativo])
 
   // Conecta WebSocket
   useEffect(() => {
-    if (!user) return
+    if (!ativo) return
     const tokenWs = localStorage.getItem('par_token') || sessionStorage.getItem('par_token') || ''
     const wsUrl = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:3001/ws?token=${encodeURIComponent(tokenWs)}`
     const socket = new WebSocket(wsUrl)
@@ -55,7 +58,7 @@ export function AlertProvider({ children }) {
       clearInterval(pingInterval)
       socket.close()
     }
-  }, [user])
+  }, [ativo])
 
   useEffect(() => {
     fetchAlerts()

@@ -17,7 +17,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 || err.response?.data?.codigo === 'TROCAR_SENHA') {
+    // TROCAR_SENHA (403) não derruba a sessão: a pessoa precisa dela para chegar à tela de troca
+    if (err.response?.status === 401) {
       localStorage.removeItem('par_token')
       localStorage.removeItem('par_user')
       sessionStorage.removeItem('par_token')
