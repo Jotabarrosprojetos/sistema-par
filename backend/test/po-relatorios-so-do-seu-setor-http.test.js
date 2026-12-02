@@ -165,3 +165,12 @@ test('setor do PO vale o do projeto cadastrado: plano com setor diferente, proje
   assert.equal((await ler('poArq', '/api/planejamento/po/comparativo')).status, 404);
   tabelas.Planejamentos.splice(-2);
 });
+
+test('baseline real: plano de projeto sem cadastro aparece com o setor do plano para a Diretoria e fica fora para o PO', async () => {
+  tabelas.Planejamentos.push({ ID: 'pq', ID_Projeto: 'orfao2', Nome_Projeto: 'Sem cadastro', Setor: 'Arquitetura', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '5' });
+  const dir = (await ler('diretoria', '/api/baseline-real')).corpo.projetos.find((p) => p.idProjeto === 'orfao2');
+  assert.equal(dir.setor, 'Arquitetura');
+  assert.equal('setorDoProjeto' in dir, false);
+  assert.ok(!(await ler('poArq', '/api/baseline-real')).corpo.projetos.some((p) => p.idProjeto === 'orfao2'));
+  tabelas.Planejamentos.pop();
+});

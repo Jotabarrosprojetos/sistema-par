@@ -259,7 +259,8 @@ router.get('/', async (req, res, next) => {
         idProjeto:   plan.ID_Projeto,
         nome:        plan.Nome_Projeto,
         cliente:     plan.Cliente || '',
-        setor:       setorDoProjeto[plan.ID_Projeto], // só o do projeto cadastrado; sem setor lá, o PO não vê
+        setor:       setorDoProjeto[plan.ID_Projeto] || plan.Setor, // exibição e filtros de todos os perfis: reserva no setor do plano
+        setorDoProjeto: setorDoProjeto[plan.ID_Projeto] || '', // só para o filtro do PO (abaixo); sai da resposta
         responsavel: plan.Resp_Planejamento || '',
         ccLigado:    !!ccIdConfirmado,
         recebimentos,
@@ -290,7 +291,7 @@ router.get('/', async (req, res, next) => {
       }
     }).sort((a, b) => b.valorContrato - a.valorContrato)
 
-    res.json({ projetos: filtrarPorSetor(req.user, projetos, (p) => p.setor), oppIndisponivel: !!oppData.indisponivel }) // PO só do seu setor
+    res.json({ projetos: filtrarPorSetor(req.user, projetos, (p) => p.setorDoProjeto).map(({ setorDoProjeto, ...resto }) => resto), oppIndisponivel: !!oppData.indisponivel }) // PO só do seu setor
   } catch (err) {
     next(err)
   }
