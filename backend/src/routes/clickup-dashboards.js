@@ -1,5 +1,6 @@
 const express = require('express');
 const { authMiddleware } = require('../middleware/auth');
+const { podeVerSetor } = require('../utils/setorDoPO');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -29,7 +30,7 @@ async function fetchClickUp(path) {
 
 // GET /api/clickup/dashboards — lista painéis com link e metadata
 router.get('/', (req, res) => {
-  const paineis = PAINEIS.map(p => ({
+  const paineis = PAINEIS.filter(p => podeVerSetor(req.user, p.area)).map(p => ({
     ...p,
     url: `https://app.clickup.com/${TEAM_ID}/dashboards/${p.dashboardId}`,
   }));
@@ -40,7 +41,7 @@ router.get('/', (req, res) => {
 router.get('/:id/tarefas', async (req, res, next) => {
   try {
     const painel = PAINEIS.find(p => p.id === req.params.id);
-    if (!painel) return res.status(404).json({ error: 'Painel não encontrado' });
+    if (!painel || !podeVerSetor(req.user, painel.area)) return res.status(404).json({ error: 'Painel não encontrado' });
 
     // Busca time entries recentes do time (últimos 30 dias) filtradas por área
     const agora = Date.now();
@@ -81,7 +82,7 @@ router.get('/:id/tarefas', async (req, res, next) => {
 router.get('/:id/resumo', async (req, res, next) => {
   try {
     const painel = PAINEIS.find(p => p.id === req.params.id);
-    if (!painel) return res.status(404).json({ error: 'Painel não encontrado' });
+    if (!painel || !podeVerSetor(req.user, painel.area)) return res.status(404).json({ error: 'Painel não encontrado' });
 
     // Busca spaces do time para encontrar o espaço correspondente à área
     const spacesData = await fetchClickUp(`/team/${TEAM_ID}/space?archived=false`);

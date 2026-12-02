@@ -4,6 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { auditMiddleware } = require('../middleware/audit');
+const { filtrarPorSetor, podeVerSetor, negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -28,6 +29,7 @@ router.get('/', async (req, res, next) => {
       return p.Status !== 'Concluído' && p.Status !== 'Arquivado';
     });
 
+    projects = filtrarPorSetor(req.user, projects, (p) => p.Setor); // PO só do seu setor
     if (status) {
       const statusArr = status.split(',');
       projects = projects.filter((p) => statusArr.some((s) => p.Status?.includes(s)));
@@ -171,9 +173,10 @@ router.get('/stats/dashboard', async (req, res, next) => {
   try {
     const allProjects = await db.readSheet('Projetos_Contratos');
     // Apenas projetos do espaço PROJETOS 2025 (prefixo ARQ, INF ou SAN no nome)
-    const projects = allProjects.filter((p) => /^(ARQ|INF|SAN)-/i.test(p.Nome || '') && p.Status !== 'Concluído' && p.Status !== 'Arquivado');
-    const alertas = await db.findRows('Alertas', (a) => a.Status?.toLowerCase() === 'ativo');
-    const medicoes = await db.readSheet('Medicoes');
+    const projects = allProjects.filter((p) => /^(ARQ|INF|SAN)-/i.test(p.Nome || '') && p.Status !== 'Concluído' && p.Status !== 'Arquivado' && podeVerSetor(req.user, p.Setor));
+    const idsVis = idsProjetosVisiveis(req.user, allProjects); // PO: só alertas e medições do seu setor
+    const alertas = (await db.findRows('Alertas', (a) => a.Status?.toLowerCase() === 'ativo')).filter((a) => !idsVis || idsVis.has(a.ID_Projeto));
+    const medicoes = (await db.readSheet('Medicoes')).filter((m) => !idsVis || idsVis.has(m.ID_Projeto));
 
     const stats = {
       total: projects.length,
@@ -202,6 +205,7 @@ router.get('/:id/tarefas', async (req, res, next) => {
   try {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id)
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' })
+    if (negarSeOutroSetor(req, res, project.Setor)) return
     if (!project.ID_ClickUp) return res.json([])
     const { getTasks } = require('../services/clickupService')
     const todasTasks = await getTasks(project.ID_ClickUp)
@@ -237,6 +241,7 @@ router.get('/:id', async (req, res, next) => {
   try {
     const project = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
     if (!project) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    if (negarSeOutroSetor(req, res, project.Setor)) return;
 
     const medicoes = await db.findRows('Medicoes', (m) => m.ID_Projeto === project.ID_Projeto);
     const terceirizados = await db.findRows('Terceirizados', (t) => t.ID_Projeto === project.ID_Projeto);

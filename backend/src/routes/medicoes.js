@@ -4,6 +4,7 @@ const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize } = require('../middleware/auth');
 const { createAlert } = require('../services/alertService');
+const { filtrarPorSetor, podeVerSetor, negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
 const { auditMiddleware, registrarRecusa } = require('../middleware/audit');
 
 const router = express.Router();
@@ -22,6 +23,8 @@ router.get('/oc/:oc', authMiddleware, authorize('PO','Comercial','Financeiro','C
   try {
     const medicao = await db.findOne('Medicoes', (m) => m.OC === req.params.oc);
     if (!medicao) return res.status(404).json({ error: 'Medição com este O.C. não encontrada.' });
+    const projMed = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === medicao.ID_Projeto);
+    if (negarSeOutroSetor(req, res, projMed && projMed.Setor)) return;
     res.json(medicao);
   } catch (err) {
     next(err);
@@ -40,7 +43,8 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
     const { projeto, status } = req.query;
     const { calcularMedicoesComOPP } = require('../services/medicoesService');
     const resultado = await calcularMedicoesComOPP(db, { projeto, status });
-    res.json(resultado);
+    // PO só do seu setor (filtra uma cópia: o resultado fica em cache e é compartilhado)
+    res.json(Array.isArray(resultado) ? filtrarPorSetor(req.user, resultado, (m) => m.setor) : resultado);
   } catch (err) {
     next(err);
   }
@@ -138,7 +142,8 @@ router.get('/previsao/recebiveis', authMiddleware, authorize('PO','Comercial','F
     const projectMap = {};
     for (const p of projects) { projectMap[p.ID_Projeto] = p.Nome; }
 
-    const pendentes = medicoes.filter((m) => m.Status_Financeiro !== 'Recebido' && m.Data_Previsao);
+    const idsVis = idsProjetosVisiveis(req.user, projects);
+    const pendentes = medicoes.filter((m) => m.Status_Financeiro !== 'Recebido' && m.Data_Previsao && (!idsVis || idsVis.has(m.ID_Projeto)));
 
     // Agrupa por mês
     const porMes = {};

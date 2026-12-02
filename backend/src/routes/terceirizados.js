@@ -6,6 +6,7 @@ const db = process.env.USE_POSTGRES === 'true'
   : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
+const { filtrarPorSetor, podeVerSetor, negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
 const { createAlert } = require('../services/alertService');
 const { auditMiddleware } = require('../middleware/audit');
 const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
@@ -174,7 +175,7 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
       };
     });
 
-    res.json(rows);
+    res.json(filtrarPorSetor(req.user, rows, (r) => r.Setor)); // PO só do seu setor
   } catch (err) {
     next(err);
   }
@@ -185,6 +186,8 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
   try {
     const row = await db.findOne('Terceirizados', (r) => r.ID === req.params.id);
     if (!row) return res.status(404).json({ error: 'Terceirizado não encontrado.' });
+    const projTerc = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === row.ID_Projeto);
+    if (negarSeOutroSetor(req, res, row.Setor || (projTerc && projTerc.Setor))) return;
     res.json(row);
   } catch (err) {
     next(err);

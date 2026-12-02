@@ -3,6 +3,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { checkAllAlerts } = require('../services/alertService');
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
+const { idsProjetosVisiveis } = require('../utils/setorDoPO');
 
 
 const router = express.Router();
@@ -29,6 +30,8 @@ router.get('/', async (req, res, next) => {
 
     // Enriquece com nome do projeto
     const projects = await db.readSheet('Projetos_Contratos');
+    const idsVis = idsProjetosVisiveis(req.user, projects); // PO: só alertas de projeto do seu setor
+    if (idsVis) alertas = alertas.filter((a) => idsVis.has(a.ID_Projeto));
     const map = {};
     for (const p of projects) { map[p.ID_Projeto] = p.Nome; }
 
@@ -79,9 +82,11 @@ router.get('/count', async (req, res, next) => {
   try {
     const alertas = await db.readSheet('Alertas');
     const perfil = perfilCadastroDe(req.user);
+    const idsVis = idsProjetosVisiveis(req.user, await db.readSheet('Projetos_Contratos'));
 
     const relevantes = alertas.filter((a) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
+      if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
       if (perfil === 'Diretoria') return true;
       const setores = a.Setor_Destino?.split(',') || [];
       return setores.some((s) => s.trim() === perfil || s.trim() === 'Todos');

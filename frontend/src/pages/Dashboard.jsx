@@ -134,6 +134,56 @@ function StatCard({ label, value, sub, icon, color = '#7C3AED', bg, warn, onClic
   )
 }
 
+function DonutCard({ T, titulo, subtitulo, dados, vazio }) {
+  const total = dados.reduce((a, b) => a + b.value, 0)
+  return (
+    <div style={{ background: T.card, borderRadius: 18, padding: '22px 24px', border: `1px solid ${T.border}`, boxShadow: `0 2px 12px ${T.shadow}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+        <PieIcon size={16} style={{ color: '#7C3AED' }} />
+        <span style={{ fontWeight: 800, fontSize: 15, color: T.text1 }}>{titulo}</span>
+      </div>
+      <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 12 }}>{subtitulo}</div>
+      {total === 0 ? (
+        <div style={{ textAlign: 'center', padding: '40px 0', color: '#94A3B8', fontSize: 13 }}>{vazio}</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <div style={{ position: 'relative', width: 220, height: 220 }}>
+            <ResponsiveContainer width={220} height={220}>
+              <PieChart>
+                <Pie data={dados} cx="50%" cy="50%" innerRadius={72} outerRadius={104} paddingAngle={2} dataKey="value" strokeWidth={0}>
+                  {dados.map((entry, i) => <Cell key={i} fill={STATUS_COLORS[entry.name] || '#94A3B8'} />)}
+                </Pie>
+                <Tooltip
+                  formatter={(v, n) => [`${v} projetos`, n]}
+                  contentStyle={{ borderRadius: 8, fontSize: 12, border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <span style={{ fontSize: 34, fontWeight: 800, color: T.text1, lineHeight: 1 }}>{total}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: '#94A3B8', marginTop: 4 }}>projetos</span>
+            </div>
+          </div>
+          <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px 20px' }}>
+            {dados.map((entry) => {
+              const pct = Math.round((entry.value / total) * 100)
+              const cor = STATUS_COLORS[entry.name] || '#94A3B8'
+              return (
+                <div key={entry.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: cor, flexShrink: 0 }} />
+                  <span style={{ fontSize: 12, color: T.text2, fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: T.text1 }}>{entry.value}</span>
+                  <span style={{ fontSize: 11, color: '#94A3B8', minWidth: 34, textAlign: 'right' }}>{pct}%</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function avaliarSaude(p) {
   const status = p.Status || ''
   const perc = parseInt(p.Progresso_Perc || 0)
@@ -485,6 +535,10 @@ export default function Dashboard() {
       return s + meds.reduce((ss, m) => ss + parseBRv(m.valorPlan || m.valor || m.valorPlanejado || 0), 0)
     } catch { return s }
   }, 0)
+  // Recebido dos contratos da carteira aprovada: mesma fonte do a receber (Baseline x Real, baixa no OPP)
+  const totalRecebidoContratos = baselineReal
+    ? baselineReal.filter(p => idsAprovadosFiltrados.has(p.idProjeto)).reduce((s, p) => s + (p.totalRecebido || 0), 0)
+    : null
   const totalAReceber = totalAReceberBaseline !== null ? totalAReceberBaseline : (totalAReceberTabela + totalAReceberPlanejado)
   const alertasCriticos = alertas.filter(a => a.Nivel === 'error')
 
@@ -696,6 +750,8 @@ export default function Dashboard() {
         const SETORES_FIXOS = ['Arquitetura', 'Saneamento', 'Infraestrutura']
         const setoresExtra = setoresDisponiveis.filter(s => !SETORES_FIXOS.includes(s))
         const todosSetores = [...SETORES_FIXOS, ...setoresExtra]
+        // PO só recebe o setor dele do servidor: não há o que filtrar
+        if ((user?.perfilCadastro || user?.perfil) === 'PO') return null
         return (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20, alignItems: 'center' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: T.text3, marginRight: 4 }}>SETOR:</span>
@@ -750,10 +806,10 @@ export default function Dashboard() {
       {/* ── 4 KPI Cards ── */}
       {vis('kpis') && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20, marginBottom: 28 }}>
-          <StatCard label="Projetos em Andamento" value={emAndamento.length} sub={`de ${projetosFiltrados.length} ativos (outros em backlog, pendência, aguardando faturamento etc.)`} icon={<FolderOpen size={20} />} bg="#22C55E" onClick={() => navigate('/projetos')} />
-          <StatCard label="Carteira Aprovada" value={fmt(totalContrato)} sub={`${aprovados.length} planejamento(s) aprovado(s)`} icon={<Briefcase size={20} />} bg="#EF4444" />
-          <StatCard label="Total a Pagar" value={fmt(totalAPagar)} sub="custo total dos planejamentos aprovados" icon={<CheckCircle2 size={20} />} bg="#0EA5E9" />
-          <StatCard label="A Receber lançado no OPP" value={fmt(totalAReceber)} sub={aReceberPrevisto !== null ? `títulos em aberto no OPP · previsto pelo planejamento: ${fmt(aReceberPrevisto)}` : 'títulos em aberto no OPP, por projeto'} icon={<BadgeDollarSign size={20} />} bg="#F59E0B"
+          <StatCard label="Projetos em andamento" value={emAndamento.length} sub={`de ${projetosFiltrados.length} projetos ativos`} icon={<FolderOpen size={20} />} bg="#22C55E" onClick={() => navigate('/projetos')} />
+          <StatCard label="Carteira aprovada" value={fmt(totalContrato)} sub={`valor dos ${aprovados.length} contratos com planejamento aprovado`} icon={<Briefcase size={20} />} bg="#EF4444" />
+          <StatCard label="Recebido" value={totalRecebidoContratos !== null ? fmt(totalRecebidoContratos) : '—'} sub="valores recebidos dos contratos da carteira aprovada, pela baixa no OPP" icon={<CheckCircle2 size={20} />} bg="#0EA5E9" />
+          <StatCard label="A receber lançado no OPP" value={fmt(totalAReceber)} sub={aReceberPrevisto !== null ? `títulos em aberto no OPP · previsto pelo planejamento: ${fmt(aReceberPrevisto)}` : 'títulos em aberto no OPP, por projeto'} icon={<BadgeDollarSign size={20} />} bg="#F59E0B"
             onClick={() => navigate('/medicoes')} />
         </div>
       )}
@@ -818,77 +874,21 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* ── Linha 3: Pizza status + Próximas medições ── */}
-      {(vis('pizza') || vis('medicoes')) && (
-        <div style={{ display: 'grid', gridTemplateColumns: vis('pizza') && vis('medicoes') ? '1fr 1.4fr' : '1fr', gap: 20, marginBottom: 20 }}>
+      {/* ── Linha 3: status e planejamento, mesmo molde (rosca no centro, índice embaixo) ── */}
+      {(vis('pizza') || vis('planejamento')) && (
+        <div style={{ display: 'grid', gridTemplateColumns: vis('pizza') && vis('planejamento') ? 'repeat(2, minmax(0, 1fr))' : '1fr', gap: 20, marginBottom: 20 }}>
           {vis('pizza') && (
-            <div style={{ background: T.card, borderRadius: 18, padding: '22px 24px', border: `1px solid ${T.border}`, boxShadow: `0 2px 12px ${T.shadow}` }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                <PieIcon size={16} style={{ color: '#7C3AED' }} />
-                <span style={{ fontWeight: 800, fontSize: 15, color: T.text1 }}>Projetos por Status</span>
-              </div>
-              <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 12 }}>
-                {projetosFiltrados.length} projetos{filtroSetor ? ` · ${filtroSetor}` : ' no total'}
-              </div>
-              {projetosFiltrados.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px 0', color: '#94A3B8', fontSize: 13 }}>Nenhum projeto</div>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  {/* Donut com total no centro */}
-                  <div style={{ position: 'relative', flexShrink: 0, width: 170, height: 170 }}>
-                    <ResponsiveContainer width={170} height={170}>
-                      <PieChart>
-                        <Pie
-                          data={statusData}
-                          cx="50%" cy="50%"
-                          innerRadius={52} outerRadius={78}
-                          paddingAngle={2}
-                          dataKey="value"
-                          strokeWidth={0}
-                        >
-                          {statusData.map((entry, i) => (
-                            <Cell key={i} fill={STATUS_COLORS[entry.name] || '#94A3B8'} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(v, n) => [`${v} projetos`, n]}
-                          contentStyle={{ borderRadius: 8, fontSize: 12, border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    {/* Total no centro */}
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                      <span style={{ fontSize: 26, fontWeight: 900, color: '#0F172A', lineHeight: 1 }}>
-                        {statusData.reduce((a, b) => a + b.value, 0)}
-                      </span>
-                      <span style={{ fontSize: 10, fontWeight: 600, color: '#94A3B8', marginTop: 2 }}>projetos</span>
-                    </div>
-                  </div>
-                  {/* Legenda customizada */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                    {statusData.map((entry) => {
-                      const total = statusData.reduce((a, b) => a + b.value, 0)
-                      const pct = total > 0 ? Math.round((entry.value / total) * 100) : 0
-                      const cor = STATUS_COLORS[entry.name] || '#94A3B8'
-                      return (
-                        <div key={entry.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 10, height: 10, borderRadius: '50%', background: cor, flexShrink: 0 }} />
-                          <span style={{ fontSize: 12, color: '#475569', fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.name}</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                            <div style={{ width: 48, height: 5, borderRadius: 3, background: '#F1F5F9', overflow: 'hidden' }}>
-                              <div style={{ width: `${pct}%`, height: '100%', background: cor, borderRadius: 3, transition: 'width 0.4s' }} />
-                            </div>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: '#0F172A', minWidth: 20, textAlign: 'right' }}>{entry.value}</span>
-                            <span style={{ fontSize: 10, color: '#94A3B8', minWidth: 28 }}>{pct}%</span>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <DonutCard T={T} titulo="Projetos por status" subtitulo={`${projetosFiltrados.length} projetos ativos${filtroSetor ? ` · ${filtroSetor}` : ''}`} dados={statusData} vazio="Nenhum projeto" />
           )}
+          {vis('planejamento') && (
+            <DonutCard T={T} titulo="Projetos em planejamento" subtitulo={`Com planejamento aprovado e ainda sem planejamento${filtroSetor ? ` · ${filtroSetor}` : ''}`} dados={statusDataPlanejamento} vazio="Nenhum projeto nessa fase" />
+          )}
+        </div>
+      )}
+
+      {/* ── Próximas medições ── */}
+      {vis('medicoes') && (
+        <div style={{ marginBottom: 20 }}>
           {vis('medicoes') && (
             <div style={{ background: T.card, borderRadius: 18, padding: '22px 24px', border: `1px solid ${T.border}`, boxShadow: `0 2px 12px ${T.shadow}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -948,73 +948,6 @@ export default function Dashboard() {
                   })}
                 </div>
               )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Projetos em Planejamento (à parte do status do ClickUp, pedido do chefe) ── */}
-      {vis('planejamento') && (
-        <div style={{ background: T.card, borderRadius: 18, padding: '22px 24px', border: `1px solid ${T.border}`, boxShadow: `0 2px 12px ${T.shadow}`, marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <PieIcon size={16} style={{ color: '#7C3AED' }} />
-            <span style={{ fontWeight: 800, fontSize: 15, color: T.text1 }}>Projetos em Planejamento</span>
-          </div>
-          <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 12 }}>
-            "A Planejar" e "Planejado" — fase financeira, antes de virar execução no ClickUp{filtroSetor ? ` · ${filtroSetor}` : ''}
-          </div>
-          {statusDataPlanejamento.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px 0', color: '#94A3B8', fontSize: 13 }}>Nenhum projeto nessa fase</div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{ position: 'relative', flexShrink: 0, width: 140, height: 140 }}>
-                <ResponsiveContainer width={140} height={140}>
-                  <PieChart>
-                    <Pie
-                      data={statusDataPlanejamento}
-                      cx="50%" cy="50%"
-                      innerRadius={42} outerRadius={64}
-                      paddingAngle={2}
-                      dataKey="value"
-                      strokeWidth={0}
-                    >
-                      {statusDataPlanejamento.map((entry, i) => (
-                        <Cell key={i} fill={STATUS_COLORS[entry.name] || '#94A3B8'} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(v, n) => [`${v} projetos`, n]}
-                      contentStyle={{ borderRadius: 8, fontSize: 12, border: '1px solid #E2E8F0', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                  <span style={{ fontSize: 22, fontWeight: 900, color: '#0F172A', lineHeight: 1 }}>
-                    {statusDataPlanejamento.reduce((a, b) => a + b.value, 0)}
-                  </span>
-                  <span style={{ fontSize: 10, fontWeight: 600, color: '#94A3B8', marginTop: 2 }}>projetos</span>
-                </div>
-              </div>
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {statusDataPlanejamento.map((entry) => {
-                  const total = statusDataPlanejamento.reduce((a, b) => a + b.value, 0)
-                  const pct = total > 0 ? Math.round((entry.value / total) * 100) : 0
-                  const cor = STATUS_COLORS[entry.name] || '#94A3B8'
-                  return (
-                    <div key={entry.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: cor, flexShrink: 0 }} />
-                      <span style={{ fontSize: 12, color: '#475569', fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.name}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        <div style={{ width: 48, height: 5, borderRadius: 3, background: '#F1F5F9', overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: cor, borderRadius: 3, transition: 'width 0.4s' }} />
-                        </div>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: '#0F172A', minWidth: 20, textAlign: 'right' }}>{entry.value}</span>
-                        <span style={{ fontSize: 10, color: '#94A3B8', minWidth: 28 }}>{pct}%</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
             </div>
           )}
         </div>

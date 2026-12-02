@@ -2,6 +2,7 @@ const express = require('express')
 const { parseDinheiro } = require('../utils/dinheiro');
 const { montarRecebimentos } = require('../utils/previstoRecebido');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth')
+const { filtrarPorSetor } = require('../utils/setorDoPO')
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService')
 
 const router = express.Router()
@@ -285,7 +286,7 @@ router.get('/', async (req, res, next) => {
       }
     }).sort((a, b) => b.valorContrato - a.valorContrato)
 
-    res.json({ projetos, oppIndisponivel: !!oppData.indisponivel })
+    res.json({ projetos: filtrarPorSetor(req.user, projetos, (p) => p.setor), oppIndisponivel: !!oppData.indisponivel }) // PO só do seu setor
   } catch (err) {
     next(err)
   }

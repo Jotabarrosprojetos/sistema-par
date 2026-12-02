@@ -26,14 +26,14 @@ export default function PaineisClickUp() {
 
   return (
     <div style={{ marginTop: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
         <ChartBarIcon style={{ width: 18, height: 18, color: '#64748B' }} />
         <span style={{ fontSize: 12, fontWeight: 700, color: '#64748B', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
           Painéis ClickUp
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
         {paineis.map(p => {
           const cor = AREAS[p.area] || AREAS.Contratos
           return (
@@ -50,6 +50,8 @@ export default function PaineisClickUp() {
                 border: `1.5px solid ${cor.border}`,
                 borderRadius: 12,
                 padding: '11px 14px',
+                width: 240,
+                boxSizing: 'border-box',
                 textDecoration: 'none',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
                 transition: 'box-shadow 0.18s, transform 0.18s',

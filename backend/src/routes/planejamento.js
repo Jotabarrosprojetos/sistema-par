@@ -7,6 +7,7 @@ const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { filtrarPorSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
 
 // ── Constantes hardcoded PAR (Metodologia Jota Barros) ───────────────────────
@@ -304,7 +305,8 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
       }
     }
 
-    const enriched = planejamentos.map(p => {
+    // PO só vê os planejamentos do seu setor (o do plano, ou o do projeto quando o plano não traz)
+    const enriched = filtrarPorSetor(req.user, planejamentos, (p) => p.Setor || (projMap[p.ID_Projeto] || {}).Setor).map(p => {
       const proj = projMap[p.ID_Projeto] || {};
       const valorContrato = parseBR(p.Valor_Contrato || 0);
       const valorGlobal = parseBR(proj.Valor_Global || 0);
@@ -325,11 +327,22 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
   }
 });
 
+// PO só do seu setor: o do plano, ou o do projeto quando o plano não traz.
+async function negarPlanoDeOutroSetor(req, res, plan) {
+  let setor = plan.Setor;
+  if (!setor) {
+    const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
+    setor = proj && proj.Setor;
+  }
+  return negarSeOutroSetor(req, res, setor);
+}
+
 // GET /api/planejamento/:id — detalhe de um planejamento
 router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     // Desserializa o JSON de dados completos
     let dadosCompletos = {};
@@ -892,6 +905,7 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
   try {
     const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (await negarPlanoDeOutroSetor(req, res, plan)) return;
 
     let dados = {};
     try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
