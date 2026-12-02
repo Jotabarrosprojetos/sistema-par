@@ -75,7 +75,7 @@ function calcKpisFromPlan(plan) {
     const d = JSON.parse(plan.Dados_JSON || '{}')
     const V = parseBR(d.valorContrato || plan.Valor_Contrato || 0)
     if (V === 0) return null
-    const ip = Math.max(parseBR(d.impostosPerc || 20), 16.33)
+    const ip = Math.max(parseBR(d.impostosPerc || 16.33), 16.33)
     const ta = Math.max(parseBR(d.taxaAdmPerc || 12), 5)
     const co = 7.5
     const recLiq = V * (1 - (ip + ta + co) / 100)
@@ -480,7 +480,17 @@ export default function Dashboard() {
   const concluidos = projetosFiltrados.filter(p => p.Status === 'Concluído')
 
   const kpisReais = (() => {
-    const plans = aprovados.map(calcKpisFromPlan).filter(Boolean)
+    // Média de todos os planos aprovados de projetos que seguem ativos (fora Concluído e Arquivado),
+    // um plano por projeto (o mais recente), para a média não oscilar com duplicados.
+    const idsAtivos = new Set(projetos.filter(p => p.Status !== 'Concluído' && p.Status !== 'Arquivado').map(p => p.ID_Projeto))
+    const maisRecente = new Map()
+    for (const pl of aprovados) {
+      if (!idsAtivos.has(pl.ID_Projeto)) continue
+      const atual = maisRecente.get(pl.ID_Projeto)
+      const dt = (x) => String(x.Atualizado_Em || x.Criado_Em || '')
+      if (!atual || dt(pl) > dt(atual)) maisRecente.set(pl.ID_Projeto, pl)
+    }
+    const plans = [...maisRecente.values()].map(calcKpisFromPlan).filter(Boolean)
     if (!plans.length) return null
     const totalV = plans.reduce((s, k) => s + k.V, 0)
     if (!totalV) return null
@@ -857,7 +867,7 @@ export default function Dashboard() {
                 <span style={{ fontWeight: 800, fontSize: 15, color: T.text1 }}>Regras PAR</span>
               </div>
               <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 20 }}>
-                {kpisReais ? `Média de ${kpisReais.count} plano(s) aprovado(s)` : 'Sem planejamentos aprovados'}
+                {kpisReais ? `Média ponderada de ${kpisReais.count} projeto(s) com planejamento aprovado` : 'Sem planejamentos aprovados'}
                 {filtroSetor ? ` · ${filtroSetor}` : ''}
               </div>
               {!kpisReais ? (
@@ -865,7 +875,7 @@ export default function Dashboard() {
               ) : (
                 <>
                   <PARGauge label="Margem de Lucro" value={kpisReais.lucroPerc} max={50} limitOk={23} limitWarn={15} invert />
-                  <PARGauge label="% Terceirizados" value={kpisReais.tercPerc} max={40} limitOk={25} limitWarn={30} />
+                  <PARGauge label="% Terceirizados" value={kpisReais.tercPerc} max={30} limitOk={15} limitWarn={20} />
                   <PARGauge label="Custo de Produção" value={kpisReais.prodPerc} max={50} limitOk={30} limitWarn={35} />
                 </>
               )}
