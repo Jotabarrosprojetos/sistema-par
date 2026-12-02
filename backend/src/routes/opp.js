@@ -517,6 +517,11 @@ router.get('/despesas', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), asy
 // GET /api/opp/extrato/:idProjeto — extrato financeiro por projeto (direto do OPP)
 router.get('/extrato/:idProjeto', async (req, res, next) => {
   try {
+    // PO: checa o setor antes de qualquer leitura no OPP; projeto inexistente e de outro setor respondem igual
+    if (restricaoDeSetor(req.user) !== null) {
+      const projetoDoPO = await (process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService')).findOne('Projetos_Contratos', p => p.ID_Projeto === req.params.idProjeto);
+      if (negarSeOutroSetor(req, res, projetoDoPO && projetoDoPO.Setor)) return;
+    }
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
     const agora = new Date();
     const inicio = new Date(agora); inicio.setMonth(inicio.getMonth() - 18);
@@ -1043,7 +1048,7 @@ router.get('/extrato-por-projeto', authorize(...PERFIS.GERENCIAL, 'Leitura-Comer
 // nome (texto) perde e mistura lançamentos (ex.: Itaú Unibanco: por ID achava
 // 105 lançamentos, por nome só 1) — nome fica como fallback só pra quem ainda
 // não tem o ID preenchido no cache local.
-router.get('/financeiro-cliente', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro','Leitura-Comercial'), async (req, res, next) => {
+router.get('/financeiro-cliente', authMiddleware, authorize('Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro','Leitura-Comercial'), async (req, res, next) => {
   try {
     const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
     const idCliente = String(req.query.idCliente || '').trim();

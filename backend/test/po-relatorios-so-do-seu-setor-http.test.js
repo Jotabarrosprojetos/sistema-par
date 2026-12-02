@@ -25,7 +25,7 @@ const tabelas = {
   ],
   Medicoes: [], Terceirizados: [
     { ID: 't1', ID_Projeto: 'a1', Setor: 'Arquitetura' }, { ID: 't2', ID_Projeto: 'i1', Setor: '' },
-  ], OrdensCompra_OPP: [], Custos_OPP: [{ ID_Projeto: 'a1', Tipo: 'A pagar', Valor_Lancado: '1.500,50' }, { ID_Projeto: 'i1', Tipo: 'A pagar', Valor_Lancado: '9' }], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
+  ], OrdensCompra_OPP: [], Log_Importacoes: [{ ID_Projeto: 'a1', Arquivo: 'a.csv' }, { ID_Projeto: 'i1', Arquivo: 'i.csv' }, { Arquivo: 'sem-projeto.csv' }], Custos_OPP: [{ ID_Projeto: 'a1', Tipo: 'A pagar', Valor_Lancado: '1.500,50' }, { ID_Projeto: 'i1', Tipo: 'A pagar', Valor_Lancado: '9' }], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
 };
 const bancoFalso = new Proxy({
   async readSheet(t) { return tabelas[t] || []; },
@@ -119,4 +119,21 @@ test('Opportune: resumo de projeto de outro setor dá 404 ao PO; no seu setor so
   const r = await ler('poArq', '/api/opportune/resumo/a1');
   assert.equal(r.status, 200);
   assert.equal(r.corpo.totalAPagar, 1500.5);
+});
+
+test('OPP e Opportune: o PO mantém o que é dele; barra final e maiúsculas não contornam; projeto inexistente e de outro setor respondem igual', async () => {
+  assert.equal((await ler('poArq', '/api/opp/status')).status === 403, false);
+  assert.equal((await ler('poArq', '/api/opp/centros-custo')).status === 403, false);
+  assert.equal((await ler('poArq', '/api/opp/extrato/a1')).status === 404, false);
+  for (const rota of ['/api/opp/status/', '/api/opp/STATUS', '/api/opp/extrato/a1/']) assert.equal((await ler('poArq', rota)).status, 403, rota);
+  const outro = await ler('poArq', '/api/opp/extrato/i1');
+  const inexistente = await ler('poArq', '/api/opp/extrato/nao-existe');
+  assert.equal(outro.status, 404);
+  assert.deepEqual(outro.corpo, inexistente.corpo);
+  for (const rota of ['/api/opp/vincular-os', '/api/opp/auto-vincular', '/api/opp/clientes']) assert.equal(await enviar('poArq', 'POST', rota, {}), 403, rota);
+});
+
+test('Opportune: log de importações do PO só traz os projetos do seu setor', async () => {
+  assert.deepEqual((await ler('poArq', '/api/opportune/logs')).corpo.map((l) => l.Arquivo), ['a.csv']);
+  assert.equal((await ler('diretoria', '/api/opportune/logs')).corpo.length, 3);
 });
