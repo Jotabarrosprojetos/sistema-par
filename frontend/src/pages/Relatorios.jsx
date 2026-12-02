@@ -2,9 +2,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { toast } from 'react-hot-toast'
 import { DocumentArrowDownIcon, TableCellsIcon, ClipboardDocumentCheckIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, PresentationChartLineIcon, FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
+import { useAuth } from '../contexts/AuthContext'
 import { formatDateTime } from '../utils/formatters'
 
 export default function Relatorios() {
+  const { user } = useAuth()
+  const ehPO = (user?.perfilCadastro || user?.perfil) === 'PO'
   const [projetos, setProjetos] = useState([])
   const [projetoSel, setProjetoSel] = useState('')
   const [loadingProj, setLoadingProj] = useState(false)
@@ -138,10 +141,11 @@ export default function Relatorios() {
     return list
   }, [auditData, ocultarConcluidas, filtroCliente, filtroSetor, filtroStatus, sortBy])
 
+  // O histórico de importações do Opportune não tem filtro por setor: o PO não vê a aba.
   const TABS = [
     { id: 'exportar', label: 'Exportar Relatórios' },
     { id: 'auditoria', label: 'Auditoria de Projetos' },
-    { id: 'logs', label: 'Histórico Opportune' },
+    ...(ehPO ? [] : [{ id: 'logs', label: 'Histórico Opportune' }]),
   ]
 
   return (
