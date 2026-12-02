@@ -41,7 +41,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
     const escolhido = (meus[i.id] && meus[i.id].decisao) || i.meuVoto
     const aviso = i.aviso && (
       <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: i.avisoTipo === 'REAPARECE_APROVADO' ? '#B91C1C' : '#B45309' }}>
-        {i.avisoTipo === 'REAPARECE_APROVADO' ? '⚠ ' : '↺ '}{i.aviso}
+        {i.avisoTipo === 'REAPARECE_APROVADO' ? '' : '↺ '}{i.aviso}
       </div>
     )
     return (
@@ -168,7 +168,7 @@ export default function ListaPagamento() {
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
       <style>{'@media print { .nao-imprime { display: none !important } body { background: #fff !important } }'}</style>
-      <div className="nao-imprime" style={{ marginBottom: 10 }}><Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>← Pagamentos da semana</Link></div>
+      <div className="nao-imprime" style={{ marginBottom: 10 }}><Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>Pagamentos da semana</Link></div>
       <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
         aoCiencia={() => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`), 'Ciência registrada.')}
         aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos.')}

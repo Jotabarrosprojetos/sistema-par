@@ -92,7 +92,7 @@ function DataCompare({ label, planejado, atual }) {
               {atrasoDias > 0 ? `+${atrasoDias}d` : `${atrasoDias}d`}
             </span>
           )}
-          {igual && <span className="text-[10px] bg-emerald-50 border border-emerald-100 text-emerald-600 px-2 py-0.5 rounded-md font-bold uppercase tracking-widest">OK ✓</span>}
+          {igual && <span className="text-[10px] bg-emerald-50 border border-emerald-100 text-emerald-600 px-2 py-0.5 rounded-md font-bold uppercase tracking-widest">OK </span>}
         </div>
       </div>
     </div>
@@ -139,7 +139,7 @@ export default function ComparativoPAR({ planejamentoId, idProjeto, planejamento
   async function travarBaseline() {
     if (!planejamentoId) return toast.error('ID do planejamento não encontrado')
     if (!window.confirm(
-      '⚠️ Ao travar o Baseline PAR, os dados de horas estimadas, datas e cronograma de medições serão congelados como referência permanente.\n\nEssa ação NÃO pode ser desfeita.\n\nDeseja confirmar?'
+      'Ao travar o Baseline PAR, os dados de horas estimadas, datas e cronograma de medições serão congelados como referência permanente.\n\nEssa ação NÃO pode ser desfeita.\n\nDeseja confirmar?'
     )) return
 
     setTravando(true)

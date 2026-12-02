@@ -88,7 +88,7 @@ export default function Autorizacao() {
   if (!a) return <div style={{ padding: 24, color: c.suave }}>Carregando…</div>
   return (
     <>
-      <div style={{ marginBottom: 8 }}><Link to="/autorizacoes" style={{ fontSize: 13 }}>← Autorizações de pagamento</Link></div>
+      <div style={{ marginBottom: 8 }}><Link to="/autorizacoes" style={{ fontSize: 13 }}>Autorizações de pagamento</Link></div>
       <AutorizacaoView a={a} c={c} ocupado={ocupado}
         aoCiencia={() => acao(() => api.post(`/autorizacoes/${id}/ciencia`), 'Ciência registrada.')}
         aoDecidir={(decisao) => {

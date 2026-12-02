@@ -13,7 +13,7 @@ export default function AlertBanner({ alert }) {
   return (
     <div className={`flex items-center justify-between px-6 py-2 text-sm font-medium ${COLORS[alert.Nivel] || COLORS.info}`}>
       <p className="flex-1 truncate">
-        ⚠️ {alert.Mensagem}
+        {alert.Mensagem}
         {alert.nomeProjeto && <span className="ml-2 opacity-80">— {alert.nomeProjeto}</span>}
       </p>
       <button

@@ -33,8 +33,8 @@ export default function CronogramaRecebimento({ control, register, errors, watch
 
       <div className={`mb-3 rounded-lg px-4 py-2 text-sm font-medium flex items-center justify-between ${isOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
         <span>Soma dos percentuais: <strong>{somaPerc.toFixed(2)}%</strong></span>
-        {!isOk && <span className="text-xs">⚠️ Deve totalizar 100% para submeter</span>}
-        {isOk && <span className="text-xs">✅ OK</span>}
+        {!isOk && <span className="text-xs">Deve totalizar 100% para submeter</span>}
+        {isOk && <span className="text-xs">OK</span>}
       </div>
 
       {fields.length === 0 && (

@@ -402,7 +402,7 @@ export default function ChecklistIntegridade() {
 
           {data.stats.total === 0 ? (
             <div style={{ textAlign: "center", padding: 80, background: "#F0FDF4", borderRadius: 16, border: "2px solid #86EFAC" }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>✅</div>
+              <div style={{ fontSize: 40, marginBottom: 12 }}></div>
               <div style={{ fontSize: 18, fontWeight: 800, color: "#15803D" }}>Todos os projetos estão íntegros!</div>
               <div style={{ fontSize: 13, color: "#64748B", marginTop: 6 }}>Nenhum campo crítico faltando nos projetos ativos.</div>
             </div>
@@ -437,7 +437,7 @@ export default function ChecklistIntegridade() {
                       {COLUNAS_CHECKLIST.map(c => (
                         <button className="press-feedback" key={c.key} onClick={() => toggleColuna(c.key)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "7px 16px", background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#0F172A", textAlign: "left" }}>
                           <span style={{ width: 16, height: 16, borderRadius: 4, border: `2px solid ${col(c.key) ? "#7C3AED" : "#CBD5E1"}`, background: col(c.key) ? "#7C3AED" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                            {col(c.key) && <span style={{ color: "#fff", fontSize: 10, fontWeight: 900 }}>✓</span>}
+                            {col(c.key) && <span style={{ color: "#fff", fontSize: 10, fontWeight: 900 }}></span>}
                           </span>
                           {c.label}
                         </button>
@@ -471,13 +471,13 @@ export default function ChecklistIntegridade() {
                             </td>}
                             {col("cliente")   && <td style={{ padding: "12px 16px", fontSize: 13, color: "#475569", whiteSpace: "nowrap" }}>{p.cliente}</td>}
                             {col("setor")     && <td style={{ padding: "12px 16px", fontSize: 12, color: p.camposFaltando.includes("Setor") ? "#DC2626" : "#475569", fontWeight: p.camposFaltando.includes("Setor") ? 700 : 400 }}>
-                              {p.setor === "—" ? <span style={{ color: "#DC2626" }}>⚠ Sem setor</span> : p.setor}
+                              {p.setor === "—" ? <span style={{ color: "#DC2626" }}>Sem setor</span> : p.setor}
                             </td>}
                             {col("status")    && <td style={{ padding: "12px 16px" }}>
                               <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 6, background: sc.bg, color: sc.color, whiteSpace: "nowrap" }}>{p.status}</span>
                             </td>}
                             {col("valor")     && <td style={{ padding: "12px 16px", fontSize: 13, fontWeight: 700, color: p.valorGlobal === 0 ? "#DC2626" : "#0F172A", whiteSpace: "nowrap" }}>
-                              {p.valorGlobal === 0 ? <span style={{ color: "#DC2626" }}>⚠ Sem valor</span> : fmt(p.valorGlobal)}
+                              {p.valorGlobal === 0 ? <span style={{ color: "#DC2626" }}>Sem valor</span> : fmt(p.valorGlobal)}
                             </td>}
                             {col("problemas") && <td style={{ padding: "12px 16px" }}>
                               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", maxWidth: 420 }}>

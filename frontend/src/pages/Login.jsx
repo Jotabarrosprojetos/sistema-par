@@ -155,7 +155,7 @@ export default function Login() {
           {/* Rodapé */}
           <div style={{ marginTop: 'auto', paddingTop: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', margin: 0, fontWeight: 600, letterSpacing: '0.04em' }}>
-              PAR © {new Date().getFullYear()}
+              PAR {new Date().getFullYear()}
             </p>
             <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', margin: 0, fontWeight: 600, letterSpacing: '0.04em' }}>
               v2026.05
@@ -360,7 +360,7 @@ export default function Login() {
 
           {/* Bottom caption */}
           <p style={{ textAlign: 'center', fontSize: 12, color: '#94AABE', marginTop: 36, fontWeight: 500 }}>
-            PAR © {new Date().getFullYear()} · Sistema de Gestão de Projetos
+            PAR {new Date().getFullYear()} · Sistema de Gestão de Projetos
           </p>
         </div>
       </div>

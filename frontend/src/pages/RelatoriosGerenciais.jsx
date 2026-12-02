@@ -466,7 +466,7 @@ export default function RelatoriosGerenciais() {
           </span>
         )}
         <button className="press-feedback" onClick={carregar} style={{ marginLeft: 'auto', padding: '6px 14px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-          🔄 Atualizar
+          Atualizar
         </button>
       </div>
 

@@ -225,7 +225,7 @@ export default function Auditoria() {
         <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 24 }}>
           <button className="press-feedback" onClick={() => setPagina(p => Math.max(0, p - 1))} disabled={pagina === 0}
             style={{ padding: "6px 16px", borderRadius: 8, border: `1px solid ${T.border}`, background: T.card, color: pagina === 0 ? T.text3 : T.text1, cursor: pagina === 0 ? "not-allowed" : "pointer", fontWeight: 600, fontSize: 13 }}>
-            ← Anterior
+            Anterior
           </button>
           <span style={{ padding: "6px 12px", fontSize: 13, color: T.text2 }}>
             Página {pagina + 1} de {Math.ceil(total / POR_PAGINA)}

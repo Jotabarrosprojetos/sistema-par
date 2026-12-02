@@ -56,7 +56,7 @@ export default function ResumoDevolutivas({ totais, valorContrato }) {
               highlight
             />
             {producaoPerc < 35 && (
-              <p className="text-xs text-amber-600 mt-1">⚠️ Meta de produção abaixo de 35%</p>
+              <p className="text-xs text-amber-600 mt-1">Meta de produção abaixo de 35%</p>
             )}
             <MetricRow
               label="Lucro Estimado"

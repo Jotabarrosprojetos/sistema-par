@@ -171,7 +171,7 @@ function gerarRelatorio(dados) {
           '<span style="font-weight:700;color:#DC2626">Total em atraso</span>'+
           '<strong style="font-size:14px;color:#DC2626">'+fV(aging.total)+'</strong></div>')
       : '<div style="margin-bottom:24px;padding:14px 18px;background:#F0FDF4;border-radius:10px;border:1px solid #86EFAC;display:flex;align-items:center;gap:10px">'+
-        '<span style="font-size:18px">✅</span><span style="font-weight:700;color:#15803D">Nenhum valor em atraso — carteira em dia!</span></div>'
+        '<span style="font-size:18px"></span><span style="font-weight:700;color:#15803D">Nenhum valor em atraso — carteira em dia!</span></div>'
     )+
 
     section('Rentabilidade por Projeto ('+rentabilidade.length+' projetos)', '#7C3AED',

@@ -111,7 +111,7 @@ function Tabela({ cols, linhas, C }) {
                 const estilo = { ...td, textAlign: c.align || "left", fontWeight: c.bold ? 700 : 400 }
                 if (c.link) {
                   const u = urlSegura(c.link(l))
-                  return <td key={j} style={estilo}>{u ? <a href={u} target="_blank" rel="noopener noreferrer" style={{ color: "#2563EB", fontWeight: 700, textDecoration: "none" }}>{c.rotulo} ↗</a> : <span style={{ color: C.text2 }}>sem link</span>}</td>
+                  return <td key={j} style={estilo}>{u ? <a href={u} target="_blank" rel="noopener noreferrer" style={{ color: "#2563EB", fontWeight: 700, textDecoration: "none" }}>{c.rotulo} </a> : <span style={{ color: C.text2 }}>sem link</span>}</td>
                 }
                 const v = c.f(l)
                 return <td key={j} style={estilo}>{c.selo ? <Selo texto={v} /> : v}</td>

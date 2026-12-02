@@ -220,8 +220,8 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
             ? 'background:#FEE2E2;color:#DC2626;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
             : 'background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
         const badgeLabel = recebido
-          ? `✓ Recebido${dataRec ? ' · ' + fD(dataRec) : ''}`
-          : vencida ? '⚠ Atrasada' : dataPrev ? 'Pendente' : '—'
+          ? `Recebido${dataRec ? ' · ' + fD(dataRec) : ''}`
+          : vencida ? 'Atrasada' : dataPrev ? 'Pendente' : '—'
         return [m.etapa || "—", val ? fV(val) : "—", m.percentual ? `${m.percentual}%` : "—", fD(dataPrev), `<span style="${badgeStyle}">${badgeLabel}</span>`]
       })
     })()
@@ -387,9 +387,9 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
               const dataPrev = m.dataPrevisao || real?.Data_Previsao || ''
               const vencida = !recebido && dataPrev && new Date(dataPrev) < hoje
               const badge = recebido
-                ? <span style={{ background: '#DCFCE7', color: '#15803D', fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap' }}>✓ Recebido{dataRec ? ` · ${fmtData(dataRec)}` : ''}</span>
+                ? <span style={{ background: '#DCFCE7', color: '#15803D', fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap' }}>Recebido{dataRec ? ` · ${fmtData(dataRec)}` : ''}</span>
                 : vencida
-                  ? <span style={{ background: '#FEE2E2', color: '#DC2626', fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap' }}>⚠ Atrasada</span>
+                  ? <span style={{ background: '#FEE2E2', color: '#DC2626', fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap' }}>Atrasada</span>
                   : dataPrev
                     ? <span style={{ background: '#FEF3C7', color: '#92400E', fontWeight: 700, fontSize: 10, padding: '2px 8px', borderRadius: 10, whiteSpace: 'nowrap' }}>Pendente</span>
                     : <span style={{ color: T.text3, fontSize: 10 }}>—</span>

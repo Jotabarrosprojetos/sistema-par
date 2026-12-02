@@ -380,7 +380,7 @@ export default function Acompanhamento() {
                           </td>
                           <td style={{ padding: '12px 16px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
                             color: atrasado ? '#DC2626' : isConcluida ? '#15803D' : '#64748B' }}>
-                            {atrasado ? `⚠ ${m.atrasoDias}d atraso` : isConcluida ? '✓ Concluída' : 'Em dia'}
+                            {atrasado ? `${m.atrasoDias}d atraso` : isConcluida ? 'Concluída' : 'Em dia'}
                           </td>
                         </tr>
                       )
@@ -420,7 +420,7 @@ export default function Acompanhamento() {
                           <span style={{ color: '#64748B' }}>Atual</span>
                           <strong style={{ color: atrasado ? '#DC2626' : vA ? '#15803D' : '#94A3B8' }}>
                             {vA ? new Date(vA).toLocaleDateString('pt-BR') : '—'}
-                            {atrasado && ' ⚠'}
+                            {atrasado && ' '}
                           </strong>
                         </div>
                       </div>

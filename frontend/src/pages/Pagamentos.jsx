@@ -104,7 +104,7 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
                         <td style={{ padding: '6px 8px', fontWeight: 700 }}>{t.parte}</td>
                         <td style={{ padding: '6px 8px', color: c.suave }}>
                           {[t.descricao, t.observacao].filter(Boolean).join(' · ')}
-                          {cand.avisos?.[t.id] && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '#B91C1C' : '#B45309' }}>{cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '⚠ ' : '↺ '}{cand.avisos[t.id].texto}</div>}
+                          {cand.avisos?.[t.id] && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '#B91C1C' : '#B45309' }}>{cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '' : '↺ '}{cand.avisos[t.id].texto}</div>}
                         </td>
                         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800 }}>{reais(t.aberto)}</td>
                       </tr>

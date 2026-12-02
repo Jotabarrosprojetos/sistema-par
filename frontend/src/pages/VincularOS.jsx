@@ -419,8 +419,8 @@ export default function VincularOS() {
                           {o.cliente || "Cliente não informado"}
                         </div>
                         <div style={{ fontSize: 12, color: sub, marginTop: 2 }}>
-                          {o.totalRecebido > 0 && <span style={{ color: "#16A34A" }}>✓ {fmtBRL(o.totalRecebido)} rec. </span>}
-                          {o.totalPendente > 0 && <span>⏳ {fmtBRL(o.totalPendente)} pend.</span>}
+                          {o.totalRecebido > 0 && <span style={{ color: "#16A34A" }}>{fmtBRL(o.totalRecebido)} rec. </span>}
+                          {o.totalPendente > 0 && <span>{fmtBRL(o.totalPendente)} pend.</span>}
                         </div>
                       </div>
                       {estaNoSel && <span style={{ fontSize: 11, color: "#16A34A", fontWeight: 700 }}>Vinculada</span>}

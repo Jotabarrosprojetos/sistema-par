@@ -65,7 +65,7 @@ export default function EquipeTecnica({ control, register, errors, watch, totais
                 />
                 {isIllegal && (
                   <div className="absolute -bottom-4 left-0 text-[9px] font-black text-red-600 uppercase tracking-tighter animate-pulse">
-                    ⚠️ Particionar tarefa (Max 16h)
+                    Particionar tarefa (Max 16h)
                   </div>
                 )}
               </div>

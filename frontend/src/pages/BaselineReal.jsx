@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { formatDate } from '../utils/formatters'
+import ListaPadrao from '../components/tabelaPar/ListaPadrao'
 
 // Previsto × recebido (antigo Baseline x Real). Só recebimento: o que o plano previu por medição contra o que o OPP
 // mostra como recebido e a data da baixa. Despesas ficam no Extrato por Projeto.
@@ -134,6 +135,35 @@ export default function BaselineReal() {
   const Td = ({ children, right, bold, cor }) => <td style={{ padding: '10px 12px', fontSize: 13, textAlign: right ? 'right' : 'left', fontWeight: bold ? 800 : 500, color: cor || T.text1, whiteSpace: 'nowrap' }}>{children}</td>
   const Selo = ({ s }) => { const x = SITUACOES[s] || { rotulo: s, bg: '#F1F5F9', cor: '#64748B' }; return <span style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: x.bg, color: x.cor, whiteSpace: 'nowrap' }}>{x.rotulo}</span> }
 
+  const selo = (sit) => { const x = SITUACOES[sit] || { rotulo: sit, bg: '#F1F5F9', cor: '#64748B' }; return <span style={{ padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: x.bg, color: x.cor }}>{x.rotulo}</span> }
+  const colunasCarteira = [
+    { chave: 'nome', titulo: 'Projeto', largura: 320, fixa: true, valor: (x) => x.nome || '', render: (x) => <b>{x.nome}</b> },
+    { chave: 'cliente', titulo: 'Cliente', largura: 200, valor: (x) => x.cliente || '' },
+    { chave: 'setor', titulo: 'Setor', largura: 120, valor: (x) => x.setor || '' },
+    { chave: 'resp', titulo: 'Responsável', largura: 160, valor: (x) => x.responsavel || '' },
+    { chave: 'contrato', titulo: 'Contrato', largura: 140, alinhar: 'right', valor: (x) => x.valorContrato || 0, render: (x) => fmt(x.valorContrato), exportar: (x) => fmt(x.valorContrato) },
+    { chave: 'recebido', titulo: 'Recebido', largura: 140, alinhar: 'right', valor: (x) => x.totalRecebido || 0, render: (x) => <b style={{ color: '#2F7D4F' }}>{fmt(x.totalRecebido)}</b>, exportar: (x) => fmt(x.totalRecebido) },
+    { chave: 'saldo', titulo: 'A receber', largura: 140, alinhar: 'right', valor: (x) => x.saldoReceber || 0, render: (x) => fmt(x.saldoReceber), exportar: (x) => fmt(x.saldoReceber) },
+    { chave: 'perc', titulo: '% recebido', largura: 110, alinhar: 'right', valor: (x) => Number(x.percRecebido) || 0, render: (x) => x.percRecebido + '%', exportar: (x) => x.percRecebido + '%' },
+    { chave: 'prazo', titulo: 'Prazo médio após a previsão', largura: 190, alinhar: 'right', valor: (x) => x.recebimentos.resumo.prazoMedioAposPrevisaoDias, render: (x) => fDias(x.recebimentos.resumo.prazoMedioAposPrevisaoDias), exportar: (x) => fDias(x.recebimentos.resumo.prazoMedioAposPrevisaoDias) },
+    { chave: 'rec', titulo: 'Medições recebidas', largura: 190, valor: (x) => (x.ccLigado ? x.recebimentos.resumo.recebidas : -1),
+      render: (x) => (x.ccLigado ? x.recebimentos.resumo.recebidas + ' de ' + x.recebimentos.resumo.previstas : <span style={{ color: '#66667A' }}>sem centro de custo ligado</span>),
+      exportar: (x) => (x.ccLigado ? x.recebimentos.resumo.recebidas + ' de ' + x.recebimentos.resumo.previstas : 'sem centro de custo ligado') },
+  ]
+  const colunasMedicoes = [
+    { chave: 'etapa', titulo: 'Medição', largura: 220, fixa: true, valor: (l) => l.etapa || '', render: (l) => <b>{l.etapa}</b> },
+    { chave: 'perc', titulo: '% previsto', largura: 100, alinhar: 'right', valor: (l) => l.percentualPrevisto ?? null, render: (l) => (l.percentualPrevisto != null ? l.percentualPrevisto + '%' : '—'), exportar: (l) => (l.percentualPrevisto != null ? l.percentualPrevisto + '%' : '') },
+    { chave: 'vprev', titulo: 'Valor previsto', largura: 140, alinhar: 'right', valor: (l) => l.valorPrevisto || 0, render: (l) => fmt(l.valorPrevisto), exportar: (l) => fmt(l.valorPrevisto) },
+    { chave: 'dprev', titulo: 'Data prevista', largura: 120, valor: (l) => l.dataPrevista || '', render: (l) => fD(l.dataPrevista), exportar: (l) => fD(l.dataPrevista) },
+    { chave: 'venc', titulo: 'Vencimento (OPP)', largura: 140, valor: (l) => l.vencimentoOPP || '', render: (l) => fD(l.vencimentoOPP), exportar: (l) => fD(l.vencimentoOPP) },
+    { chave: 'vrec', titulo: 'Valor recebido', largura: 140, alinhar: 'right', valor: (l) => l.valorRecebido ?? null, render: (l) => (l.valorRecebido != null ? <b style={{ color: '#2F7D4F' }}>{fmt(l.valorRecebido)}</b> : '—'), exportar: (l) => (l.valorRecebido != null ? fmt(l.valorRecebido) : '') },
+    { chave: 'drec', titulo: 'Data do recebimento', largura: 150, valor: (l) => l.dataRecebimento || '', render: (l) => fD(l.dataRecebimento), exportar: (l) => fD(l.dataRecebimento) },
+    { chave: 'dprevd', titulo: 'Dias após a previsão', largura: 150, alinhar: 'right', valor: (l) => l.diasAposPrevisao ?? null, render: (l) => fDias(l.diasAposPrevisao), exportar: (l) => fDias(l.diasAposPrevisao) },
+    { chave: 'dvencd', titulo: 'Dias após o vencimento', largura: 170, alinhar: 'right', valor: (l) => l.diasAposVencimento ?? null, render: (l) => fDias(l.diasAposVencimento), exportar: (l) => fDias(l.diasAposVencimento) },
+    { chave: 'sit', titulo: 'Situação', largura: 190, valor: (l) => (SITUACOES[l.situacao] || {}).rotulo || l.situacao, render: (l) => <>{selo(l.situacao)}{l.diferencaValor ? <span title="O valor do título no OPP é diferente do valor previsto no plano" style={{ marginLeft: 6, color: '#8A5A00', fontWeight: 700 }}>valor difere</span> : null}</>,
+      exportar: (l) => (SITUACOES[l.situacao] || {}).rotulo || l.situacao },
+  ]
+
   return (
     <div className="space-y-4 fade-in">
       {oppIndisponivel && (
@@ -147,8 +177,6 @@ export default function BaselineReal() {
         <span style={{ fontSize: 12, color: T.text2 }}>o que o plano previu por medição contra o que o OPP mostra como recebido</span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <button style={btn} onClick={carregar}><ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar</button>
-          {p && <button style={btn} onClick={exportarExcel} disabled={!linhas.length || oppIndisponivel} title={oppIndisponivel ? 'Indisponível: o OPP não respondeu' : undefined}><ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel</button>}
-          {p && <button style={btn} onClick={exportarPdf} disabled={!linhas.length || oppIndisponivel} title={oppIndisponivel ? 'Indisponível: o OPP não respondeu' : undefined}><PrinterIcon style={{ width: 15, height: 15 }} /> PDF</button>}
         </div>
       </div>
 
@@ -175,22 +203,16 @@ export default function BaselineReal() {
 
       {loading ? <div style={{ padding: 40, textAlign: 'center', color: T.text2 }}>Carregando...</div> : !p ? (
         /* Carteira: uma linha por projeto */
-        <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr style={{ background: T.cardAlt }}><Th>Projeto</Th><Th>Cliente</Th><Th right>Contrato</Th><Th right>Recebido</Th><Th right>A receber</Th><Th right>% recebido</Th><Th right>Prazo médio após a previsão</Th><Th>Medições</Th></tr></thead>
-            <tbody>
-              {porProjeto.length === 0 && <tr><td colSpan={8} style={{ padding: 32, textAlign: 'center', color: T.text2 }}>Nenhum projeto com esses filtros</td></tr>}
-              {porProjeto.map(x => (
-                <tr key={x.id} onClick={() => setIdSel(x.id)} style={{ borderTop: `1px solid ${T.border}`, cursor: 'pointer' }}>
-                  <Td bold>{x.nome}</Td><Td>{x.cliente || '—'}</Td><Td right>{fmt(x.valorContrato)}</Td>
-                  <Td right cor="#15803D">{fmt(x.totalRecebido)}</Td><Td right>{fmt(x.saldoReceber)}</Td><Td right>{x.percRecebido}%</Td>
-                  <Td right>{fDias(x.recebimentos.resumo.prazoMedioAposPrevisaoDias)}</Td>
-                  <Td>{x.ccLigado ? `${x.recebimentos.resumo.recebidas} de ${x.recebimentos.resumo.previstas} recebidas` : <span style={{ color: T.text2 }}>sem centro de custo ligado</span>}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ListaPadrao idTela="previsto-recebido-carteira" titulo="Previsto × recebido, carteira" nomeArquivo="Previsto_x_recebido_carteira" linhas={porProjeto} colunas={colunasCarteira}
+          chaveLinha={(x) => x.id} onLinhaClick={(x) => setIdSel(x.id)} carregando={loading} vazio="Nenhum projeto com esses filtros"
+          agrupar={[{ rotulo: 'Cliente', get: (x) => x.cliente || 'Sem cliente' }, { rotulo: 'Setor', get: (x) => x.setor || 'Sem setor' }]}
+          cards={(ls) => [
+            { rotulo: 'Projetos no filtro', valor: ls.length },
+            { rotulo: 'Contratos', valor: fmt(ls.reduce((a, x) => a + (x.valorContrato || 0), 0)) },
+            { rotulo: 'Recebido (OPP)', valor: fmt(ls.reduce((a, x) => a + (x.totalRecebido || 0), 0)), tom: 'ok' },
+            { rotulo: 'A receber', valor: fmt(ls.reduce((a, x) => a + (x.saldoReceber || 0), 0)) },
+            { rotulo: 'Sem centro de custo ligado', valor: ls.filter((x) => !x.ccLigado).length, tom: ls.some((x) => !x.ccLigado) ? 'atencao' : undefined, filtro: (x) => !x.ccLigado },
+          ]} />
       ) : (
         /* Relatório do projeto */
         <div style={{ display: 'grid', gap: 14 }}>
@@ -206,32 +228,15 @@ export default function BaselineReal() {
             <Kpi rotulo="Prazo médio após o vencimento" valor={fDias(p.recebimentos.resumo.prazoMedioAposVencimentoDias)} sub="entre o vencimento no OPP e a baixa" />
           </div>
           {!p.ccLigado && <div style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '10px 14px', fontSize: 13 }}>Este projeto não tem centro de custo do OPP ligado, então não há como mostrar o que foi recebido por medição.</div>}
-          <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr style={{ background: T.cardAlt }}>
-                <Th>Medição</Th><Th right>% prev.</Th><Th right>Valor previsto</Th><Th>Data prevista</Th><Th>Vencimento (OPP)</Th>
-                <Th right>Valor recebido</Th><Th>Data do recebimento</Th><Th right>Dias após a previsão</Th><Th right>Dias após o vencimento</Th><Th>Situação</Th>
-              </tr></thead>
-              <tbody>
-                {linhas.length === 0 && <tr><td colSpan={10} style={{ padding: 28, textAlign: 'center', color: T.text2 }}>Nenhuma medição com esses filtros</td></tr>}
-                {linhas.map(l => (
-                  <tr key={l.ordem} style={{ borderTop: `1px solid ${T.border}` }}>
-                    <Td bold>{l.etapa}</Td><Td right>{l.percentualPrevisto ?? '—'}{l.percentualPrevisto != null ? '%' : ''}</Td><Td right>{fmt(l.valorPrevisto)}</Td>
-                    <Td>{fD(l.dataPrevista)}</Td><Td>{fD(l.vencimentoOPP)}</Td>
-                    <Td right cor="#15803D">{l.valorRecebido != null ? fmt(l.valorRecebido) : '—'}</Td><Td>{fD(l.dataRecebimento)}</Td>
-                    <Td right>{fDias(l.diasAposPrevisao)}</Td><Td right>{fDias(l.diasAposVencimento)}</Td>
-                    <td style={{ padding: '10px 12px' }}><Selo s={l.situacao} />{l.diferencaValor ? <span title="O valor do título no OPP é diferente do valor previsto no plano" style={{ fontSize: 11, color: '#B45309', marginLeft: 6 }}>título {l.diferencaValor > 0 ? '+' : ''}{fmt(l.diferencaValor)} vs. plano</span> : null}{l.diasEmAtraso ? <span style={{ fontSize: 11, color: '#DC2626', marginLeft: 6 }}>{l.diasEmAtraso} d em atraso</span> : null}</td>
-                  </tr>
-                ))}
-              </tbody>
-              {linhas.length > 0 && (
-                <tfoot><tr style={{ background: T.cardAlt, borderTop: `2px solid ${T.border}` }}>
-                  <Td bold>{temFiltroLinha ? 'Total (filtrado)' : 'Total'}</Td><Td /><Td right bold>{fmt(totais.previsto)}</Td><Td /><Td />
-                  <Td right bold cor="#15803D">{fmt(totais.recebido)}</Td><Td /><Td /><Td /><Td />
-                </tr></tfoot>
-              )}
-            </table>
-          </div>
+          <ListaPadrao idTela="previsto-recebido-projeto" titulo={'Previsto × recebido: ' + p.nome} nomeArquivo={'Previsto_x_recebido_' + String(p.nome || 'projeto').replace(/[^\w\- ]+/g, '').slice(0, 40).trim()}
+            linhas={p.recebimentos.linhas.filter(filtraLinha)} colunas={colunasMedicoes} chaveLinha={(l) => l.ordem} carregando={loading} vazio="Nenhuma medição com esses filtros"
+            agrupar={[{ rotulo: 'Situação', get: (l) => (SITUACOES[l.situacao] || {}).rotulo || l.situacao }]}
+            cards={(ls) => [
+              { rotulo: 'Medições no filtro', valor: ls.length },
+              { rotulo: 'Previsto', valor: fmt(ls.reduce((a, l) => a + (l.valorPrevisto || 0), 0)) },
+              { rotulo: 'Recebido', valor: fmt(ls.reduce((a, l) => a + (l.valorRecebido || 0), 0)), tom: 'ok' },
+              { rotulo: 'Atrasadas', valor: ls.filter((l) => GRUPO[l.situacao] === 'atrasada').length, tom: ls.some((l) => GRUPO[l.situacao] === 'atrasada') ? 'critico' : undefined, filtro: (l) => GRUPO[l.situacao] === 'atrasada' },
+            ]} />
           {p.recebimentos.semMedicaoPrevista.length > 0 && (
             <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, overflowX: 'auto' }}>
               <div style={{ padding: '10px 12px', fontSize: 12, fontWeight: 800, color: T.text2, textTransform: 'uppercase' }}>Títulos do OPP que não casam com nenhuma medição prevista</div>
