@@ -3,7 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
-const { negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
+const { negarSeOutroSetor, restricaoDeSetor } = require('../utils/setorDoPO');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { processOpportuneCSV } = require('../services/csvService');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
@@ -59,10 +59,9 @@ router.post('/import', authorize(PERFIS.GESTAO_FINANCEIRA), upload.single('arqui
 // GET /api/opportune/logs — histórico de importações
 router.get('/logs', async (req, res, next) => {
   try {
-    let logs = await db.readSheet('Log_Importacoes');
-    // PO só vê o log dos projetos do seu setor (log sem projeto não aparece para ele)
-    const idsVis = idsProjetosVisiveis(req.user, await db.readSheet('Projetos_Contratos'));
-    if (idsVis) logs = logs.filter((l) => l.ID_Projeto && idsVis.has(l.ID_Projeto));
+    // O log de importações não guarda o projeto, então não dá para filtrar por setor: o PO recebe a lista vazia.
+    if (restricaoDeSetor(req.user) !== null) return res.json([]);
+    const logs = await db.readSheet('Log_Importacoes');
     const sorted = logs.sort((a, b) => new Date(b.Data_Upload) - new Date(a.Data_Upload));
     res.json(sorted);
   } catch (err) {

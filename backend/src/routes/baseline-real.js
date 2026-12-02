@@ -135,7 +135,7 @@ router.get('/', async (req, res, next) => {
       fetchOppBatch(),
       db.readSheet('Projetos_Contratos'),
     ])
-    // O setor do projeto cadastrado vale mais que o gravado no plano (o plano pode vir sem setor)
+    // O setor vale o do projeto cadastrado (o gravado no plano vem do formulário e pode estar vazio ou errado)
     const setorDoProjeto = {}
     projetosCadastro.forEach(pr => { setorDoProjeto[pr.ID_Projeto] = pr.Setor })
 
@@ -259,7 +259,7 @@ router.get('/', async (req, res, next) => {
         idProjeto:   plan.ID_Projeto,
         nome:        plan.Nome_Projeto,
         cliente:     plan.Cliente || '',
-        setor:       setorDoProjeto[plan.ID_Projeto] || plan.Setor,
+        setor:       setorDoProjeto[plan.ID_Projeto], // só o do projeto cadastrado; sem setor lá, o PO não vê
         responsavel: plan.Resp_Planejamento || '',
         ccLigado:    !!ccIdConfirmado,
         recebimentos,

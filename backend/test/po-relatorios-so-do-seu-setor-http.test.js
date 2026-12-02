@@ -25,7 +25,7 @@ const tabelas = {
   ],
   Medicoes: [], Terceirizados: [
     { ID: 't1', ID_Projeto: 'a1', Setor: 'Arquitetura' }, { ID: 't2', ID_Projeto: 'i1', Setor: '' },
-  ], OrdensCompra_OPP: [], Log_Importacoes: [{ ID_Projeto: 'a1', Arquivo: 'a.csv' }, { ID_Projeto: 'i1', Arquivo: 'i.csv' }, { Arquivo: 'sem-projeto.csv' }], Custos_OPP: [{ ID_Projeto: 'a1', Tipo: 'A pagar', Valor_Lancado: '1.500,50' }, { ID_Projeto: 'i1', Tipo: 'A pagar', Valor_Lancado: '9' }], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
+  ], OrdensCompra_OPP: [], Log_Importacoes: [{ Arquivo: 'a.csv' }, { Arquivo: 'i.csv' }, { Arquivo: 'c.csv' }], Custos_OPP: [{ ID_Projeto: 'a1', Tipo: 'A pagar', Valor_Lancado: '1.500,50' }, { ID_Projeto: 'i1', Tipo: 'A pagar', Valor_Lancado: '9' }], Log_Horas: [{ ID_Projeto: 'a1', Horas_Logadas: '2', Colaborador: 'x' }, { ID_Projeto: 'i1', Horas_Logadas: '3', Colaborador: 'y' }],
 };
 const bancoFalso = new Proxy({
   async readSheet(t) { return tabelas[t] || []; },
@@ -45,6 +45,7 @@ app.use(express.json());
 app.use('/api/relatorios', require('../src/routes/relatorios'));
 app.use('/api/relatorio-final', require('../src/routes/relatorio-final'));
 app.use('/api/clickup', require('../src/routes/clickup'));
+app.use('/api/planejamento', require('../src/routes/planejamento'));
 app.use('/api/baseline-real', require('../src/routes/baseline-real'));
 app.use('/api/dashboard-financeiro', require('../src/routes/dashboard-financeiro'));
 app.use('/api/opp', require('../src/routes/opp'));
@@ -136,8 +137,8 @@ test('OPP e Opportune: o PO mantém o que é dele; barra final e maiúsculas nã
   for (const rota of ['/api/opp/vincular-os', '/api/opp/auto-vincular', '/api/opp/clientes']) assert.equal(await enviar('poArq', 'POST', rota, {}), 403, rota);
 });
 
-test('Opportune: log de importações do PO só traz os projetos do seu setor', async () => {
-  assert.deepEqual((await ler('poArq', '/api/opportune/logs')).corpo.map((l) => l.Arquivo), ['a.csv']);
+test('Opportune: o log de importações não guarda projeto, então o PO recebe lista vazia', async () => {
+  assert.deepEqual((await ler('poArq', '/api/opportune/logs')).corpo, []);
   assert.equal((await ler('diretoria', '/api/opportune/logs')).corpo.length, 3);
 });
 
@@ -149,4 +150,18 @@ test('baseline real: PO só vê projetos do seu setor, mesmo quando o plano vem 
   assert.equal(infraPO.corpo.projetos.length, 0);
   assert.equal((await ler('diretoria', '/api/baseline-real')).corpo.projetos.length, 3);
   assert.equal((await ler('poArq', '/api/dashboard-financeiro')).status, 403);
+});
+
+test('setor do PO vale o do projeto cadastrado: plano com setor diferente, projeto sem cadastro e PO de cada setor', async () => {
+  tabelas.Planejamentos.push({ ID: 'pz', ID_Projeto: 'a1', Setor: 'Saneamento', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '5' });
+  tabelas.Planejamentos.push({ ID: 'po', ID_Projeto: 'orfao', Setor: 'Arquitetura', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '5' });
+  const base = (await ler('poArq', '/api/baseline-real')).corpo.projetos.map((p) => p.idProjeto);
+  assert.deepEqual(base, ['a1', 'a1']);
+  assert.ok(!base.includes('orfao'));
+  assert.deepEqual((await ler('poSan', '/api/baseline-real')).corpo.projetos.map((p) => p.idProjeto), ['s1']);
+  const lista = (await ler('poArq', '/api/planejamento')).corpo.map((p) => p.ID).sort();
+  assert.deepEqual(lista, ['pa', 'pz']);
+  assert.equal((await ler('poSan', '/api/planejamento/pz/comparativo')).status, 404);
+  assert.equal((await ler('poArq', '/api/planejamento/po/comparativo')).status, 404);
+  tabelas.Planejamentos.splice(-2);
 });

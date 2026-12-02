@@ -13,7 +13,12 @@ const express = require('express');
 const planos = {};
 const gravacoes = [];
 const bancoFalso = new Proxy({
-  async findOne(tabela, pred) { return tabela === 'Planejamentos' ? Object.values(planos).find(pred) || null : null; },
+  async findOne(tabela, pred) {
+    if (tabela === 'Planejamentos') return Object.values(planos).find(pred) || null;
+    // projeto cadastrado de cada plano, no mesmo setor (o setor do PO vale o do projeto)
+    if (tabela === 'Projetos_Contratos') return Object.values(planos).map((p) => ({ ID_Projeto: p.ID_Projeto, Setor: p.Setor })).find(pred) || null;
+    return null;
+  },
   async updateRowById(tabela, campo, id, dados) { gravacoes.push({ tabela, id, dados }); return true; },
   async readSheet() { return []; },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });

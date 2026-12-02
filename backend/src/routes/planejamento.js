@@ -305,8 +305,8 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
       }
     }
 
-    // PO só vê os planejamentos do seu setor (o do plano, ou o do projeto quando o plano não traz)
-    const enriched = filtrarPorSetor(req.user, planejamentos, (p) => p.Setor || (projMap[p.ID_Projeto] || {}).Setor).map(p => {
+    // PO só vê os planejamentos do seu setor, o do projeto cadastrado (sem projeto ou sem setor, não vê)
+    const enriched = filtrarPorSetor(req.user, planejamentos, (p) => (projMap[p.ID_Projeto] || {}).Setor).map(p => {
       const proj = projMap[p.ID_Projeto] || {};
       const valorContrato = parseBR(p.Valor_Contrato || 0);
       const valorGlobal = parseBR(proj.Valor_Global || 0);
@@ -329,12 +329,8 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
 
 // PO só do seu setor: o do plano, ou o do projeto quando o plano não traz.
 async function negarPlanoDeOutroSetor(req, res, plan) {
-  let setor = plan.Setor;
-  if (!setor) {
-    const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
-    setor = proj && proj.Setor;
-  }
-  return negarSeOutroSetor(req, res, setor);
+  const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
+  return negarSeOutroSetor(req, res, proj && proj.Setor);
 }
 
 // PO só lê o que é do seu setor, também nas rotas que aceitam centro de custo ou O.S. pela query:
