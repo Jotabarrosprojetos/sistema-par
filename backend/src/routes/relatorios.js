@@ -88,7 +88,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
       ['Impostos %', formatPerc(plan.Impostos_Perc)],
       ['Taxa Adm %', formatPerc(plan.Taxa_Adm_Perc)],
       ['Comissão %', formatPerc(COMISSAO_FIXA_PERC)],
-      ['Data Início OS', plan.Data_Inicio_OS],
+      ['Nº O.S. Externa (campo Início O.S.)', plan.Data_Inicio_OS],
       ['Data Entrega Contrato', plan.Data_Entrega_Contrato],
       ['Data Entrega Planejada', plan.Data_Entrega_Planejada],
       ['Status', plan.Status],

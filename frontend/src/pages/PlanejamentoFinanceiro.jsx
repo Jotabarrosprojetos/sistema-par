@@ -18,6 +18,7 @@ import { TabelaMedicoesPVR, TabelaLancamentosOPP } from "../components/Planejame
 import { BotaoPar } from "../components/tabelaPar/ui"
 import { ligarPorNome, ordenarTarefas } from '../utils/ligarAoFisico'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
+import { dataOuTexto, diasEntre, rotuloInicioOS } from '../utils/osExterna'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -288,6 +289,9 @@ export default function PlanejamentoFinanceiro() {
   const [planComentario, setPlanComentario] = useState("")
   const [planJustificativaReplan, setPlanJustificativaReplan] = useState("")
   const [planTravado, setPlanTravado] = useState(false)
+  // Centro de custo já ligado ao OPP (ID salvo no plano) não muda mais; o servidor também ignora qualquer troca (03/12/2026).
+  const [ccSalvoId, setCcSalvoId] = useState('')
+  const ccBloqueado = planTravado || !!ccSalvoId
   const isDiretor = perfilDecideAprovacao(user)
   const podeReplanejar = perfilPodeReplanejar(user)
   const [travandoOPP, setTravandoOPP] = useState(false)
@@ -352,6 +356,7 @@ export default function PlanejamentoFinanceiro() {
       setPlanJustificativaReplan(p.Justificativa_Replanejamento || "")
       setBaseline(d._baseline || null)
       setHistoricoBaselines(d._historicoBaselines || [])
+      setCcSalvoId(String(p.ID_Centro_Custo_OPP || d.idCentroCustoOpp || ''))
       const novoForm = {
         nomeProjeto:       p.Nome_Projeto       || d.nomeProjeto       || proj.Nome     || "",
         cliente:           p.Cliente            || d.cliente           || proj.Cliente  || "",
@@ -786,7 +791,7 @@ export default function PlanejamentoFinanceiro() {
   async function travarOPP() {
     if (!planId) return toast.error("Salve o planejamento primeiro")
     if (!form.nrContratoOS) return toast.error("Preencha o Nome do Centro de Custo antes de travar")
-    if (!form.idCentroCustoOpp) return toast.error('Selecione o centro de custo na lista do OPP (clique numa sugestão) antes de travar — não vale só digitar o nome.')
+    if (!form.idCentroCustoOpp) return toast.error('O centro de custo ainda não tem ID do OPP. Espere o Financeiro criá-lo no OPP e o Par ligar (conferência das 06h30).')
     if (!window.confirm(`Travar vínculo OPP?\n\nO PAR vai buscar sempre pelo centro de custo:\n"${form.nrContratoOS}" (ID ${form.idCentroCustoOpp})\n\nEsse vínculo não poderá ser alterado depois.`)) return
     setTravandoOPP(true)
     try {
@@ -1485,16 +1490,16 @@ export default function PlanejamentoFinanceiro() {
                     <div style={{ flex: 1, position: "relative" }}>
                       <input
                         value={form.nrContratoOS}
-                        onChange={e => !planTravado && onCcChange(e.target.value)}
-                        onFocus={() => { setCcFocado(true); if (!planTravado) carregarCentrosCusto() }}
+                        onChange={e => !ccBloqueado && onCcChange(e.target.value)}
+                        onFocus={() => { setCcFocado(true); if (!ccBloqueado) carregarCentrosCusto() }}
                         onBlur={() => setTimeout(() => setCcFocado(false), 180)}
-                        readOnly={planTravado}
+                        readOnly={ccBloqueado}
                         maxLength={45}
-                        style={{ ...INPUT, width: "100%", background: planTravado ? "#F0FDF4" : undefined, color: planTravado ? "#15803D" : undefined, cursor: planTravado ? "not-allowed" : undefined, paddingRight: 48, boxSizing: "border-box" }}
+                        style={{ ...INPUT, width: "100%", background: ccBloqueado ? "#F0FDF4" : undefined, color: ccBloqueado ? "#15803D" : undefined, cursor: ccBloqueado ? "not-allowed" : undefined, paddingRight: 48, boxSizing: "border-box" }}
                         placeholder="Ex: ARQ CROATÁ HOSPITAL MUNICIPAL"
                         autoComplete="off"
                       />
-                      {!planTravado && (
+                      {!ccBloqueado && (
                         <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", fontSize: 10, fontWeight: 700, color: (form.nrContratoOS || "").length >= 40 ? "#DC2626" : "#94A3B8" }}>
                           {(form.nrContratoOS || "").length}/45
                         </span>
@@ -1533,11 +1538,11 @@ export default function PlanejamentoFinanceiro() {
                         <span style={{ lineHeight: 1, display: "inline-flex" }}>{confirmado ? <CheckCircle size={15} color="#15803D" /> : <Clock size={15} color="#B45309" />}</span>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: 12, fontWeight: 700, color: confirmado ? "#15803D" : "#B45309" }}>
-                            {confirmado ? `Vínculo confirmado com o OPP (ID ${form.idCentroCustoOpp})` : "Ainda não confirmado — selecione na lista abaixo"}
+                            {confirmado ? `Vínculo confirmado com o OPP (ID ${form.idCentroCustoOpp}). Depois de salvo, o nome não muda mais.` : "Ainda sem ligação com o OPP — pode aprovar com o nome padrão"}
                           </div>
                           {!confirmado && (
                             <div style={{ fontSize: 11, color: "#92400E", marginTop: 2 }}>
-                              Clique no campo e escolha um item da lista que vem do OPP. Se <strong>"{form.nrContratoOS}"</strong> não aparecer nas sugestões, esse centro de custo ainda não foi criado no OPP — peça pra Roberta criar com esse nome e depois volte aqui pra selecionar.
+                              O Financeiro cria o centro de custo no OPP depois da aprovação, com o nome exato <strong>"{form.nrContratoOS}"</strong>. O Par liga sozinho (conferência das 06h30). Se o nome já existir no OPP, a lista abaixo ajuda a copiá-lo igual.
                             </div>
                           )}
                         </div>
@@ -2109,23 +2114,21 @@ export default function PlanejamentoFinanceiro() {
                     </div>
                     <div style={{ padding: "16px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
                       {[
-                        { label: "Início O.S.", plan: comparativo.datas.planejado?.dataInicioOS, atual: comparativo.datas.atual?.dataInicioOS },
+                        { label: rotuloInicioOS(comparativo.datas.planejado?.dataInicioOS || comparativo.datas.atual?.dataInicioOS), plan: comparativo.datas.planejado?.dataInicioOS, atual: comparativo.datas.atual?.dataInicioOS },
                         { label: "Entrega Contrato", plan: comparativo.datas.planejado?.dataEntregaContrato, atual: comparativo.datas.atual?.dataEntregaContrato },
                         { label: "Entrega Planejada", plan: comparativo.datas.planejado?.dataEntregaPlanejada, atual: comparativo.datas.atual?.dataEntregaPlanejada },
                       ].map(d => {
-                        const pDate = d.plan ? new Date(d.plan) : null
-                        const aDate = d.atual ? new Date(d.atual) : null
-                        const diff = pDate && aDate ? Math.round((aDate - pDate) / 86400000) : null
+                        const diff = diasEntre(d.plan, d.atual)
                         return (
                           <div key={d.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: T.cardAlt, borderRadius: 8 }}>
                             <span style={{ fontSize: 12, fontWeight: 700, color: T.text2, minWidth: 130 }}>{d.label}</span>
                             <div style={{ textAlign: "center", flex: 1 }}>
                               <div style={{ fontSize: 11, color: T.text3 }}>Plan</div>
-                              <div style={{ fontSize: 12, fontWeight: 600, color: T.text2 }}>{pDate ? pDate.toLocaleDateString("pt-BR") : "—"}</div>
+                              <div style={{ fontSize: 12, fontWeight: 600, color: T.text2 }}>{dataOuTexto(d.plan)}</div>
                             </div>
                             <div style={{ textAlign: "center", flex: 1 }}>
                               <div style={{ fontSize: 11, color: T.text3 }}>Atual</div>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: T.text1 }}>{aDate ? aDate.toLocaleDateString("pt-BR") : "—"}</div>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: T.text1 }}>{dataOuTexto(d.atual)}</div>
                             </div>
                             <div style={{ minWidth: 90, textAlign: "right" }}>
                               {diff !== null && <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: diff > 0 ? "#FEE2E2" : diff < 0 ? "#DCFCE7" : "#F1F5F9", color: diff > 0 ? "#DC2626" : diff < 0 ? "#15803D" : "#64748B" }}>{diff > 0 ? `+${diff}d atraso` : diff < 0 ? `${Math.abs(diff)}d adiant.` : "No prazo"}</span>}
@@ -2374,7 +2377,7 @@ export default function PlanejamentoFinanceiro() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: T.text3, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Datas Planejadas</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
                   {[
-                    { label: "Início OS", val: baselineViewing.dataInicioOS ? new Date(baselineViewing.dataInicioOS).toLocaleDateString("pt-BR") : "—" },
+                    { label: rotuloInicioOS(baselineViewing.dataInicioOS), val: dataOuTexto(baselineViewing.dataInicioOS) },
                     { label: "Entrega Contrato", val: baselineViewing.dataEntregaContrato ? new Date(baselineViewing.dataEntregaContrato).toLocaleDateString("pt-BR") : "—" },
                     { label: "Entrega Planejada", val: baselineViewing.dataEntregaPlanejada ? new Date(baselineViewing.dataEntregaPlanejada).toLocaleDateString("pt-BR") : "—" },
                   ].map(i => (

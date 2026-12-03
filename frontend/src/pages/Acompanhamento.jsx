@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import api from '../utils/api'
 import ListaPadrao from '../components/tabelaPar/ListaPadrao'
 import { parseDinheiro } from '../utils/dinheiro'
+import { dataOuTexto, diasEntre, rotuloInicioOS } from '../utils/osExterna'
 
 const SETORES = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
 
@@ -376,20 +377,20 @@ export default function Acompanhamento() {
                   return Object.keys(labels).map(k => {
                     const vP = planejado[k] || ''
                     const vA = atual[k] || ''
-                    const atrasado = vP && vA && new Date(vA) > new Date(vP)
+                    const atrasado = (diasEntre(vP, vA) ?? 0) > 0
                     const semDados = !vP && !vA
                     if (semDados) return null
                     return (
                       <div key={k} style={{ padding: '14px 16px', borderRadius: 10, background: atrasado ? '#FEF2F2' : '#F8FAFC', border: `1px solid ${atrasado ? '#FECACA' : '#E2E8F0'}` }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 8, letterSpacing: 0.5 }}>{labels[k]}</div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 8, letterSpacing: 0.5 }}>{k === 'dataInicioOS' ? rotuloInicioOS(vP || vA) : labels[k]}</div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
                           <span style={{ color: '#64748B' }}>Planejado</span>
-                          <strong style={{ color: '#0F172A' }}>{vP ? new Date(vP).toLocaleDateString('pt-BR') : '—'}</strong>
+                          <strong style={{ color: '#0F172A' }}>{dataOuTexto(vP)}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                           <span style={{ color: '#64748B' }}>Atual</span>
                           <strong style={{ color: atrasado ? '#DC2626' : vA ? '#15803D' : '#94A3B8' }}>
-                            {vA ? new Date(vA).toLocaleDateString('pt-BR') : '—'}
+                            {dataOuTexto(vA)}
                             {atrasado && ' '}
                           </strong>
                         </div>

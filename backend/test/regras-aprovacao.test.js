@@ -99,3 +99,23 @@ test('dadosSeguros preserva o idTarefa (ligação com o físico) das medições 
   assert.equal(r.medicoes[0].idTarefa, 'm1');
   assert.equal(r.terceirizados[0].idTarefa, 't1');
 });
+
+test('centro de custo: o nome digitado liga ao ID do OPP só se for igual (sem maiúscula, acento ou espaço repetido) e único', () => {
+  const { nomeDoCentroDeCusto, resolverCentroDeCusto } = require('../src/utils/regrasAprovacao');
+  const lista = [
+    { id_centro_custos: 10, desc_centro_custos: 'ARQ JUAZEIRO DO NORTE COMPLEXO ESPORTIVO' },
+    { id_centro_custos: 11, desc_centro_custos: 'ARQ JUAZEIRO DO NORTE' },
+    { id_centro_custos: 12, desc_centro_custos: 'ARQ SÃO PAULO' },
+    { id_centro_custos: 13, desc_centro_custos: 'INF DUPLICADO' },
+    { id_centro_custos: 14, desc_centro_custos: 'inf  duplicado' },
+  ];
+  assert.deepEqual(resolverCentroDeCusto(lista, '  arq juazeiro do norte   complexo esportivo '), { ok: true, id: '10', nome: 'ARQ JUAZEIRO DO NORTE COMPLEXO ESPORTIVO' });
+  assert.equal(resolverCentroDeCusto(lista, 'ARQ SAO PAULO').id, '12');
+  assert.equal(resolverCentroDeCusto(lista, 'ARQ JUAZEIRO').motivo, 'NAO_ENCONTRADO'); // parecido não liga
+  assert.equal(resolverCentroDeCusto(lista, 'INF DUPLICADO').motivo, 'AMBIGUO');
+  assert.equal(resolverCentroDeCusto(lista, '').motivo, 'SEM_NOME');
+  assert.equal(resolverCentroDeCusto(null, 'X').motivo, 'NAO_ENCONTRADO');
+  assert.equal(nomeDoCentroDeCusto({ Nr_Contrato_OS: ' ABC ' }), 'ABC');
+  assert.equal(nomeDoCentroDeCusto({ Nr_Contrato_OS: '', Dados_JSON: '{"nrContratoOS":"XYZ"}' }), 'XYZ');
+  assert.equal(nomeDoCentroDeCusto(null), '');
+});

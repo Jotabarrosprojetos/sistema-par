@@ -18,6 +18,7 @@ const { initWebSocket } = require('./src/services/websocketService');
 const { syncClickUp } = require('./src/services/clickupService');
 const { checkAllAlerts } = require('./src/services/alertService');
 const { verificarMudancasDeData } = require('./src/services/mudancasDeDataService');
+const { ligarCentrosPendentes } = require('./src/services/centroCustoPendenteService');
 const { executarConferencia, garantirRetratoDeHoje } = require('./src/services/conferenciaDiariaService');
 const errorHandler = require('./src/middleware/errorHandler');
 const { cabecalhosSeguranca, criarOpcoesCors } = require('./src/middleware/seguranca');
@@ -218,6 +219,10 @@ cron.schedule('0 8 * * 1-5', async () => {
 // se o OPP falhar, o dia fica como "falha_opp" (sem conferência), nunca como "zero achados".
 cron.schedule('30 9 * * *', async () => {
   try {
+    try {
+      const l = await ligarCentrosPendentes(db, require('./src/services/oppService').oppRequest);
+      if (l.ligados) console.log(`[CRON] Centro de custo ligado ao OPP pelo nome: ${l.ligados} de ${l.pendentes}.`);
+    } catch (e) { console.error('[CRON] Erro ao ligar centros de custo pendentes:', e.message); }
     const r = await executarConferencia(db);
     console.log(`[CRON] Conferência diária ${r.data}: ${r.status}${r.achados !== undefined ? `, ${r.achados} achado(s), ${r.novos} novo(s), ${r.resolvidos} resolvido(s)` : ''}.`);
   } catch (e) { console.error('[CRON] Erro na conferência diária:', e.message); }

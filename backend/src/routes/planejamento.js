@@ -5,7 +5,7 @@ const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
 const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir, perfilCadastroDe } = require('../utils/perfis');
 const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
 const { valorGlobalParaGravar } = require('../utils/valorGlobal');
-const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
+const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto, nomeDoCentroDeCusto, resolverCentroDeCusto, aplicarTravaCentroCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { filtrarPorSetor, negarSeOutroSetor, restricaoDeSetor } = require('../utils/setorDoPO');
@@ -451,6 +451,8 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
 
     // Verifica se já existe planejamento para o projeto
     const existing = await db.findOne('Planejamentos', (p) => p.ID_Projeto === dados.idProjeto);
+    // Centro de custo já ligado ao OPP não muda mais (decisão do Beto, 03/12/2026): replanejamento ou tela antiga não trocam nome nem ID.
+    Object.assign(dados, aplicarTravaCentroCusto(dados, existing));
     const planData = {
       ID: existing?.ID || uuidv4(),
       ID_Projeto: dados.idProjeto || '',
@@ -699,8 +701,30 @@ async function handleAprovar(req, res, next, acaoForced) {
 
     // Quem criou o plano não o aprova (decisão do Beto, 30/11/2026); Diretoria e Admin cadastrado ficam de fora da regra.
     // Sem o centro de custo do OPP o plano não liga ao financeiro e a conferência diária não casa por vínculo (decisão de 25/11/2026).
+    let vinculoOppPendente = false;
     if (acao === 'aprovar' && !temCentroDeCusto(plan)) {
-      return res.status(409).json({ error: 'Este planejamento não tem o centro de custo do OPP. Só o nome digitado não vale: abra o planejamento, escolha o centro de custo clicando na sugestão da lista do OPP (aparece \"Vínculo confirmado com o OPP\"), salve e envie de novo para aprovação. Nada foi aprovado.', codigo: 'SEM_CENTRO_DE_CUSTO' });
+      // Regra do Beto (03/12/2026): aprovar exige só o NOME padrão do centro de custo. O Financeiro cria o centro de custo no OPP
+      // depois da aprovação; se o nome já existir lá (igual e único), o servidor liga o ID agora, senão fica pendente e o Par avisa o Financeiro.
+      const nomeCC = nomeDoCentroDeCusto(plan);
+      if (!nomeCC) {
+        return res.status(409).json({ error: 'Este planejamento não tem o nome do centro de custo. Informe o nome padrão do centro de custo no planejamento e envie de novo para aprovação. Nada foi aprovado.', codigo: 'SEM_CENTRO_DE_CUSTO' });
+      }
+      let listaCC = null;
+      try {
+        const { oppRequest } = require('../services/oppService');
+        const r = await oppRequest('GET', '/centros-custo?limit=500');
+        listaCC = Array.isArray(r) ? r : (r?.data || []);
+      } catch (e) {
+        console.error('[Aprovação] OPP indisponível para ligar o centro de custo (segue pendente):', e.message);
+      }
+      const achado = listaCC ? resolverCentroDeCusto(listaCC, nomeCC) : { ok: false, motivo: 'OPP_INDISPONIVEL' };
+      if (achado.ok) {
+        plan.ID_Centro_Custo_OPP = achado.id;
+      } else if (achado.motivo === 'AMBIGUO') {
+        return res.status(409).json({ error: `Há mais de um centro de custo com o nome "${nomeCC}" no OPP. Corrija o nome no planejamento, igual ao do OPP, e envie de novo para aprovação. Nada foi aprovado.`, codigo: 'SEM_CENTRO_DE_CUSTO' });
+      } else {
+        vinculoOppPendente = true;
+      }
     }
 
     if (acao === 'aprovar') {
@@ -880,6 +904,18 @@ async function handleAprovar(req, res, next, acaoForced) {
       });
     } catch (e) { console.error('[Aprovação] Falha ao criar alerta de decisão:', e.message); }
 
+    if (vinculoOppPendente) {
+      try {
+        await createAlert({
+          tipo: 'CENTRO_CUSTO_OPP_PENDENTE',
+          idProjeto: plan.ID_Projeto,
+          mensagem: `"${plan.Nome_Projeto}" foi aprovado. Criar no OPP o centro de custo "${nomeDoCentroDeCusto(plan)}", com este nome exato. O Par liga sozinho na conferência das 06h30 do dia seguinte.`,
+          nivel: 'warning',
+          setorDestino: ['Financeiro'],
+        });
+      } catch (e) { console.error('[Aprovação] Falha ao avisar o Financeiro do centro de custo pendente:', e.message); }
+    }
+
     console.log(`[Aprovação] Planejamento ${plan.ID} ${novoStatus} por ${req.user.nome}`);
     registrarAuditoria({
       tabela: 'Planejamentos',
@@ -890,7 +926,7 @@ async function handleAprovar(req, res, next, acaoForced) {
       dadosDepois: { Status: novoStatus },
       usuario: req.user,
     });
-    res.json(updated);
+    res.json(vinculoOppPendente ? { ...updated, vinculoOppPendente: true, aviso: 'Aprovado. O centro de custo ainda não existe no OPP: o Financeiro foi avisado para criá-lo com o nome exato.' } : updated);
   } catch (err) {
     next(err);
   }
@@ -943,7 +979,7 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
       { item: 'Cada terceirizado ≤ 25% do valor de referência', ok: totais.itensAcimaDoRef.length === 0, valor: `${totais.itensAcimaDoRef.length} item(ns) acima`, critico: true  },
       { item: 'Custo de produção ≤ 30%',          ok: !totais.custoProducaoUltrapassou,   valor: `${totais.custoProducaoPerc.toFixed(1)}%`, critico: true  },
       { item: 'Medições somam 100%',              ok: Math.abs(somaMedicoes - 100) < 0.01, valor: `${somaMedicoes.toFixed(2)}%`,            critico: true  },
-      { item: 'Data de início definida',          ok: temDataInicio,                       valor: dados.dataInicioOS || '—',                critico: false },
+      { item: 'Nº ou data da O.S. definido',      ok: temDataInicio,                       valor: dados.dataInicioOS || '—',                critico: false },
       { item: 'Data de entrega definida',         ok: temDataEntrega,                      valor: dados.dataEntregaContrato || '—',         critico: false },
       { item: 'Equipe cadastrada',                ok: equipe.length > 0,                   valor: `${equipe.length} membro(s)`,             critico: false },
       { item: 'Sem tarefas > 16h (particionadas)',ok: tarefasGrandes.length === 0,         valor: `${tarefasGrandes.length} pendente(s)`,  critico: false },

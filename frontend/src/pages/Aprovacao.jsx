@@ -1,4 +1,5 @@
 ﻿import { carimboEmissao } from '../utils/carimbo'
+import { dataOuTexto, rotuloInicioOS, ehDataISO } from '../utils/osExterna'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { esc } from '../utils/escapeHtml'
 import { useNavigate } from 'react-router-dom'
@@ -48,7 +49,7 @@ function gerarPDFBaseline(b, nomeProjeto) {
 
   <h2>Datas Planejadas</h2>
   <div class="grid">
-    <div class="card"><div class="card-label">Início OS</div><div class="card-val">${b.dataInicioOS ? new Date(b.dataInicioOS + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</div></div>
+    <div class="card"><div class="card-label">${rotuloInicioOS(b.dataInicioOS)}</div><div class="card-val">${esc(dataOuTexto(b.dataInicioOS))}</div></div>
     <div class="card"><div class="card-label">Entrega Contrato</div><div class="card-val">${b.dataEntregaContrato ? new Date(b.dataEntregaContrato + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</div></div>
     <div class="card"><div class="card-label">Entrega Planejada</div><div class="card-val">${b.dataEntregaPlanejada ? new Date(b.dataEntregaPlanejada + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</div></div>
   </div>
@@ -160,9 +161,10 @@ export default function Aprovacao() {
     if (!selected) return
     setActionLoading(true)
     try {
-      await api.post(`/planejamento/${selected.ID}/${tipo}`, { justificativa: [justBypass, justificativa].filter((t) => t && t.trim()).join(" | ") })
+      const resp = await api.post(`/planejamento/${selected.ID}/${tipo}`, { justificativa: [justBypass, justificativa].filter((t) => t && t.trim()).join(" | ") })
       setSuccessMsg(tipo === "aprovar" ? "Planejamento aprovado com sucesso!" : "Planejamento rejeitado.")
       toast.success(tipo === "aprovar" ? "Aprovado!" : "Rejeitado")
+      if (resp?.data?.vinculoOppPendente) toast(resp.data.aviso, { duration: 8000 })
       load()
       setSelected(null)
     } catch (err) { toast.error(err.response?.data?.error || "Erro") }
@@ -391,8 +393,8 @@ export default function Aprovacao() {
                         d.nrContratoOS && ["Centro de Custo", d.nrContratoOS],
                         d.nrOsOpp && ["O.S. OPP", d.nrOsOpp],
                         // dataInicioOS guarda, há muito tempo, o Nº da O.S. externa (texto); só vira data se vier no formato AAAA-MM-DD.
-                        d.dataInicioOS && (/^\d{4}-\d{2}-\d{2}/.test(String(d.dataInicioOS)) ? ["Início O.S.", new Date(String(d.dataInicioOS).slice(0, 10) + 'T00:00:00').toLocaleDateString("pt-BR")] : ["Nº O.S. Externa", String(d.dataInicioOS)]),
-                        d.dataOsExterna && /^\d{4}-\d{2}-\d{2}/.test(String(d.dataOsExterna)) && ["Data O.S. Externa", new Date(String(d.dataOsExterna).slice(0, 10) + 'T00:00:00').toLocaleDateString("pt-BR")],
+                        d.dataInicioOS && [rotuloInicioOS(d.dataInicioOS), dataOuTexto(d.dataInicioOS)],
+                        d.dataOsExterna && ["Data O.S. Externa", dataOuTexto(d.dataOsExterna)],
                         d.dataEntregaContrato && ["Entrega Contrato", new Date(d.dataEntregaContrato + 'T00:00:00').toLocaleDateString("pt-BR")],
                         d.dataEntregaPlanejada && ["Entrega Planejada", new Date(d.dataEntregaPlanejada + 'T00:00:00').toLocaleDateString("pt-BR")],
                       ].filter(Boolean)
@@ -631,13 +633,13 @@ export default function Aprovacao() {
                     <div style={{ fontSize: 11, fontWeight: 700, color: T.text3, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>Datas Planejadas</div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 14 }}>
                       {[
-                        ["Início OS", versaoViewing.dataInicioOS],
+                        [rotuloInicioOS(versaoViewing.dataInicioOS), versaoViewing.dataInicioOS],
                         ["Entrega Contrato", versaoViewing.dataEntregaContrato],
                         ["Entrega Planejada", versaoViewing.dataEntregaPlanejada],
                       ].map(([l, d]) => (
                         <div key={l} style={{ padding: "8px 10px", borderRadius: 8, background: T.bg, border: `1px solid ${T.border}` }}>
                           <div style={{ fontSize: 10, color: T.text3, fontWeight: 600 }}>{l}</div>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: T.text1, marginTop: 2 }}>{d ? new Date(d).toLocaleDateString("pt-BR") : "—"}</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: T.text1, marginTop: 2 }}>{d ? (ehDataISO(d) ? new Date(d).toLocaleDateString("pt-BR") : String(d)) : "—"}</div>
                         </div>
                       ))}
                     </div>

@@ -13,6 +13,7 @@ import {
 } from '@heroicons/react/24/outline'
 import api from '../../utils/api'
 import { formatDate, formatHoras } from '../../utils/formatters'
+import { dataOuTexto, diasEntre, rotuloInicioOS } from '../../utils/osExterna'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -63,11 +64,8 @@ function BarraProgresso({ planejado, rastreado, max }) {
 
 function DataCompare({ label, planejado, atual }) {
   if (!planejado && !atual) return null
-  const planDate = planejado ? new Date(planejado + (planejado.length === 10 ? 'T12:00:00' : '')) : null
-  const atualDate = atual ? new Date(atual + (atual.length === 10 ? 'T12:00:00' : '')) : null
-  const atrasoDias = planDate && atualDate
-    ? Math.round((atualDate - planDate) / (1000 * 60 * 60 * 24))
-    : null
+  // Início da OS pode trazer o Nº da O.S. (texto); só calcula dias com data de verdade.
+  const atrasoDias = diasEntre(planejado, atual)
   const igual = planejado === atual || atrasoDias === 0
 
   return (
@@ -76,12 +74,12 @@ function DataCompare({ label, planejado, atual }) {
       <div className="flex gap-6 flex-1">
         <div className="text-center flex-1">
           <p className="text-[10px] text-slate-400 uppercase tracking-widest mb-1 font-bold">Planejado</p>
-          <p className="text-sm font-bold text-slate-800">{planDate ? formatDate(planejado) : '—'}</p>
+          <p className="text-sm font-bold text-slate-800">{dataOuTexto(planejado)}</p>
         </div>
         <div className="text-center flex-1">
           <p className="text-[10px] text-slate-400 uppercase tracking-widest mb-1 font-bold">Atual</p>
           <p className={`text-sm font-bold ${igual ? 'text-slate-800' : atrasoDias > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
-            {atualDate ? formatDate(atual) : '—'}
+            {dataOuTexto(atual)}
           </p>
         </div>
         <div className="text-center w-24 flex items-center justify-center">
@@ -373,7 +371,7 @@ export default function ComparativoPAR({ planejamentoId, idProjeto, planejamento
         </div>
         <div className="px-3 py-2">
           <DataCompare
-            label="Início da OS"
+            label={rotuloInicioOS(datas.planejado.dataInicioOS || datas.atual.dataInicioOS)}
             planejado={datas.planejado.dataInicioOS}
             atual={datas.atual.dataInicioOS}
           />
