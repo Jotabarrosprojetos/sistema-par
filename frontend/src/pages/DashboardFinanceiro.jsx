@@ -126,6 +126,12 @@ function gerarRelatorio(dados) {
       '<td style="padding:7px 10px;font-size:10px;color:#66667A">'+fN(r.percRecebido)+'%</td></tr>'
   }).join('')
 
+  const somaRent = (k) => rentabilidade.reduce((a, r) => a + (Number(r[k]) || 0), 0)
+  const tfootRent = rentabilidade.length > 1
+    ? '<tfoot><tr style="background:#F1EFF6;font-weight:800"><td style="padding:7px 10px;font-size:10px">TOTAL GERAL ('+rentabilidade.length+' projetos)</td><td></td>'+
+      '<td style="padding:7px 10px;font-size:10px">'+fV(somaRent('valorContrato'))+'</td><td style="padding:7px 10px;font-size:10px">'+fV(somaRent('lucroEstimado'))+'</td><td></td>'+
+      '<td style="padding:7px 10px;font-size:10px">'+fV(somaRent('recebido'))+'</td><td></td></tr></tfoot>'
+    : ''
   const origem = window.location.origin
   const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">'+
     '<title>Relatório Financeiro — Jota Barros Projetos '+carimboEmissao().titulo+'</title>'+
@@ -179,7 +185,7 @@ function gerarRelatorio(dados) {
 
     section('Rentabilidade por Projeto ('+rentabilidade.length+' projetos)', '#5B4B8A',
       '<table><thead><tr><th>Projeto</th><th>Setor</th><th>Contrato</th><th>Lucro Est.</th><th>Margem</th><th>Recebido</th><th>% Rec.</th></tr></thead>'+
-      '<tbody>'+tabelaRows+'</tbody></table>'
+      '<tbody>'+tabelaRows+'</tbody>'+tfootRent+'</table>'
     )+
 
     '<div style="height:1px;background:linear-gradient(90deg,#5B4B8A,#5B4B8A,transparent);margin:20px 0"></div>'+

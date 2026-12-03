@@ -338,6 +338,7 @@ export default function PlanejamentoFinanceiro() {
     if (!id) return
     setLoading(true)
     setPlanErro(null)
+    setEditingTerc(null); setEditingMedicao(null) // a linha que estava em edição no plano anterior não pode abrir sozinha no novo
     let lido = null
     const proj = projetos.find(p => p.ID_Projeto === id) || {}
     try {
@@ -472,6 +473,16 @@ export default function PlanejamentoFinanceiro() {
     toast.success(`${lig.ligados} serviço(s) ligado(s) ao físico e ${novas.length} novo(s) trazido(s). Confira e salve.`)
   }
   // Medições do planejamento físico (ClickUp, tipo Medição): cada etapa do cronograma se liga a uma delas.
+  // Ordem de compra de cada terceirizado: o PO digita o número e a tela mostra o que o OPP já pagou nela (só leitura, lista do OPP atualizada a cada 2 horas)
+  const [ocInfo, setOcInfo] = useState({})
+  useEffect(() => {
+    const pendentes = [...new Set((form.terceirizados || []).map(t => String(t.ordemCompra || '').trim()).filter(oc => oc && !(oc in ocInfo)))].slice(0, 20)
+    if (!pendentes.length) return
+    const espera = setTimeout(() => {
+      pendentes.forEach(oc => api.get(`/terceirizados/oc/${encodeURIComponent(oc)}`).then(r => setOcInfo(p => ({ ...p, [oc]: r.data }))).catch(() => {}))
+    }, 500)
+    return () => clearTimeout(espera)
+  }, [form.terceirizados]) // eslint-disable-line
   const [fisicoMed, setFisicoMed] = useState([])
   useEffect(() => {
     setFisicoMed([])
@@ -1768,6 +1779,14 @@ export default function PlanejamentoFinanceiro() {
                         {t.idTarefa && !fisicoTerc.some(f => f.id === t.idTarefa) && <option value={t.idTarefa}>Tarefa que saiu do físico ({t.idTarefa})</option>}
                       </select>
                     )}
+                    <input disabled={!emEdicao} value={t.ordemCompra || ""} onChange={e => editRow("terceirizados", i, "ordemCompra", e.target.value.trim())} style={{ ...INPUT, ...TRAVA, marginTop: 4, fontSize: 11.5 }} placeholder="Ordem de compra no OPP (número)" title="Número da ordem de compra deste serviço no OPP. A tela mostra quanto já foi pago nela." />
+                    {(() => {
+                      const o = t.ordemCompra ? ocInfo[String(t.ordemCompra).trim()] : null
+                      if (!o) return null
+                      return <div style={{ fontSize: 11, marginTop: 3, color: o.encontrada ? "#475569" : "#B45309" }}>
+                        {o.encontrada ? `OC ${o.oc}: pago ${fmt(o.pago)} de ${fmt(o.total)} (a pagar ${fmt(o.aPagar)})${o.situacao ? ` · ${o.situacao}` : ""}${o.fornecedor ? ` · ${o.fornecedor}` : ""}` : `OC ${o.oc} não encontrada no OPP (a lista é atualizada a cada 2 horas)`}
+                      </div>
+                    })()}
                   </Field>
                   <Field label={i === 0 ? "Vínculo (medição)" : ""}>
                     <select disabled={!emEdicao} value={t.vinculo || ""} onChange={e => editRow("terceirizados", i, "vinculo", e.target.value)} style={{ ...INPUT, ...TRAVA }}>

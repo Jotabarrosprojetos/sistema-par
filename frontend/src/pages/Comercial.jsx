@@ -64,6 +64,20 @@ export default function Comercial() {
 
   useEffect(() => { carregarClientes() }, [carregarClientes])
 
+  // Comercial x físico: tarefas comerciais de terceirizado sem terceirização do planejamento físico ligada (só leitura)
+  const [semFisico, setSemFisico] = useState(null) // null = ainda não leu; { lidas, semFisicaLigada, ligadasAoFisico } ou { erro }
+  const [lendoSemFisico, setLendoSemFisico] = useState(false)
+  const carregarSemFisico = useCallback(async () => {
+    setLendoSemFisico(true)
+    try {
+      const r = await api.get("/fisico-financeiro/comercial")
+      setSemFisico(r.data)
+    } catch (e) {
+      setSemFisico({ erro: e?.response?.status === 403 ? "sem-permissao" : "falha" })
+    } finally { setLendoSemFisico(false) }
+  }, [])
+  useEffect(() => { carregarSemFisico() }, [carregarSemFisico])
+
   async function syncOPP() {
     setSyncLoading(true)
     try {
@@ -169,6 +183,28 @@ export default function Comercial() {
               { rotulo: "Inativos", valor: ls.filter((c) => c.situacao_cliente !== "Ativo").length, filtro: (c) => c.situacao_cliente !== "Ativo" },
             ]} />
         </>
+      )}
+
+      {/* COMERCIAL x FÍSICO */}
+      {semFisico && semFisico.erro !== "sem-permissao" && (
+        <div style={{ marginTop: 32 }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: "#0F172A" }}>Terceirizados do comercial sem terceirização no físico</div>
+          <p style={{ margin: "4px 0 12px", fontSize: 12.5, color: "#64748B" }}>
+            {semFisico.erro ? "Não consegui ler o ClickUp agora. Tente de novo em instantes." : `Lidas ${semFisico.lidas} tarefas comerciais de terceirizado (projetos concluídos ou arquivados ficam de fora). ${semFisico.ligadasAoFisico} já têm a terceirização do físico ligada; as abaixo ainda não têm. Só leitura: a ligação é feita no ClickUp.`}
+          </p>
+          {!semFisico.erro && (
+            <ListaPadrao idTela="comercial-sem-fisico" titulo="Comercial sem terceirização no físico" nomeArquivo="Comercial_sem_terceirizacao_no_fisico" linhas={semFisico.semFisicaLigada || []}
+              colunas={[
+                { chave: "nome", titulo: "Tarefa do comercial", largura: 520, fixa: true, valor: (t) => t.nome || "" },
+                { chave: "status", titulo: "Status", largura: 200, valor: (t) => t.status || "" },
+                { chave: "id", titulo: "Abrir no ClickUp", largura: 160, valor: (t) => t.id, render: (t) => <a href={`https://app.clickup.com/t/${t.id}`} target="_blank" rel="noreferrer" style={{ color: "#5B4B8A", fontWeight: 700 }}>{t.id}</a> },
+              ]}
+              chaveLinha={(t) => t.id} carregando={lendoSemFisico} vazio="Todas as tarefas comerciais têm terceirização ligada no físico"
+              busca={(t) => t.nome} textoBusca="Buscar tarefa"
+              agrupar={[{ rotulo: "Status", get: (t) => t.status || "Sem status" }]}
+              cards={(ls) => [{ rotulo: "Sem terceirização no físico", valor: ls.length, tom: ls.length > 0 ? "atencao" : "ok" }]} />
+          )}
+        </div>
       )}
 
       {/* DRAWER: Detalhe do Cliente */}
