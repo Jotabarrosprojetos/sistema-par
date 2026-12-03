@@ -286,9 +286,13 @@ const doc = new Document({
       bullet('Exportar: seleciona projeto e exporta o planejamento financeiro em XLSX (ExcelJS) ou PDF (PDFKit) com planilhas de Resumo Geral, Equipe, Terceirizados, Medições e Despesas'),
       bullet('Auditoria / Logs: exibe o histórico de importações do OPP (Log_Importacoes)'),
 
-      // 2.13 Relatórios Gerenciais
-      h2('2.13 Relatórios Gerenciais'),
-      p('Relatório de gestão com exportação PDF. KPIs: total da carteira, total recebido, margem média, projetos em andamento. Tabela com breakdown por setor e linha por projeto. Cabeçalho com logo da empresa.'),
+      // 2.13 Relatórios gerenciais (a tela "Relatórios Gerenciais" saiu em 03/12/2026; os relatórios vivem nas telas de origem)
+      h2('2.13 Relatórios gerenciais'),
+      p('Desde 03/12/2026 não há mais a tela "Relatórios Gerenciais". Os relatórios ficam nas telas de origem, todos com exportação em PDF e Excel pelo kit padrão (fonte uniforme, soma por grupo, total geral, pergunta de agrupar por cliente ou setor e data e hora no nome do arquivo):'),
+      bullet('Medições e Faturamento: medições por projeto, com valor total, recebido e saldo'),
+      bullet('Previsto x recebido (Baseline x Real): carteira por projeto e o relatório de planejado x realizado por projeto (contrato, custo planejado, custo real do OPP e da equipe, saldo e % gasto)'),
+      bullet('Dashboard Financeiro: rentabilidade por projeto e projeção de caixa por mês (mês atual mais 6 meses: recebido, a receber, a pagar e saldo previsto)'),
+      p('Os números dos relatórios seguem em conferência pela auditoria e não vão à diretoria antes de auditados.'),
 
       // 2.14 Relatório de Medições (REL.MED)
       h2('2.14 Relatório de Medições (REL.MED)'),
