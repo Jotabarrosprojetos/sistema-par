@@ -59,6 +59,8 @@ async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = n
   const base = { encontrado: true, setor: projeto.Setor || '', leituraEm: agora.toISOString(), planejadoEm, regraVale };
   if (soSeRegraVale && !regraVale) return { ...base, semListaNoClickUp: false, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [], naoLido: true };
   if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [] };
+  // Projeto concluído ou arquivado não é lido no ClickUp (decisão do Beto, 03/12/2026).
+  if (F.projetoEncerrado(projeto)) return { ...base, semListaNoClickUp: false, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [], naoLido: true, encerrado: true };
 
   const tarefas = (await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples);
   const medicoes = (await db.readSheet('Medicoes')).filter((m) => m.ID_Projeto === idProjeto);

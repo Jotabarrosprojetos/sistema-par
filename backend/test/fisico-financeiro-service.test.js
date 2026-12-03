@@ -110,3 +110,16 @@ test('a primeira aprovação decide: reaprovar projeto antigo não o traz para a
   assert.equal(S.dataDoPlanejamento([{ Status: 'Aprovado', Aprovado_Em: '2026-12-10' }, { Status: 'Aprovado', Aprovado_Em: '2026-09-05' }]), '2026-09-05', 'projeto antigo reaprovado depois do corte continua antigo')
   assert.equal(S.dataDoPlanejamento([]), '');
 });
+
+test('projeto Arquivado ou Concluído: a conferência das medições nem lê o ClickUp; em andamento volta a ler', async () => {
+  for (const Status of ['Arquivado', 'Concluído']) {
+    let leu = false;
+    const r = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: banco({ Projetos_Contratos: [{ ...PROJ, Status }], Planejamentos: PLANO_NOVO, Medicoes: [] }), lerTarefas: async () => { leu = true; return []; } });
+    assert.equal(leu, false);
+    assert.equal(r.encerrado, true);
+    assert.equal(r.alertar, false);
+  }
+  let leu = false;
+  await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: banco({ Projetos_Contratos: [{ ...PROJ, Status: 'Em Andamento' }], Planejamentos: PLANO_NOVO, Medicoes: [] }), lerTarefas: async () => { leu = true; return []; } });
+  assert.equal(leu, true);
+});
