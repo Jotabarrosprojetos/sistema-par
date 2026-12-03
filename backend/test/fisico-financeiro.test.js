@@ -61,3 +61,21 @@ test('prazo: 3 dias úteis a partir da detecção; passou do prazo, avisa a Dire
   assert.deepEqual(F.prazoDoReplanejamento('2026-12-02', '2026-12-07'), { limite: '2026-12-07', vencido: false, avisaDiretoria: false });
   assert.equal(F.prazoDoReplanejamento('2026-12-02', '2026-12-08').avisaDiretoria, true);
 });
+
+// ── Tarefa comercial (Demanda 1010) x terceirização do físico (1017), por tarefa ligada ──
+test('comercial sem física: só olhando os vínculos, comercial sem tarefa ligada alerta e arquivada ou subtarefa não conta', () => {
+  const F2 = require('../src/utils/fisicoFinanceiro');
+  const c = (id, extra = {}) => ({ id, nome: 'C' + id, tipo: 1010, ligadas: [], ...extra });
+  const r = F2.compararComercialComFisico({ comerciais: [c('a', { ligadas: ['t1'] }), c('b'), c('c', { arquivada: true }), c('d', { pai: 'a' }), { id: 'x', tipo: 0, ligadas: [] }] });
+  assert.deepEqual(r.comercialSemFisica.map((t) => t.id), ['b']);
+  assert.equal(r.inconsistente, true);
+});
+
+test('comercial x física com as duas listas: ligação tem que ser com terceirização; física sem comercial é só informação', () => {
+  const F2 = require('../src/utils/fisicoFinanceiro');
+  const fisicas = [{ id: 't1', tipo: 1017, ligadas: ['a'] }, { id: 't2', tipo: 1017, ligadas: [] }, { id: 'm1', tipo: 1006, ligadas: [] }];
+  const comerciais = [{ id: 'a', tipo: 1010, ligadas: ['t1'] }, { id: 'b', tipo: 1010, ligadas: ['m1'] }];
+  const r = F2.compararComercialComFisico({ comerciais, fisicas });
+  assert.deepEqual(r.comercialSemFisica.map((t) => t.id), ['b']);
+  assert.deepEqual(r.fisicaSemComercial.map((t) => t.id), ['t2']);
+});

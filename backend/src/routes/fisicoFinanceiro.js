@@ -57,4 +57,21 @@ router.get('/:idProjeto/medicoes', authorize(...PERFIS), async (req, res, next) 
   } catch (err) { next(err); }
 });
 
+// Listas do comercial (pasta Terceirizados do espaço Gestão): Solicitação, Contratação, Execução & Pagamento. Podem ser trocadas por COMERCIAL_LISTAS_CLICKUP (ids separados por vírgula).
+const LISTAS_COMERCIAL = () => (process.env.COMERCIAL_LISTAS_CLICKUP || '901326882504,901326882570,901326882592').split(',').map((x) => x.trim()).filter(Boolean);
+
+// GET /api/fisico-financeiro/comercial — tarefas comerciais de terceirizado sem terceirização do físico ligada (só lê; vale para todos os projetos, por isso sem PO)
+router.get('/comercial', authorize('Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'), async (req, res, next) => {
+  try {
+    const { getTasks } = require('../services/clickupService');
+    const { tarefaSimples } = require('../services/fisicoFinanceiroService');
+    const comerciais = [];
+    for (const id of LISTAS_COMERCIAL()) comerciais.push(...(await getTasks(id)).map(tarefaSimples));
+    // A terceirização do físico é vista pelo lado do comercial: a tarefa ligada de cada comercial já diz com quem ela casa.
+    const idsLigados = new Set(comerciais.flatMap((t) => t.ligadas));
+    const r = F.compararComercialComFisico({ comerciais });
+    res.json({ lidas: comerciais.length, semFisicaLigada: r.comercialSemFisica.map((t) => ({ id: t.id, nome: t.nome, status: t.status })), ligadasAoFisico: idsLigados.size });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

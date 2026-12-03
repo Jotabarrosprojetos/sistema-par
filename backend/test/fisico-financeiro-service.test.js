@@ -11,8 +11,10 @@ const PLANO_NOVO = [{ ID_Projeto: 'P1', Status: 'Aprovado', Criado_Em: '2026-12-
 
 test('tarefaSimples converte o formato do ClickUp (data em milissegundos, tipo numérico, tarefa-mãe)', () => {
   const t = S.tarefaSimples({ id: 'a', name: 'X', custom_item_id: 1006, due_date: ms('2026-12-11'), parent: 'm', archived: false, status: { status: 'backlog' } });
-  assert.deepEqual(t, { id: 'a', nome: 'X', data: '2026-12-11', tipo: 1006, pai: 'm', arquivada: false, status: 'backlog' });
+  assert.deepEqual(t, { id: 'a', nome: 'X', data: '2026-12-11', tipo: 1006, pai: 'm', arquivada: false, ligadas: [], status: 'backlog' });
   assert.equal(S.tarefaSimples({ id: 'b' }).tipo, null);
+  // tarefa ligada vale nos dois sentidos: devolve o id do OUTRO lado
+  assert.deepEqual(S.tarefaSimples({ id: 'a', linked_tasks: [{ task_id: 'a', link_id: 'z' }, { task_id: 'y', link_id: 'a' }] }).ligadas, ['z', 'y']);
 });
 
 test('medição com NF, recebimento ou status que não seja Pendente tem movimento', () => {

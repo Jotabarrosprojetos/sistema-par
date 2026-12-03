@@ -21,6 +21,7 @@ function tarefaSimples(t) {
     tipo: t.custom_item_id == null ? null : Number(t.custom_item_id),
     pai: t.parent || null,
     arquivada: !!t.archived,
+    ligadas: (t.linked_tasks || []).map((l) => String(l.task_id === String(t.id) ? l.link_id : l.task_id)),
     status: t.status && t.status.status ? t.status.status : '',
   };
 }

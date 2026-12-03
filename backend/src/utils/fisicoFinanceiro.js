@@ -11,6 +11,7 @@
  */
 const TIPO_MEDICAO = 1006;
 const TIPO_TERCEIRIZACAO = 1017;
+const TIPO_DEMANDA = 1010; // tarefa comercial do terceirizado (pasta Terceirizados do espaço Gestão)
 const PRAZO_REPLANEJAMENTO_DIAS_UTEIS = 3;
 
 /** Tarefas do físico que contam para o financeiro: do tipo pedido, que não são subtarefa nem estão arquivadas. */
@@ -63,4 +64,24 @@ function prazoDoReplanejamento(detectadaEm, hoje) {
   return { limite, vencido, avisaDiretoria: vencido };
 }
 
-module.exports = { TIPO_MEDICAO, TIPO_TERCEIRIZACAO, PRAZO_REPLANEJAMENTO_DIAS_UTEIS, tarefasDoTipo, compararFisicoComFinanceiro, somarDiasUteis, prazoDoReplanejamento };
+/**
+ * Tarefa comercial (Demanda, tipo 1010) x terceirização do físico (tipo 1017), ligadas por tarefa ligada do ClickUp.
+ * comerciais: tarefas das 3 listas do comercial; fisicas: tarefas dos projetos (opcional: sem elas só vale 'tem alguma tarefa ligada'). Cada tarefa traz `ligadas` (ids ligados, dos dois lados).
+ * - comercialSemFisica: tarefa comercial sem nenhuma terceirização do físico ligada (o vínculo tem que existir; não se casa por nome).
+ * - fisicaSemComercial: terceirização do físico sem tarefa comercial ligada: só informação (serviço ainda não solicitado), nunca erro.
+ */
+function compararComercialComFisico({ comerciais, fisicas }) {
+  const fis = tarefasDoTipo(fisicas || [], TIPO_TERCEIRIZACAO);
+  const idsFis = new Set(fis.map((t) => String(t.id)));
+  const com = (comerciais || []).filter((t) => Number(t.tipo) === TIPO_DEMANDA && !t.pai && !t.arquivada);
+  const idsCom = new Set(com.map((t) => String(t.id)));
+  const ligadaA = (t, ids) => (t.ligadas || []).some((id) => ids.has(String(id)));
+  const fisLigadasPorCom = new Set();
+  for (const c of com) for (const id of c.ligadas || []) if (idsFis.has(String(id))) fisLigadasPorCom.add(String(id));
+  const semLeituraDoFisico = !fisicas;
+  const comercialSemFisica = com.filter((c) => (semLeituraDoFisico ? !(c.ligadas || []).length : !ligadaA(c, idsFis) && !fis.some((f) => (f.ligadas || []).map(String).includes(String(c.id)))));
+  const fisicaSemComercial = fis.filter((f) => !fisLigadasPorCom.has(String(f.id)) && !ligadaA(f, idsCom));
+  return { comercialSemFisica, fisicaSemComercial, inconsistente: comercialSemFisica.length > 0 };
+}
+
+module.exports = { TIPO_MEDICAO, TIPO_TERCEIRIZACAO, TIPO_DEMANDA, compararComercialComFisico, PRAZO_REPLANEJAMENTO_DIAS_UTEIS, tarefasDoTipo, compararFisicoComFinanceiro, somarDiasUteis, prazoDoReplanejamento };
