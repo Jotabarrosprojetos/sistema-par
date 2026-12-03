@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { carimboEmissao } from '../utils/carimbo'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { esc } from '../utils/escapeHtml'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
@@ -17,7 +18,7 @@ const parseBR = (v) => parseDinheiro(v)
 function gerarPDFBaseline(b, nomeProjeto) {
   const linhas = (arr, fn) => arr.map(fn).join('')
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-  <title>Baseline ${esc(b.versaoLabel)}</title>
+  <title>Baseline ${esc(b.versaoLabel)} ${carimboEmissao().titulo}</title>
   <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body { font-family: Arial, sans-serif; font-size: 12px; color: #1E1B2B; padding: 32px; }
     h1 { font-size: 18px; margin-bottom: 4px; }

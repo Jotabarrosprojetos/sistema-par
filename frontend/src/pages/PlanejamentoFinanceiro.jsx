@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { useParams, useNavigate } from "react-router-dom"
@@ -813,7 +814,7 @@ export default function PlanejamentoFinanceiro() {
 
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Medições')
-    XLSX.writeFile(wb, `Rel_Medicoes_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`)
+    XLSX.writeFile(wb, `Rel_Medicoes_${carimboEmissao().arquivo}.xlsx`)
   }
 
   function exportarRelMedPDF(lista, maxMed, setor, statusMedFn, badgeMed, fmtFn) {
@@ -852,7 +853,7 @@ export default function PlanejamentoFinanceiro() {
         return `<td style="${tdStyle}">${isStatus&&bc?`<span style="${bc}">${esc(c)}</span>`:esc(c)}</td>`
       }).join('')}</tr>`
     }).join('')
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rel. Medições</title>
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rel. Medições ${carimboEmissao().titulo}</title>
     <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;margin:20px}table{border-collapse:collapse}@media print{.noprint{display:none}}</style></head><body>
     <div style="margin-bottom:12px">
       <strong style="font-size:14px">Relatório de Medições — ${esc(setor==='Todos'?'Todos os Setores':setor)}</strong><br>
@@ -990,7 +991,7 @@ export default function PlanejamentoFinanceiro() {
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Relatório PAR — ${esc(form.nomeProjeto || "")}</title>
+<title>Relatório PAR — ${esc(form.nomeProjeto || "")} ${carimboEmissao().titulo}</title>
 <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 24px; }

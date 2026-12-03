@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
@@ -132,7 +133,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Relatório PAR — ${esc(plano.Nome_Projeto || "")}</title>
+  <title>Relatório PAR — ${esc(plano.Nome_Projeto || "")} ${carimboEmissao().titulo}</title>
   <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 28px; }
@@ -553,7 +554,7 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
   const html = `<!DOCTYPE html>
   <html><head>
     <meta charset="utf-8"/>
-    <title>Relatório Consolidado — Planejamentos Aprovados</title>
+    <title>Relatório Consolidado — Planejamentos Aprovados ${carimboEmissao().titulo}</title>
     <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: Arial, sans-serif; color: #1E1B2B; background: #fff; padding: 32px; }

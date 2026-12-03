@@ -2,6 +2,8 @@ const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { COMISSAO_FIXA_PERC } = require('../utils/regrasAprovacao');
 const ExcelJS = require('exceljs');
+// Data e hora de Brasília no nome do arquivo baixado (um relatório não salva por cima do outro): 2026-12-03_00h45
+const carimboArquivo = () => { const [d, h] = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).split(' '); return `${d}_${h.slice(0, 2)}h${h.slice(3, 5)}`; };
 const PDFDocument = require('pdfkit');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -185,7 +187,7 @@ router.get('/planejamento/:idProjeto/excel', async (req, res, next) => {
 
     // ── Envia resposta ──
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="Planejamento_${plan.Nome_Projeto?.replace(/\s/g, '_')}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Planejamento_${plan.Nome_Projeto?.replace(/\s/g, '_')}_${carimboArquivo()}.xlsx"`);
 
     await wb.xlsx.write(res);
     res.end();
@@ -204,7 +206,7 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
 
     const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="Planejamento_${plan.Nome_Projeto?.replace(/\s/g, '_')}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Planejamento_${plan.Nome_Projeto?.replace(/\s/g, '_')}_${carimboArquivo()}.pdf"`);
     doc.pipe(res);
 
     // Cabeçalho na identidade da Jota Barros
@@ -439,7 +441,7 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
     const doc = new PDFDocument({ margin: 45, size: 'A4', layout: 'landscape', bufferPages: true });
     res.setHeader('Content-Type', 'application/pdf');
     const dataStr = new Date().toLocaleDateString('pt-BR');
-    res.setHeader('Content-Disposition', `attachment; filename="Auditoria_${dataStr.replace(/\//g, '-')}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Auditoria_${carimboArquivo()}.pdf"`);
     doc.pipe(res);
 
     // ── Cabeçalho na identidade da Jota Barros ──
@@ -578,7 +580,7 @@ router.get('/auditoria/excel', withTimeout(25000), async (req, res, next) => {
 
     const dateStr = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="Auditoria_${dateStr}.xlsx"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Auditoria_${carimboArquivo()}.xlsx"`);
     await wb.xlsx.write(res);
     res.end();
   } catch (err) {

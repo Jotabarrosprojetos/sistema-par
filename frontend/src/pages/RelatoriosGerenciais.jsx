@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
 import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'react-hot-toast'
@@ -18,7 +19,7 @@ const mL = (ym) => {
 function htmlBase(titulo, subtitulo, body) {
   const origem = window.location.origin
   const emissao = new Date().toLocaleString('pt-BR')
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${carimboEmissao().titulo}</title>
 <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
 body{font-size:11px;color:#1E1B2B;background:#fff}

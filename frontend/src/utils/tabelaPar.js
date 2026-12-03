@@ -108,7 +108,7 @@ export function neutralizarFormula(v) {
 const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** HTML do relatório para imprimir ou salvar em PDF, no padrão da identidade da Jota Barros (faixa índigo, Arial). */
-export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm }) {
+export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm, carimbo = '' }) {
   const { cabecalho, colunas, grupos, totais } = preparado
   const temSoma = (somas) => (somas || []).some((v) => v !== null && v !== undefined)
   const primeira = (somas) => (somas || []).findIndex((v) => v !== null && v !== undefined)
@@ -132,7 +132,7 @@ export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitid
   const total = grupos.reduce((s, g) => s + g.linhas.length, 0)
   const rodapeSoma = total > 1 && temSoma(totais) && primeira(totais) > 0 ? `<tfoot><tr>${celulasDeSoma(totais, 'Total geral')}</tr></tfoot>` : ''
   const sub = `${subtitulo || ''} · ${total} registros${agruparPor ? ` · agrupado por ${String(agruparPor).toLowerCase()}` : ''}`
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
     <table><thead>${cab}</thead><tbody>${corpo}</tbody>${rodapeSoma}</table>
     ${rodapeImpressao(titulo, emitidoEm)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`

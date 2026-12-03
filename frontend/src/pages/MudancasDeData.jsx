@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import TabelaPar, { ColunasPar } from '../components/tabelaPar/TabelaPar'
 import ExportarPar from '../components/tabelaPar/ExportarPar'
 import { useTabelaPar } from '../components/tabelaPar/useTabelaPar'
@@ -150,7 +151,7 @@ function gerarPDF({ titulo, subtitulo, cols, linhas, cartoes, regra, emitidoPor,
     return `<td style="${al}${c.bold ? ";font-weight:700" : ""}">${esc(v)}</td>`
   }).join("")}</tr>`).join("")
   const cards = cartoes.map((c) => `<div class="card"><div class="cl">${esc(c.t)}</div><div class="cv">${esc(c.v)}</div>${c.s ? `<div class="cs">${esc(c.s)}</div>` : ""}</div>`).join("")
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} - ${esc(emissao)}</title><style>
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${carimboEmissao(agora).titulo}</title><style>
 @page { size: A4 landscape; margin: 12mm 10mm 15mm 10mm;
   @bottom-left { content: "Par · Jota Barros Projetos · emitido em ${esc(emissao)}"; font: 7.5pt Arial, sans-serif; color: #66667A; }
   @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt Arial, sans-serif; color: #66667A; } }

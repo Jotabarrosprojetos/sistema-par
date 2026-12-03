@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx'
 import { toast } from 'react-hot-toast'
 import { prepararExportacao, neutralizarFormula, htmlRelatorio } from '../../utils/tabelaPar'
 import { BotaoPar, useTokens, COR } from './ui'
+import { carimboEmissao } from '../../utils/carimbo'
 
 /**
  * linhas: já filtradas e ordenadas. colunas: as visíveis. opcoesAgrupar: [{ rotulo: 'Cliente', get: (linha) => texto }].
@@ -14,10 +15,10 @@ export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opco
   const [pergunta, setPergunta] = useState(null) // 'excel' | 'pdf'
   const [agrupar, setAgrupar] = useState('')
 
-  const hoje = new Date().toLocaleDateString('pt-BR')
   const opc = opcoesAgrupar.find((o) => o.rotulo === agrupar)
 
   function exportar() {
+    const carimbo = carimboEmissao() // data e hora no nome do arquivo: um relatório não salva por cima do outro
     const preparado = prepararExportacao({ linhas, colunas, getGrupo: opc ? opc.get : null })
     if (pergunta === 'excel') {
       const aoa = [preparado.cabecalho]
@@ -38,11 +39,11 @@ export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opco
       ws['!freeze'] = { xSplit: 0, ySplit: 1 }
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, titulo.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '))
-      XLSX.writeFile(wb, `${nomeArquivo}_${hoje.replace(/\//g, '-')}.xlsx`)
+      XLSX.writeFile(wb, `${nomeArquivo}_${carimbo.arquivo}.xlsx`)
     } else {
       const w = window.open('', '_blank')
       if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-      w.document.write(htmlRelatorio({ titulo, subtitulo: descricaoFiltro, preparado, agruparPor: opc ? opc.rotulo : '', emitidoEm: hoje }))
+      w.document.write(htmlRelatorio({ titulo, subtitulo: descricaoFiltro, preparado, agruparPor: opc ? opc.rotulo : '', emitidoEm: carimbo.legivel, carimbo: carimbo.titulo }))
       w.document.close()
     }
     setPergunta(null)
