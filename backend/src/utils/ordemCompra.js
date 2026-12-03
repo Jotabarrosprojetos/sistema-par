@@ -7,4 +7,21 @@ function resumoDaOC(porOC, oc) {
   const total = Number(x.total) || 0; const pago = Number(x.pago) || 0;
   return { encontrada: true, oc: id, total, pago, aPagar: Math.max(0, Math.round((total - pago) * 100) / 100), situacao: x.situacao || '', fornecedor: x.fornecedor || '' };
 }
-module.exports = { resumoDaOC };
+/**
+ * O PO só consulta ordem de compra que já está gravada num plano de projeto do setor dele (idsVisiveis = Set de projetos; null = sem restrição).
+ * Sem isso ele varreria os números sequenciais e leria valores de outros setores.
+ */
+function ordemCompraPermitida(planos, idsVisiveis, oc) {
+  if (!idsVisiveis) return true;
+  const id = String(oc == null ? '' : oc).trim();
+  if (!id) return false;
+  for (const p of planos || []) {
+    if (!idsVisiveis.has(p.ID_Projeto)) continue;
+    let d = {};
+    try { d = typeof p.Dados_JSON === 'string' ? JSON.parse(p.Dados_JSON || '{}') : (p.Dados_JSON || {}); } catch { d = {}; }
+    if ((d.terceirizados || []).some((t) => String(t && t.ordemCompra != null ? t.ordemCompra : '').trim() === id)) return true;
+  }
+  return false;
+}
+
+module.exports = { resumoDaOC, ordemCompraPermitida };

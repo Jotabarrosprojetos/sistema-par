@@ -1,6 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
-const { resumoDaOC } = require('../utils/ordemCompra');
+const { resumoDaOC, ordemCompraPermitida } = require('../utils/ordemCompra');
 const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
@@ -184,7 +184,14 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
 
 // GET /api/terceirizados/oc/:oc — quanto já foi pago numa ordem de compra do OPP (só leitura; o PO digita a OC no item do plano)
 router.get('/oc/:oc', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
-  try { res.json(resumoDaOC(await mapaOrdensCompra(), req.params.oc)); } catch (err) { next(err); }
+  try {
+    // PO: só a ordem de compra que já está num plano de projeto do setor dele (senão varreria as OCs de outros setores)
+    const idsVis = idsProjetosVisiveis(req.user, await db.readSheet('Projetos_Contratos'));
+    if (idsVis && !ordemCompraPermitida(await db.readSheet('Planejamentos'), idsVis, req.params.oc)) {
+      return res.json({ encontrada: false, oc: String(req.params.oc || '').trim(), semAcesso: true });
+    }
+    res.json(resumoDaOC(await mapaOrdensCompra(), req.params.oc));
+  } catch (err) { next(err); }
 });
 
 // GET /api/terceirizados/:id

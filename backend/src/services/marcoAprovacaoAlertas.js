@@ -50,19 +50,20 @@ async function alertasMedicaoSemAprovacao({ db, lerTarefa, projects, activeIndex
     const lista = medicoes.filter((m) => m.ID_Projeto === proj.ID_Projeto && m.ID_Tarefa_ClickUp && String(m.Data_Previsao || '').slice(0, 10) && String(m.Data_Previsao).slice(0, 10) <= limite
       && ['', 'pendente'].includes(String(m.Status_Financeiro || '').trim().toLowerCase()) && !m.Nr_NF && !m.Data_Recebimento);
     const emRisco = [];
+    let incompleto = false; // leitura que falhou ou foi cortada pelo limite: não dá para dizer que o risco acabou
     for (const m of lista) {
-      if (lidas >= MAX_MEDICOES) break;
+      if (lidas >= MAX_MEDICOES) { incompleto = true; break; }
       lidas += 1;
       try {
         const abertas = await aprovacoesAbertas({ idTarefa: m.ID_Tarefa_ClickUp, lerTarefa });
         if (abertas.length) emRisco.push({ medicao: m, abertas });
-      } catch (e) { console.error(`[Alertas] Medição ${m.ID_Tarefa_ClickUp}:`, e.message); }
+      } catch (e) { incompleto = true; console.error(`[Alertas] Medição ${m.ID_Tarefa_ClickUp}:`, e.message); }
     }
-    porProjeto.set(proj.ID_Projeto, { proj, emRisco });
+    porProjeto.set(proj.ID_Projeto, { proj, emRisco, incompleto });
   }
-  for (const { proj, emRisco } of porProjeto.values()) {
+  for (const { proj, emRisco, incompleto } of porProjeto.values()) {
     const ativo = activeIndex[`${T_MARCO}|${proj.ID_Projeto}`];
-    if (!emRisco.length) { if (ativo) toResolveIds.add(ativo.ID); continue; }
+    if (!emRisco.length) { if (ativo && !incompleto) toResolveIds.add(ativo.ID); continue; }
     if (ativo) continue;
     const partes = emRisco.slice(0, 3).map(({ medicao, abertas }) => `"${medicao.Etapa || medicao.ID_Tarefa_ClickUp}" (prevista para ${dataBR(String(medicao.Data_Previsao).slice(0, 10))}) espera pela aprovação ${abertas.map((a) => `"${a.nome}"`).join(', ')}`);
     toCreate.push({

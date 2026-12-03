@@ -46,3 +46,18 @@ test('projeto concluído ou arquivado não é lido; erro do ClickUp numa mediç�
   const r = await M.alertasMedicaoSemAprovacao({ db: banco([med()]), lerTarefa: async () => { throw new Error('ClickUp fora do ar'); }, projects: [PROJ], activeIndex: {}, hoje: '2026-12-04' });
   assert.equal(r.toCreate.length, 0);
 });
+
+test('erro do ClickUp numa medição não resolve o alerta já aberto (nem recria na rodada seguinte)', async () => {
+  const ativo = { 'MEDICAO_SEM_APROVACAO|P1': { ID: 'a1' } };
+  const r = await M.alertasMedicaoSemAprovacao({ db: banco([med()]), lerTarefa: async () => { throw new Error('ClickUp fora do ar'); }, projects: [PROJ], activeIndex: ativo, hoje: '2026-12-04' });
+  assert.equal(r.toResolveIds.size, 0);
+  assert.equal(r.toCreate.length, 0);
+});
+
+test('limite de 40 medições por rodada: o projeto cortado não resolve o alerta aberto', async () => {
+  const muitas = Array.from({ length: 41 }, (_, i) => med({ ID_Medicao: 'm' + i, ID_Projeto: i < 40 ? 'P0' : 'P1', ID_Tarefa_ClickUp: i < 40 ? 'T-NADA' + i : 'T-MED' }));
+  const projetos = [{ ...PROJ, ID_Projeto: 'P0' }, PROJ];
+  const ts = { ...tarefas('concluído') };
+  const r = await M.alertasMedicaoSemAprovacao({ db: banco(muitas), lerTarefa: async (id) => ts[id] || { id, custom_item_id: 1006, dependencies: [] }, projects: projetos, activeIndex: { 'MEDICAO_SEM_APROVACAO|P1': { ID: 'a1' } }, hoje: '2026-12-04' });
+  assert.equal(r.toResolveIds.size, 0, 'P1 não foi lido: o alerta continua');
+});
