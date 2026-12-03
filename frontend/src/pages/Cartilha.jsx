@@ -35,7 +35,7 @@ export default function Cartilha() {
           <span style={{ display: 'inline-block', background: '#F5B800', color: '#2A1C47', fontWeight: 700, fontSize: 11, padding: '3px 10px', borderRadius: 20, marginBottom: 8 }}>PAR 2.0 · {cartilhas.versao}</span>
           <h1 style={{ margin: '0 0 2px', fontSize: 28, fontWeight: 800, lineHeight: 1.1 }}>{c.titulo}</h1>
           <div style={{ opacity: 0.9, marginBottom: 12 }}>{c.sub}</div>
-          <div style={{ background: '#fff', color: '#2A1C47', borderRadius: 14, padding: '10px 14px', fontSize: 14 }}><b style={{ color: '#5B4B8A' }}>Jota:</b> {c.jota}</div>
+          <div style={{ background: '#fff', color: '#2A1C47', borderRadius: 14, padding: '10px 14px', fontSize: 14 }}>{c.jota}</div>
           <a href={`${BASE}Cartilha-Par-2.0-${c.nome}.pdf`} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 12, color: '#fff', fontSize: 13, textDecoration: 'underline' }}>Baixar em PDF para imprimir</a>
         </div>
       </div>
