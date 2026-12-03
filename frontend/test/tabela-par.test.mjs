@@ -100,3 +100,8 @@ test('PDF sem coluna de soma continua como antes; documento com DOCTYPE e fonte 
   assert.doesNotMatch(html, /<tfoot>/)
   assert.match(html, /table,th,td\{font-family:Arial,Helvetica,sans-serif;font-size:9px\}/)
 })
+
+test('impressão: cores de fundo saem no PDF salvo (print-color-adjust exact)', () => {
+  const html = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: prepararExportacao({ linhas: L, colunas, getGrupo: null }), agruparPor: '', emitidoEm: 'x' })
+  assert.match(html, /print-color-adjust:exact/)
+})
