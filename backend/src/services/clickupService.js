@@ -766,6 +766,8 @@ async function syncProjectStatuses(tasks, projetos, lists = []) {
         Atualizado_Em: new Date().toISOString(),
       });
       if (mudouStatus) console.log(`[ClickUp] Projeto "${project.Nome}" status → ${novoStatus}`);
+      // Guarda quando o projeto foi encerrado (Concluído/Arquivado) ou voltou a andar; falha aqui nunca derruba a sincronização.
+      if (mudouStatus) { try { await require('./fisicoFinanceiroService').registrarEncerramento({ db, projeto: project, novoStatus }); } catch (e) { console.error('[ClickUp] Marca de encerramento:', e.message); } }
       if (mudouCliente) console.log(`[ClickUp] Projeto "${project.Nome}" cliente → ${novoCliente}`);
       if (mudouResponsavel) console.log(`[ClickUp] Projeto "${project.Nome}" responsável → ${novoResponsavel || '(sem)'}`);
     }

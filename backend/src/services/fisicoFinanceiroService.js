@@ -66,4 +66,22 @@ async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = n
   return { ...base, semListaNoClickUp: false, ...r, alertar: regraVale && r.inconsistente };
 }
 
-module.exports = { LINHA_DE_CORTE, dataDoPlanejamento, tarefaSimples, medicaoTemMovimento, linhaDaMedicao, verificarMedicoesDoProjeto };
+/**
+ * Guarda em Configuracoes (sem coluna nova) quando o projeto foi encerrado: chave PROJETO_ENCERRADO|<projeto>, valor 'AAAA-MM-DD|Status'.
+ * Quando o projeto volta a andar, o valor é esvaziado. Quem muda o status é a sincronização com o ClickUp.
+ */
+async function registrarEncerramento({ db, projeto, novoStatus, agora = new Date() }) {
+  const { projetoEncerrado } = require('../utils/fisicoFinanceiro');
+  const chave = `PROJETO_ENCERRADO|${projeto.ID_Projeto}`;
+  const encerrou = projetoEncerrado({ Status: novoStatus });
+  const marca = (await db.readSheet('Configuracoes')).find((c) => c.Chave === chave);
+  if (encerrou) {
+    const linha = { Chave: chave, Valor: `${agora.toISOString().slice(0, 10)}|${novoStatus}`, Descricao: `Projeto ${projeto.Nome || ''} encerrado (status ${novoStatus}); detectado na sincronização com o ClickUp.` };
+    if (marca) await db.updateRowById('Configuracoes', 'Chave', chave, { ...marca, ...linha }); else await db.insertRow('Configuracoes', linha);
+  } else if (marca && marca.Valor) {
+    await db.updateRowById('Configuracoes', 'Chave', chave, { ...marca, Valor: '' });
+  }
+}
+
+module.exports = {
+  registrarEncerramento, LINHA_DE_CORTE, dataDoPlanejamento, tarefaSimples, medicaoTemMovimento, linhaDaMedicao, verificarMedicoesDoProjeto };

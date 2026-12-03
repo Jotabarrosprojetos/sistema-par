@@ -49,6 +49,8 @@ async function verificarItensDoPlano({ db, lerTarefas, idProjeto, soSeRegraVale 
   const regraVale = !!planejadoEm && planejadoEm >= LINHA_DE_CORTE;
   const base = { encontrado: true, setor: projeto.Setor || '', leituraEm: agora.toISOString(), planejadoEm, regraVale };
   if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, ...VAZIO };
+  // Projeto concluído ou arquivado não é lido no ClickUp: sem conferência e sem alerta (os alertas abertos se resolvem sozinhos).
+  if (F.projetoEncerrado(projeto)) return { ...base, semListaNoClickUp: false, ...VAZIO, naoLido: true, encerrado: true };
   if (soSeRegraVale && !regraVale) return { ...base, semListaNoClickUp: false, ...VAZIO, naoLido: true };
 
   const tarefas = (await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples);
@@ -67,6 +69,7 @@ async function tarefasDoFisico({ db, lerTarefas, idProjeto, tipo }) {
   const projeto = (await db.readSheet('Projetos_Contratos')).find((p) => p.ID_Projeto === idProjeto);
   if (!projeto) return { encontrado: false };
   if (!projeto.ID_ClickUp) return { encontrado: true, semListaNoClickUp: true, tarefas: [] };
+  if (F.projetoEncerrado(projeto)) return { encontrado: true, semListaNoClickUp: false, encerrado: true, setor: projeto.Setor || '', tarefas: [] };
   const tarefas = F.tarefasDoTipo((await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples), tipo)
     .map((t) => ({ id: t.id, nome: t.nome, data: t.data, status: t.status }));
   return { encontrado: true, semListaNoClickUp: false, setor: projeto.Setor || '', tarefas };

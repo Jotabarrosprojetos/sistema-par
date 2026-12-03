@@ -100,3 +100,44 @@ test('tarefasDoFisico no tipo Medição lista só medição', async () => {
   const r = await T.tarefasDoFisico({ idProjeto: 'P1', tipo: 1006, db: banco([]), lerTarefas: async () => [med('m1'), fis('t1'), med('m2', { parent: 'm1' })] });
   assert.deepEqual(r.tarefas.map((t) => t.id), ['m1']);
 });
+
+// ── Projeto concluído ou arquivado não é lido no ClickUp (decisão do Beto, 03/12/2026) ──
+const bancoCom = (status, planos) => ({ readSheet: async (n) => ({ Projetos_Contratos: [{ ...PROJ, Status: status }], Planejamentos: planos }[n] || []) });
+
+test('projeto Concluído ou Arquivado: nem lê o ClickUp, nem alerta; voltou a Em Andamento, volta a conferir', async () => {
+  for (const st of ['Concluído', 'Concluido', 'Arquivado']) {
+    let leu = false;
+    const r = await T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', db: bancoCom(st, [plano([])]), lerTarefas: async () => { leu = true; return [fis('f9')]; } });
+    assert.equal(leu, false, st);
+    assert.equal(r.encerrado, true);
+    assert.equal(r.alertar, false);
+    const m = await T.verificarMedicoesDoPlano({ idProjeto: 'P1', db: bancoCom(st, [plano([])]), lerTarefas: async () => { leu = true; return []; } });
+    assert.equal(m.encerrado, true);
+    const l = await T.tarefasDoFisico({ idProjeto: 'P1', tipo: 1017, db: bancoCom(st, []), lerTarefas: async () => { leu = true; return []; } });
+    assert.deepEqual(l.tarefas, []);
+    assert.equal(leu, false);
+  }
+  const volta = await T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', db: bancoCom('Em Andamento', [plano([{ servico: 'A', idTarefa: 'f1' }])]), lerTarefas: async () => [fis('f1'), fis('f2')] });
+  assert.equal(volta.encerrado, undefined);
+  assert.equal(volta.inconsistente, true);
+});
+
+test('comercial concluída ou arquivada fica fora da conferência', () => {
+  const F2 = require('../src/utils/fisicoFinanceiro');
+  const c = (id, status) => ({ id, tipo: 1010, ligadas: [], status });
+  const r = F2.compararComercialComFisico({ comerciais: [c('a', 'Concluído'), c('b', 'arquivada'), c('c', 'em andamento')] });
+  assert.deepEqual(r.comercialSemFisica.map((t) => t.id), ['c']);
+});
+
+test('registrarEncerramento: grava a data e o status ao encerrar e esvazia ao voltar, sem coluna nova', async () => {
+  const S = require('../src/services/fisicoFinanceiroService');
+  const linhas = [];
+  const db = { readSheet: async () => linhas, insertRow: async (n, l) => { linhas.push(l); }, updateRowById: async (n, campo, v, l) => { const i = linhas.findIndex((x) => x.Chave === v); linhas[i] = l; } };
+  await S.registrarEncerramento({ db, projeto: { ID_Projeto: 'P1', Nome: 'X' }, novoStatus: 'Arquivado', agora: new Date('2026-12-03T12:00:00Z') });
+  assert.equal(linhas[0].Chave, 'PROJETO_ENCERRADO|P1');
+  assert.equal(linhas[0].Valor, '2026-12-03|Arquivado');
+  await S.registrarEncerramento({ db, projeto: { ID_Projeto: 'P1', Nome: 'X' }, novoStatus: 'Em Andamento' });
+  assert.equal(linhas[0].Valor, '');
+  await S.registrarEncerramento({ db, projeto: { ID_Projeto: 'P2' }, novoStatus: 'Em Andamento' });
+  assert.equal(linhas.length, 1, 'projeto que nunca foi encerrado não ganha marca');
+});
