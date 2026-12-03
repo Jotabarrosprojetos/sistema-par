@@ -37,4 +37,24 @@ router.get('/:idProjeto/terceirizados', authorize(...PERFIS), async (req, res, n
   } catch (err) { next(err); }
 });
 
+// GET /api/fisico-financeiro/:idProjeto/medicoes-do-fisico — tarefas de Medição do físico, para o PO ligar cada etapa do cronograma à sua tarefa
+router.get('/:idProjeto/medicoes-do-fisico', authorize(...PERFIS), async (req, res, next) => {
+  try {
+    if (!(await projetoLiberado(req, res))) return;
+    const { getTasks } = require('../services/clickupService');
+    const { tarefasDoFisico } = require('../services/fisicoFinanceiroTerceirizados');
+    res.json(await tarefasDoFisico({ db, lerTarefas: getTasks, idProjeto: req.params.idProjeto, tipo: F.TIPO_MEDICAO }));
+  } catch (err) { next(err); }
+});
+
+// GET /api/fisico-financeiro/:idProjeto/medicoes — o cronograma de medições do plano bate com as tarefas de Medição do físico?
+router.get('/:idProjeto/medicoes', authorize(...PERFIS), async (req, res, next) => {
+  try {
+    if (!(await projetoLiberado(req, res))) return;
+    const { getTasks } = require('../services/clickupService');
+    const { verificarMedicoesDoPlano } = require('../services/fisicoFinanceiroTerceirizados');
+    res.json(await verificarMedicoesDoPlano({ db, lerTarefas: getTasks, idProjeto: req.params.idProjeto }));
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

@@ -4,7 +4,6 @@ import { toast } from 'react-hot-toast'
 import { ArrowPathIcon, ChartBarIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import * as XLSX from 'xlsx'
 import api from '../utils/api'
-import { useAuth } from '../contexts/AuthContext'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui'
@@ -36,28 +35,16 @@ function FaixaFisicoFinanceiro({ fisico }) {
   return (
     <div role="status" style={{ background: vermelha ? '#F8E5E6' : '#F1EFF6', border: `1.5px solid ${vermelha ? '#A4262C' : '#BFBFBF'}`, color: vermelha ? '#A4262C' : '#2A1C47', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 13, lineHeight: 1.5 }}>
       <strong>{vermelha ? 'O financeiro deste projeto não bate com o planejamento físico.' : 'Este projeto é anterior a 02/12/2026: a conferência com o físico é só informação (auditoria).'}</strong>
-      {fisico.novas.length > 0 && <div>Tarefa(s) de medição nova(s) no ClickUp, sem medição no financeiro: {nomes(fisico.novas, t => t.nome)}.</div>}
-      {fisico.excluidas.length > 0 && <div>Medição(ões) no financeiro sem tarefa de medição no ClickUp: {nomes(fisico.excluidas, l => l.nome || l.id)}.</div>}
+      {fisico.novas.length > 0 && <div>Tarefa(s) de medição nova(s) no ClickUp, sem etapa no plano financeiro: {nomes(fisico.novas, t => t.nome)}.</div>}
+      {fisico.excluidas.length > 0 && <div>Etapa(s) de medição do plano financeiro sem tarefa de medição no ClickUp: {nomes(fisico.excluidas, l => l.nome || l.id)}.</div>}
       {vermelha && <div>O PO tem até 3 dias úteis para replanejar. Depois disso o aviso sobe para a Diretoria.</div>}
     </div>
   )
 }
 
-// Texto da confirmação do botão "Trazer medições do físico" (a prévia vem do servidor, sem gravar nada).
-function textoDaPrevia(p) {
-  const nomes = (l) => l.slice(0, 6).map(x => `- ${x.nome}`).join('\n') + (l.length > 6 ? `\n- e mais ${l.length - 6}` : '')
-  const partes = []
-  if (p.vincular.length) partes.push(`Ligar ${p.vincular.length} medição(ões) que já existem à tarefa do ClickUp (valores, NF e datas não mudam):\n${nomes(p.vincular)}`)
-  if (p.criar.length) partes.push(`Criar ${p.criar.length} medição(ões) nova(s), com valor zerado para o Financeiro preencher:\n${nomes(p.criar)}`)
-  if (!p.regraVale) partes.push('Este projeto é anterior a 02/12/2026: só liga medições que já existem, não cria linha nova.')
-  return `${partes.join('\n\n')}\n\nConfirma?`
-}
-
 export default function Medicoes() {
   // Cores e peças do padrão do Par (identidade da Jota Barros), as mesmas das outras listas.
   const tk = useTokens()
-  const { user } = useAuth()
-  const podeLigarAoFisico = ['Financeiro', 'Diretoria'].includes(user?.perfil)
   const T = { card: tk.card, cardAlt: tk.cabecalho, border: tk.borda, text1: tk.texto, text2: tk.cinza, inputBg: tk.fundo }
   const inp = { padding: '9px 12px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
   const btn = { padding: '8px 14px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text1, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }
@@ -75,8 +62,6 @@ export default function Medicoes() {
   const [incluirRecebidos, setIncluirRecebidos] = useState(false)
   // Confere as medições do projeto escolhido contra as tarefas de Medição do ClickUp (só lê e avisa).
   const [fisico, setFisico] = useState(null)
-  const [fisicoVersao, setFisicoVersao] = useState(0)
-  const [trazendo, setTrazendo] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -94,25 +79,9 @@ export default function Medicoes() {
     setFisico(null)
     if (!filtroProjeto) return undefined
     let vivo = true
-    api.get(`/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/fisico-financeiro`).then(r => { if (vivo) setFisico(r.data) }).catch(() => {})
+    api.get(`/fisico-financeiro/${encodeURIComponent(filtroProjeto)}/medicoes`).then(r => { if (vivo) setFisico(r.data) }).catch(() => {})
     return () => { vivo = false }
-  }, [filtroProjeto, fisicoVersao])
-
-  async function trazerDoFisico() {
-    if (!filtroProjeto || trazendo) return
-    setTrazendo(true)
-    try {
-      const url = `/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/trazer-do-fisico`
-      const { data: previa } = await api.get(`${url}/previa`)
-      if (!previa.vincular.length) { toast('Nenhuma medição para ligar: não achei medição de mesmo nome que a tarefa do físico.'); return }
-      if (!window.confirm(textoDaPrevia(previa))) return
-      const { data } = await api.post(url, { confirmar: true })
-      toast.success(`${data.vinculadas} medição(ões) ligada(s) ao físico.`)
-      await load()
-      setFisicoVersao(v => v + 1)
-    } catch (e) { toast.error(e.response?.data?.error || 'Não foi possível trazer as medições do físico.') }
-    finally { setTrazendo(false) }
-  }
+  }, [filtroProjeto])
 
   const projetoMap = useMemo(() => Object.fromEntries(projetos.map(p => [p.ID_Projeto, p])), [projetos])
   const setorDe = (m) => m.setor || projetoMap[m.ID_Projeto]?.Setor || ''
@@ -248,11 +217,6 @@ export default function Medicoes() {
       </div>
       {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.alertar || (fisico.inconsistente && !fisico.regraVale)) && (
         <FaixaFisicoFinanceiro fisico={fisico} />
-      )}
-      {podeLigarAoFisico && fisico && fisico.encontrado && !fisico.semListaNoClickUp && fisico.semVinculo.length > 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <button style={btn} onClick={trazerDoFisico} disabled={trazendo} title="Liga as medições que já existem à tarefa de Medição do ClickUp, pelo nome. Mostra o que vai acontecer antes de gravar; não muda valor, NF nem data.">{trazendo ? 'Conferindo...' : 'Ligar medições ao físico'}</button>
-        </div>
       )}
       {(de || ate) && (
         <div style={{ fontSize: 12, color: T.text2, marginBottom: 10 }}>

@@ -86,6 +86,8 @@ const MATRIZ = [
   ['medições: prévia de trazer do físico (só lê)', 'GET', '/api/medicoes/projeto/x/trazer-do-fisico/previa', ['Diretoria', 'Financeiro']],
   ['medições: trazer do físico (grava)', 'POST', '/api/medicoes/projeto/x/trazer-do-fisico', ['Diretoria', 'Financeiro']],
   ['físico x plano: terceirizações do físico (só lê)', 'GET', '/api/fisico-financeiro/x/terceirizacoes', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
+  ['físico x plano: medições do físico (só lê)', 'GET', '/api/fisico-financeiro/x/medicoes-do-fisico', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
+  ['físico x plano: conferir medições (só lê)', 'GET', '/api/fisico-financeiro/x/medicoes', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
   ['físico x plano: conferir terceirizados (só lê)', 'GET', '/api/fisico-financeiro/x/terceirizados', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
   ['medições: conferir com o físico (só lê)', 'GET', '/api/medicoes/projeto/x/fisico-financeiro', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
   ['OPP: vincular O.S.', 'POST', '/api/opp/vincular-os', ['Diretoria', 'Financeiro', 'Coordenador']],

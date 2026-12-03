@@ -436,6 +436,23 @@ export default function PlanejamentoFinanceiro() {
     setForm(prev => ({ ...prev, terceirizados: [...(prev.terceirizados || []), ...novas.map(t => ({ servico: t.nome, idTarefa: t.id, vinculo: '', valorRef: '', custo: '' }))] }))
     toast.success(`${novas.length} terceirização(ões) do físico trazida(s) para o plano.`)
   }
+  // Medições do planejamento físico (ClickUp, tipo Medição): cada etapa do cronograma se liga a uma delas.
+  const [fisicoMed, setFisicoMed] = useState([])
+  useEffect(() => {
+    setFisicoMed([])
+    if (!projetoId) return undefined
+    let vivo = true
+    api.get(`/fisico-financeiro/${encodeURIComponent(projetoId)}/medicoes-do-fisico`).then(r => { if (vivo) setFisicoMed(r.data?.tarefas || []) }).catch(() => {})
+    return () => { vivo = false }
+  }, [projetoId])
+  // Traz para o cronograma as medições do físico que ainda não têm etapa (nome, data e tarefa; valor e % o Financeiro preenche).
+  const trazerMedDoFisico = () => {
+    const ligadas = new Set((form.medicoes || []).map(m => m.idTarefa).filter(Boolean))
+    const novas = fisicoMed.filter(t => !ligadas.has(t.id))
+    if (!novas.length) { toast('Todas as medições do físico já estão no cronograma.'); return }
+    setForm(prev => ({ ...prev, medicoes: [...(prev.medicoes || []), ...novas.map(t => ({ etapa: t.nome, percentual: '', valor: '', dataPrevisao: t.data || '', idTarefa: t.id }))] }))
+    toast.success(`${novas.length} medição(ões) do físico trazida(s) para o cronograma.`)
+  }
   const addRow = (key, obj) => setForm(prev => ({ ...prev, [key]: [...(prev[key] || []), obj] }))
   const delRow = (key, i) => setForm(prev => ({ ...prev, [key]: prev[key].filter((_, idx) => idx !== i) }))
   const editRow = (key, i, k2, v) => setForm(prev => {
@@ -680,8 +697,10 @@ export default function PlanejamentoFinanceiro() {
       const { lancamentos, centroCustoEncontrado } = r.data
       if (!centroCustoEncontrado) return toast.error(`Centro de custo "${cc}" não encontrado no OPP.`)
       if (!lancamentos?.length) return toast("Nenhuma despesa encontrada para este centro de custo.")
+      const idsAntigos = new Map((form.terceirizados || []).filter(t => t.idTarefa).map(t => [String(t.servico || '').trim().toLowerCase(), t.idTarefa]))
       const terceirizados = lancamentos.map(l => ({
         servico: l.descricao || l.fornecedor || "",
+        ...(idsAntigos.get(String(l.descricao || l.fornecedor || '').trim().toLowerCase()) ? { idTarefa: idsAntigos.get(String(l.descricao || l.fornecedor || '').trim().toLowerCase()) } : {}),
         vinculo: "",
         valorRef: l.valor ? l.valor.toFixed(2).replace(".", ",") : "",
         custo: l.valor ? l.valor.toFixed(2).replace(".", ",") : "",
@@ -1596,6 +1615,13 @@ export default function PlanejamentoFinanceiro() {
                     {isEditing
                       ? <input value={m.etapa || ""} onChange={e => editRow("medicoes", i, "etapa", e.target.value)} style={INPUT} placeholder="ex: Medição 1 - Levantamento" autoFocus />
                       : <div style={CELL}>{m.etapa || <span style={{ color: "#CBD5E1" }}>—</span>}</div>}
+                    {isEditing && fisicoMed.length > 0 && (
+                      <select value={m.idTarefa || ""} onChange={e => editRow("medicoes", i, "idTarefa", e.target.value)} style={{ ...INPUT, marginTop: 4, fontSize: 12 }} title="Tarefa de Medição do planejamento físico (ClickUp)">
+                        <option value="">Tarefa no físico: nenhuma</option>
+                        {fisicoMed.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                        {m.idTarefa && !fisicoMed.some(f => f.id === m.idTarefa) && <option value={m.idTarefa}>Tarefa que saiu do físico ({m.idTarefa})</option>}
+                      </select>
+                    )}
                   </Field>
                   <Field label={i === 0 ? "Valor (R$)" : ""}>
                     {isEditing
@@ -1651,6 +1677,11 @@ export default function PlanejamentoFinanceiro() {
               <button onClick={() => { addRow("medicoes", { etapa: "", percentual: "", valor: "", dataPrevisao: "" }); setEditingMedicao(form.medicoes.length) }} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #C7D2FE", background: "#EEF2FF", color: "#4338CA", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
                 <Plus size={14} /> Adicionar Etapa
               </button>
+              {fisicoMed.length > 0 && (
+                <button onClick={trazerMedDoFisico} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px solid #5B4B8A", background: "#F1EFF6", color: "#2A1C47", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 8 }}>
+                  Trazer medições do físico ({fisicoMed.length})
+                </button>
+              )}
             </div>
           </Section>
 

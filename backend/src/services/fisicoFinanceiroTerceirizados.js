@@ -1,10 +1,11 @@
 /**
- * Terceirizações do planejamento físico (ClickUp, tipo 1017) contra os terceirizados planejados no plano financeiro do Par.
- * Mesma regra das medições (Beto, 02/12/2026): só tarefa nova ou excluída deixa o projeto inconsistente; mudar fornecedor, valor
- * ou OC não conta; só lê e avisa.
+ * Planejamento físico (ClickUp) contra o plano financeiro do Par, para terceirizações (tipo 1017) e medições (tipo 1006).
+ * Mesma regra nos dois (Beto, 02/12/2026): só tarefa nova ou excluída deixa o projeto inconsistente; mudar fornecedor, valor
+ * ou OC não conta; só mudar a data é normal (vai para a lista de mudança de data); só lê e avisa.
  *
- * Os terceirizados planejados ficam dentro do plano (Planejamentos.Dados_JSON.terceirizados) e cada item guarda a tarefa do físico
- * em `idTarefa` (campo dentro do JSON: não há coluna nova). Item sem `idTarefa` (plano antigo) não prova nada: vai para "sem vínculo".
+ * Terceirizados e medições planejados ficam dentro do plano (Planejamentos.Dados_JSON.terceirizados e .medicoes) e cada item guarda
+ * a tarefa do físico em `idTarefa` (campo dentro do JSON: não há coluna nova). Item sem `idTarefa` (plano antigo) não prova nada:
+ * vai para "sem vínculo".
  *
  * ATENÇÃO: a tarefa COMERCIAL do terceirizado (pasta Terceirizados do espaço Gestão, tipo Demanda) é outra coisa e não entra aqui.
  * Terceirização do físico ainda sem tarefa comercial é só um serviço ainda não solicitado, e não um erro
@@ -20,21 +21,26 @@ function planoAprovadoMaisRecente(planos) {
   return aprovados.length ? aprovados[aprovados.length - 1] : null;
 }
 
-function terceirizadosDoPlano(plano) {
+/** Itens de uma lista do plano ('terceirizados' ou 'medicoes'), tolerando Dados_JSON quebrado ou ausente. */
+function itensDoPlano(plano, chave) {
   if (!plano) return [];
   let dados = {};
   try { dados = JSON.parse(plano.Dados_JSON || '{}'); } catch { dados = {}; }
-  return Array.isArray(dados.terceirizados) ? dados.terceirizados : [];
+  return Array.isArray(dados[chave]) ? dados[chave] : [];
 }
+const terceirizadosDoPlano = (plano) => itensDoPlano(plano, 'terceirizados');
+const medicoesDoPlano = (plano) => itensDoPlano(plano, 'medicoes');
 
 function linhaDoItem(item, i) {
   return { id: `item-${i + 1}`, idTarefa: item.idTarefa ? String(item.idTarefa) : '', nome: item.servico || item.descricao || item.nome || '', data: '', comMovimento: false };
 }
+function linhaDaMedicaoDoPlano(item, i) {
+  return { id: `item-${i + 1}`, idTarefa: item.idTarefa ? String(item.idTarefa) : '', nome: item.etapa || item.nome || '', data: item.dataPrevisao || item.data_previsao || '', comMovimento: false };
+}
 
-/**
- * @param {{ db: {readSheet: Function}, lerTarefas: (listaId: string) => Promise<object[]>, idProjeto: string, soSeRegraVale?: boolean }} p
- */
-async function verificarTerceirizadosDoProjeto({ db, lerTarefas, idProjeto, soSeRegraVale = false, agora = new Date() }) {
+const VAZIO = { inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [] };
+
+async function verificarItensDoPlano({ db, lerTarefas, idProjeto, soSeRegraVale = false, agora = new Date(), chave, tipo, linha }) {
   const projetos = await db.readSheet('Projetos_Contratos');
   const projeto = projetos.find((p) => p.ID_Projeto === idProjeto);
   if (!projeto) return { encontrado: false };
@@ -42,17 +48,21 @@ async function verificarTerceirizadosDoProjeto({ db, lerTarefas, idProjeto, soSe
   const planejadoEm = dataDoPlanejamento(planos);
   const regraVale = !!planejadoEm && planejadoEm >= LINHA_DE_CORTE;
   const base = { encontrado: true, setor: projeto.Setor || '', leituraEm: agora.toISOString(), planejadoEm, regraVale };
-  const vazio = { inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [] };
-  if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, ...vazio };
-  if (soSeRegraVale && !regraVale) return { ...base, semListaNoClickUp: false, ...vazio, naoLido: true };
+  if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, ...VAZIO };
+  if (soSeRegraVale && !regraVale) return { ...base, semListaNoClickUp: false, ...VAZIO, naoLido: true };
 
   const tarefas = (await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples);
-  const linhas = terceirizadosDoPlano(planoAprovadoMaisRecente(planos)).map(linhaDoItem);
-  const r = F.compararFisicoComFinanceiro({ tarefas, linhas, tipo: F.TIPO_TERCEIRIZACAO });
+  const linhas = itensDoPlano(planoAprovadoMaisRecente(planos), chave).map(linha);
+  const r = F.compararFisicoComFinanceiro({ tarefas, linhas, tipo });
   return { ...base, semListaNoClickUp: false, ...r, alertar: regraVale && r.inconsistente };
 }
 
-/** Tarefas do físico que o plano pode escolher (para o PO ligar cada terceirizado planejado à sua tarefa). */
+/** Terceirizações do físico x terceirizados planejados no plano. */
+const verificarTerceirizadosDoProjeto = (p) => verificarItensDoPlano({ ...p, chave: 'terceirizados', tipo: F.TIPO_TERCEIRIZACAO, linha: linhaDoItem });
+/** Medições do físico x medições (cronograma) do plano. */
+const verificarMedicoesDoPlano = (p) => verificarItensDoPlano({ ...p, chave: 'medicoes', tipo: F.TIPO_MEDICAO, linha: linhaDaMedicaoDoPlano });
+
+/** Tarefas do físico que o plano pode escolher (para o PO ligar cada item planejado à sua tarefa). */
 async function tarefasDoFisico({ db, lerTarefas, idProjeto, tipo }) {
   const projeto = (await db.readSheet('Projetos_Contratos')).find((p) => p.ID_Projeto === idProjeto);
   if (!projeto) return { encontrado: false };
@@ -62,4 +72,7 @@ async function tarefasDoFisico({ db, lerTarefas, idProjeto, tipo }) {
   return { encontrado: true, semListaNoClickUp: false, setor: projeto.Setor || '', tarefas };
 }
 
-module.exports = { planoAprovadoMaisRecente, terceirizadosDoPlano, linhaDoItem, verificarTerceirizadosDoProjeto, tarefasDoFisico };
+module.exports = {
+  planoAprovadoMaisRecente, itensDoPlano, terceirizadosDoPlano, medicoesDoPlano, linhaDoItem, linhaDaMedicaoDoPlano,
+  verificarTerceirizadosDoProjeto, verificarMedicoesDoPlano, tarefasDoFisico,
+};

@@ -8,7 +8,7 @@
  * Projeto de plano anterior à linha de corte nunca entra aqui: é material de auditoria (ver fisicoFinanceiroService).
  */
 const F = require('../utils/fisicoFinanceiro');
-const { verificarMedicoesDoProjeto } = require('./fisicoFinanceiroService');
+const { verificarMedicoesDoPlano, verificarTerceirizadosDoProjeto } = require('./fisicoFinanceiroTerceirizados');
 
 const T_INCONSISTENTE = 'FISICO_FINANCEIRO_INCONSISTENTE';
 const T_VENCIDO = 'FISICO_FINANCEIRO_VENCIDO';
@@ -20,10 +20,14 @@ const dataBR = (iso) => String(iso).split('-').reverse().join('/');
 
 const lista = (itens, nome) => itens.slice(0, 5).map((i) => `"${nome(i)}"`).join(', ') + (itens.length > 5 ? ` e mais ${itens.length - 5}` : '');
 
+/** r = { medicoes, terceirizados }: cada um com { novas, excluidas } da conferência do físico contra o plano financeiro. */
 function textoDaInconsistencia(proj, r) {
   const partes = [];
-  if (r.novas.length) partes.push(`tarefa(s) de medição nova(s) no ClickUp sem medição no financeiro: ${lista(r.novas, (t) => t.nome)}`);
-  if (r.excluidas.length) partes.push(`medição(ões) no financeiro sem tarefa de medição no ClickUp: ${lista(r.excluidas, (l) => l.nome || l.id)}`);
+  const m = r.medicoes || { novas: [], excluidas: [] }; const t = r.terceirizados || { novas: [], excluidas: [] };
+  if (m.novas.length) partes.push(`tarefa(s) de medição nova(s) no ClickUp sem etapa no plano financeiro: ${lista(m.novas, (x) => x.nome)}`);
+  if (m.excluidas.length) partes.push(`etapa(s) de medição do plano sem tarefa de medição no ClickUp: ${lista(m.excluidas, (l) => l.nome || l.id)}`);
+  if (t.novas.length) partes.push(`terceirização(ões) nova(s) no ClickUp sem item no plano financeiro: ${lista(t.novas, (x) => x.nome)}`);
+  if (t.excluidas.length) partes.push(`terceirizado(s) do plano sem tarefa de terceirização no ClickUp: ${lista(t.excluidas, (l) => l.nome || l.id)}`);
   return `Projeto "${proj.Nome || proj.ID_Projeto}": o financeiro não bate com o planejamento físico. ${partes.join('; ')}. O PO tem até 3 dias úteis para replanejar.`;
 }
 
@@ -45,9 +49,16 @@ async function alertasFisicoFinanceiro({ db, lerTarefas, projects, activeIndex, 
     const id = proj.ID_Projeto;
     const ativoI = activeIndex[`${T_INCONSISTENTE}|${id}`]; const ativoV = activeIndex[`${T_VENCIDO}|${id}`];
     const marca = desde.get(chaveDesde(id));
-    let r;
-    try { r = await verificarMedicoesDoProjeto({ db: dbLeitura, lerTarefas, idProjeto: id, soSeRegraVale: true }); } catch (e) { console.error(`[Alertas] Físico x financeiro de ${id}:`, e.message); continue; }
-    if (!r.encontrado) continue;
+    let med; let terc;
+    // A lista do ClickUp é lida uma vez só por projeto e reaproveitada nas duas conferências.
+    let tarefasLidas;
+    const lerUmaVez = async (lista) => { if (!tarefasLidas) tarefasLidas = lerTarefas(lista); return tarefasLidas; };
+    try {
+      const args = { db: dbLeitura, lerTarefas: lerUmaVez, idProjeto: id, soSeRegraVale: true };
+      med = await verificarMedicoesDoPlano(args); terc = await verificarTerceirizadosDoProjeto(args);
+    } catch (e) { console.error(`[Alertas] Físico x financeiro de ${id}:`, e.message); continue; }
+    if (!med.encontrado) continue;
+    const r = { alertar: !!(med.alertar || terc.alertar), medicoes: med, terceirizados: terc };
 
     if (!r.alertar) {
       // Voltou a bater (ou o plano não vale mais): resolve o que estiver aberto e apaga a marca de detecção.

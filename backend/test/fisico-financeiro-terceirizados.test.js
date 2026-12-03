@@ -69,3 +69,34 @@ test('tarefasDoFisico lista só terceirização de verdade (sem subtarefa) para 
   assert.deepEqual(r.tarefas.map((t) => [t.id, t.data]), [['f1', '2026-12-10']]);
   assert.equal((await T.tarefasDoFisico({ idProjeto: 'X', tipo: 1017, db: banco([]), lerTarefas: async () => [] })).encontrado, false);
 });
+
+// ── Medições do cronograma do plano x tarefas de Medição do físico (mesma regra, tipo 1006) ──
+const med = (id, extra = {}) => ({ id, name: 'Medição ' + id, custom_item_id: 1006, due_date: String(Date.parse('2026-12-20T12:00:00Z')), ...extra });
+const planoMed = (itens, extra = {}) => plano([], { Dados_JSON: JSON.stringify({ medicoes: itens, terceirizados: [] }), ...extra });
+const rodarMed = (planos, tarefas) => T.verificarMedicoesDoPlano({ idProjeto: 'P1', db: banco(planos), lerTarefas: async () => tarefas });
+
+test('medições: etapa do cronograma ligada à tarefa de Medição bate; terceirização não conta como medição', async () => {
+  const r = await rodarMed([planoMed([{ etapa: 'M1', idTarefa: 'm1', dataPrevisao: '2026-12-20' }])], [med('m1'), fis('t1')]);
+  assert.equal(r.inconsistente, false);
+  assert.equal(r.alertar, false);
+});
+
+test('medições: tarefa de Medição nova sem etapa no plano alerta; etapa cuja tarefa sumiu fica inconsistente', async () => {
+  const nova = await rodarMed([planoMed([{ etapa: 'M1', idTarefa: 'm1' }])], [med('m1'), med('m2')]);
+  assert.deepEqual(nova.novas.map((t) => t.id), ['m2']);
+  assert.equal(nova.alertar, true);
+  const sumiu = await rodarMed([planoMed([{ etapa: 'M1', idTarefa: 'm1' }, { etapa: 'M9', idTarefa: 'x' }])], [med('m1')]);
+  assert.deepEqual(sumiu.excluidas.map((l) => l.nome), ['M9']);
+});
+
+test('medições: só a data mudou é normal (vai para a lista de mudança de data) e etapa sem idTarefa não gera falso alerta', async () => {
+  const r = await rodarMed([planoMed([{ etapa: 'M1', idTarefa: 'm1', dataPrevisao: '2026-12-10' }, { etapa: 'Antiga' }])], [med('m1')]);
+  assert.equal(r.inconsistente, false);
+  assert.equal(r.dataMudou.length, 1);
+  assert.deepEqual(r.semVinculo.map((l) => l.nome), ['Antiga']);
+});
+
+test('tarefasDoFisico no tipo Medição lista só medição', async () => {
+  const r = await T.tarefasDoFisico({ idProjeto: 'P1', tipo: 1006, db: banco([]), lerTarefas: async () => [med('m1'), fis('t1'), med('m2', { parent: 'm1' })] });
+  assert.deepEqual(r.tarefas.map((t) => t.id), ['m1']);
+});
