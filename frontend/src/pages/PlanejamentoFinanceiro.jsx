@@ -314,6 +314,7 @@ export default function PlanejamentoFinanceiro() {
   const [modalRessalva, setModalRessalva] = useState({ open: false, lista: [], justificativa: "" })
   const [form, setForm] = useState(FORM0)
   const [editingMedicao, setEditingMedicao] = useState(null)
+  const [editingTerc, setEditingTerc] = useState(null) // mesmo padrão das medições: linha só em leitura até clicar em Editar
   const [sections, setSections] = useState({ geral: true, financeiro: true, medicoes: false, terceirizados: false, equipe: false, despesas: false })
   const [filtroSetor, setFiltroSetor] = useState("")
   const [filtroCliente, setFiltroCliente] = useState("")
@@ -1698,11 +1699,13 @@ export default function PlanejamentoFinanceiro() {
                 const percRef = vc > 0 ? ((vRef / vc) * 100).toFixed(1) : "—"
                 const percImpacto = vc > 0 ? ((vCusto / vc) * 100).toFixed(1) : "—"
                 const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(2) : "—"
+                const emEdicao = editingTerc === i
+                const TRAVA = emEdicao ? {} : { background: "#F1F5F9", color: "#475569", cursor: "default" }
                 return (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 0.7fr 0.7fr 0.7fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
-                  <Field label={i === 0 ? "Serviço / Descrição" : ""}><input value={t.servico || ""} onChange={e => editRow("terceirizados", i, "servico", e.target.value)} style={INPUT} placeholder="ex: Sondagem SPT" />
+                  <Field label={i === 0 ? "Serviço / Descrição" : ""}><input disabled={!emEdicao} value={t.servico || ""} onChange={e => editRow("terceirizados", i, "servico", e.target.value)} style={{ ...INPUT, ...TRAVA }} placeholder="ex: Sondagem SPT" />
                     {fisicoTerc.length > 0 && (
-                      <select value={t.idTarefa || ""} onChange={e => editRow("terceirizados", i, "idTarefa", e.target.value)} style={{ ...INPUT, marginTop: 4, fontSize: 11.5 }} title="Tarefa de Terceirização no planejamento físico (ClickUp)">
+                      <select disabled={!emEdicao} value={t.idTarefa || ""} onChange={e => editRow("terceirizados", i, "idTarefa", e.target.value)} style={{ ...INPUT, ...TRAVA, marginTop: 4, fontSize: 11.5 }} title="Tarefa de Terceirização no planejamento físico (ClickUp)">
                         <option value="">Tarefa no físico: sem vínculo</option>
                         {ordenarTarefas(fisicoTerc).map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
                         {t.idTarefa && !fisicoTerc.some(f => f.id === t.idTarefa) && <option value={t.idTarefa}>Tarefa que saiu do físico ({t.idTarefa})</option>}
@@ -1710,15 +1713,15 @@ export default function PlanejamentoFinanceiro() {
                     )}
                   </Field>
                   <Field label={i === 0 ? "Vínculo (medição)" : ""}>
-                    <select value={t.vinculo || ""} onChange={e => editRow("terceirizados", i, "vinculo", e.target.value)} style={INPUT}>
+                    <select disabled={!emEdicao} value={t.vinculo || ""} onChange={e => editRow("terceirizados", i, "vinculo", e.target.value)} style={{ ...INPUT, ...TRAVA }}>
                       <option value="">Selecione a medição...</option>
                       {(form.medicoes || []).filter(m => m.etapa).map((m, mi) => (
                         <option key={mi} value={m.etapa}>{m.etapa}{m.percentual ? ` (${m.percentual}%)` : ''}</option>
                       ))}
                     </select>
                   </Field>
-                  <Field label={i === 0 ? "Ref. Contrato (R$)" : ""}><input type="text" inputMode="decimal" value={t.valorRef || ""} onChange={e => editRow("terceirizados", i, "valorRef", e.target.value)} onBlur={e => { const v = parseBR(e.target.value); if (v > 0) editRow("terceirizados", i, "valorRef", v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')) }} style={INPUT} placeholder="ex: 5.000,00" /></Field>
-                  <Field label={i === 0 ? "Custo (R$)" : ""}><input type="text" inputMode="decimal" value={t.custo || ""} onChange={e => editRow("terceirizados", i, "custo", e.target.value)} onBlur={e => { const v = parseBR(e.target.value); if (v > 0) editRow("terceirizados", i, "custo", v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')) }} style={INPUT} placeholder="ex: 4.500,00" /></Field>
+                  <Field label={i === 0 ? "Ref. Contrato (R$)" : ""}><input disabled={!emEdicao} type="text" inputMode="decimal" value={t.valorRef || ""} onChange={e => editRow("terceirizados", i, "valorRef", e.target.value)} onBlur={e => { const v = parseBR(e.target.value); if (v > 0) editRow("terceirizados", i, "valorRef", v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')) }} style={{ ...INPUT, ...TRAVA }} placeholder="ex: 5.000,00" /></Field>
+                  <Field label={i === 0 ? "Custo (R$)" : ""}><input disabled={!emEdicao} type="text" inputMode="decimal" value={t.custo || ""} onChange={e => editRow("terceirizados", i, "custo", e.target.value)} onBlur={e => { const v = parseBR(e.target.value); if (v > 0) editRow("terceirizados", i, "custo", v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')) }} style={{ ...INPUT, ...TRAVA }} placeholder="ex: 4.500,00" /></Field>
                   <Field label={i === 0 ? "% Ref." : ""}>
                     <div style={{ ...INPUT, background: "#F8FAFC", color: "#475569", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 13 }}>{percRef !== "—" ? `${percRef}%` : "—"}</div>
                   </Field>
@@ -1738,7 +1741,15 @@ export default function PlanejamentoFinanceiro() {
                       )
                     })()}
                   </Field>
-                  <button onClick={() => delRow("terceirizados", i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #FECACA", background: "#FEF2F2", color: "#DC2626", cursor: "pointer", alignSelf: "end" }}><Trash2 size={14} /></button>
+                  <div style={{ display: "flex", gap: 4, alignSelf: "end" }}>
+                    {emEdicao ? (<>
+                      <button onClick={() => setEditingTerc(null)} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #BBF7D0", background: "#F0FDF4", color: "#15803D", cursor: "pointer", fontWeight: 700, fontSize: 12 }}>Salvar</button>
+                      <button onClick={() => setEditingTerc(null)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", color: "#64748B", cursor: "pointer", fontSize: 12 }}>×</button>
+                    </>) : (<>
+                      <button onClick={() => setEditingTerc(i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #DCD7EA", background: "#F1EFF6", color: "#5B4B8A", cursor: "pointer", fontSize: 12 }}>Editar</button>
+                      <button onClick={() => { delRow("terceirizados", i); setEditingTerc(null) }} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #FECACA", background: "#FEF2F2", color: "#DC2626", cursor: "pointer" }}><Trash2 size={14} /></button>
+                    </>)}
+                  </div>
                 </div>
               )})}
               {form.terceirizados.length > 0 && (
@@ -1751,7 +1762,7 @@ export default function PlanejamentoFinanceiro() {
                   Trazer terceirizações do físico ({fisicoTerc.length})
                 </button>
               )}
-              <button onClick={() => addRow("terceirizados", { servico: "", vinculo: "", valorRef: "", custo: "" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #FDE68A", background: "#FFFBEB", color: "#B45309", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
+              <button onClick={() => { addRow("terceirizados", { servico: "", vinculo: "", valorRef: "", custo: "" }); setEditingTerc(form.terceirizados.length) }} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #FDE68A", background: "#FFFBEB", color: "#B45309", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
                 <Plus size={14} /> Adicionar Terceirizado
               </button>
             </div>
