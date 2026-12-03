@@ -51,6 +51,21 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
 });
 
 
+// GET /api/medicoes/projeto/:id/fisico-financeiro — as medições do financeiro batem com as tarefas de Medição do planejamento físico (ClickUp)?
+// Só lê e avisa (regra do Beto, 02/12/2026): nada é gravado e nada trava. PO só vê projeto do seu setor.
+router.get('/projeto/:id/fisico-financeiro', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
+  try {
+    const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
+    if (!proj) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    if (negarSeOutroSetor(req, res, proj.Setor)) return;
+    const { getTasks } = require('../services/clickupService');
+    const { verificarMedicoesDoProjeto } = require('../services/fisicoFinanceiroService');
+    res.json(await verificarMedicoesDoProjeto({ db, lerTarefas: getTasks, idProjeto: req.params.id }));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/medicoes — cria medição
 // Escrita fechada em 30/11/2026: a tela de Medições não edita mais (a edição à mão criava uma terceira versão da verdade).
 // Só Admin (que inclui o Financeiro e a Diretoria logados como Admin) mantém acesso, para correções pontuais.

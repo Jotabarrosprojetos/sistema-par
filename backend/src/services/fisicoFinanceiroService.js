@@ -1,0 +1,64 @@
+/**
+ * Confere, por projeto, as medições do financeiro (tabela Medicoes) contra as tarefas de Medição do planejamento físico (ClickUp).
+ * Regras do Beto de 02/12/2026 (Memoria/transformacao-digital/2026-12-02-medicoes-do-fisico-para-o-financeiro-REGRAS.md): só lê e avisa, não grava nada
+ * e não trava ninguém. A comparação em si está em utils/fisicoFinanceiro.js (funções puras); aqui só se juntam os dados.
+ * As dependências (db, leitor de tarefas) entram por parâmetro para o teste não precisar de banco nem de rede.
+ */
+const F = require('../utils/fisicoFinanceiro');
+
+// Linha de corte (Beto, 02/12/2026): a regra vale para todo planejamento novo a partir desta data. Os projetos em andamento
+// são ajustados pela auditoria; para eles a comparação sai só como informação (alertar = false).
+const LINHA_DE_CORTE = '2026-12-02';
+
+const diaDoClickUp = (ms) => (ms ? new Date(Number(ms)).toISOString().slice(0, 10) : '');
+
+/** Tarefa do ClickUp, como a API devolve, no formato simples que a comparação usa. */
+function tarefaSimples(t) {
+  return {
+    id: String(t.id),
+    nome: t.name || '',
+    data: diaDoClickUp(t.due_date),
+    tipo: t.custom_item_id == null ? null : Number(t.custom_item_id),
+    pai: t.parent || null,
+    arquivada: !!t.archived,
+    status: t.status && t.status.status ? t.status.status : '',
+  };
+}
+
+/** Medição com NF, recebimento ou status financeiro que não seja Pendente já teve movimento: não pode sumir sem aviso. */
+function medicaoTemMovimento(m) {
+  const st = String(m.Status_Financeiro || '').trim().toLowerCase();
+  return !!(m.Nr_NF || m.Data_Recebimento || (st && st !== 'pendente'));
+}
+
+function linhaDaMedicao(m) {
+  return { id: m.ID_Medicao, idTarefa: m.ID_Tarefa_ClickUp || '', nome: m.Etapa || '', data: m.Data_Previsao || '', comMovimento: medicaoTemMovimento(m) };
+}
+
+/** Data (AAAA-MM-DD) do planejamento mais recente do projeto: a aprovação, ou a criação se ainda não foi aprovado. Vazio se não há plano. */
+function dataDoPlanejamento(planos) {
+  const datas = (planos || []).map((p) => String(p.Aprovado_Em || p.Criado_Em || '').slice(0, 10)).filter(Boolean).sort();
+  return datas.length ? datas[datas.length - 1] : '';
+}
+
+/**
+ * @param {{ db: {readSheet: Function}, lerTarefas: (listaId: string) => Promise<object[]>, idProjeto: string }} p
+ * Devolve { encontrado, semListaNoClickUp, inconsistente, novas, excluidas, semVinculo, dataMudou, marcadasSemTarefa, leituraEm }.
+ */
+async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = new Date() }) {
+  const projetos = await db.readSheet('Projetos_Contratos');
+  const projeto = projetos.find((p) => p.ID_Projeto === idProjeto);
+  if (!projeto) return { encontrado: false };
+  const planejadoEm = dataDoPlanejamento((await db.readSheet('Planejamentos')).filter((p) => p.ID_Projeto === idProjeto));
+  // Sem data de plano não se pode provar que é novo: fica de fora da regra (só informação).
+  const regraVale = !!planejadoEm && planejadoEm >= LINHA_DE_CORTE;
+  const base = { encontrado: true, setor: projeto.Setor || '', leituraEm: agora.toISOString(), planejadoEm, regraVale };
+  if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [] };
+
+  const tarefas = (await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples);
+  const medicoes = (await db.readSheet('Medicoes')).filter((m) => m.ID_Projeto === idProjeto);
+  const r = F.compararFisicoComFinanceiro({ tarefas, linhas: medicoes.map(linhaDaMedicao), tipo: F.TIPO_MEDICAO });
+  return { ...base, semListaNoClickUp: false, ...r, alertar: regraVale && r.inconsistente };
+}
+
+module.exports = { LINHA_DE_CORTE, dataDoPlanejamento, tarefaSimples, medicaoTemMovimento, linhaDaMedicao, verificarMedicoesDoProjeto };
