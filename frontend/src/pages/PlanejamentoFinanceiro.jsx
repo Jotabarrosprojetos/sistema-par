@@ -853,7 +853,7 @@ export default function PlanejamentoFinanceiro() {
       }).join('')}</tr>`
     }).join('')
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Rel. Medições</title>
-    <style>body{font-family:Arial,sans-serif;margin:20px}table{border-collapse:collapse}@media print{.noprint{display:none}}</style></head><body>
+    <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;margin:20px}table{border-collapse:collapse}@media print{.noprint{display:none}}</style></head><body>
     <div style="margin-bottom:12px">
       <strong style="font-size:14px">Relatório de Medições — ${esc(setor==='Todos'?'Todos os Setores':setor)}</strong><br>
       <span style="font-size:11px;color:#66667A">Gerado em: ${agora} | ${lista.length} projetos aprovados</span>
@@ -991,7 +991,7 @@ export default function PlanejamentoFinanceiro() {
 <head>
 <meta charset="utf-8">
 <title>Relatório PAR — ${esc(form.nomeProjeto || "")}</title>
-<style>
+<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 24px; }
   .tag { font-size: 9px; font-weight: 700; color: #5B4B8A; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }

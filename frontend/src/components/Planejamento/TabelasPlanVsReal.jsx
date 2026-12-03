@@ -19,7 +19,7 @@ function Selo({ ok, children }) {
 export function TabelaMedicoesPVR({ medicoes, nomeProjeto }) {
   const colunas = useMemo(() => [
     { chave: 'etapa', titulo: 'Etapa', largura: 220, fixa: true, valor: (m) => m.etapa || '' },
-    { chave: 'perc', titulo: 'Percentual', largura: 100, alinhar: 'right', valor: (m) => parseFloat(String(m.percentual || 0).replace(',', '.')) || 0, render: (m) => (m.percentual ? `${m.percentual}%` : '—'), exportar: (m) => (m.percentual ? `${m.percentual}%` : '') },
+    { chave: 'perc', soma: true, formatarSoma: (n) => `${n.toFixed(2).replace('.', ',')}%`, titulo: 'Percentual', largura: 100, alinhar: 'right', valor: (m) => parseFloat(String(m.percentual || 0).replace(',', '.')) || 0, render: (m) => (m.percentual ? `${m.percentual}%` : '—'), exportar: (m) => (m.percentual ? `${m.percentual}%` : '') },
     { chave: 'prev', titulo: 'Data prevista', largura: 130, valor: (m) => m.dataPrevisaoPlanejada || '', render: (m) => dataBR(m.dataPrevisaoPlanejada) || '—', exportar: (m) => dataBR(m.dataPrevisaoPlanejada) },
     { chave: 'real', titulo: 'Data realizada', largura: 130, valor: (m) => m.dataRealizacao || '', render: (m) => dataBR(m.dataRealizacao) || '—', exportar: (m) => dataBR(m.dataRealizacao) },
     { chave: 'desvio', titulo: 'Desvio (dias)', largura: 120, alinhar: 'right', valor: (m) => (m.atrasoDias == null ? null : m.atrasoDias),
@@ -71,7 +71,7 @@ export function TabelaLancamentosOPP({ lancamentos, centroCusto, nomeProjeto }) 
     { chave: 'descricao', titulo: 'Descrição', largura: 320, fixa: true, valor: (l) => l.descricao || '', render: (l) => <span title={l.descricao}>{l.descricao || '—'}</span> },
     { chave: 'fornecedor', titulo: 'Fornecedor', largura: 220, valor: (l) => l.fornecedor || '' },
     { chave: 'data', titulo: 'Vencimento', largura: 120, valor: (l) => (l.data ? new Date(l.data).getTime() : null), render: (l) => (l.data ? new Date(l.data).toLocaleDateString('pt-BR') : '—'), exportar: (l) => (l.data ? new Date(l.data).toLocaleDateString('pt-BR') : '') },
-    { chave: 'valor', titulo: 'Valor', largura: 130, alinhar: 'right', valor: (l) => Number(l.valor) || 0, render: (l) => <b>{formatBRL(l.valor)}</b>, exportar: (l) => formatBRL(l.valor) },
+    { chave: 'valor', soma: true, titulo: 'Valor', largura: 130, alinhar: 'right', valor: (l) => Number(l.valor) || 0, render: (l) => <b>{formatBRL(l.valor)}</b>, exportar: (l) => formatBRL(l.valor) },
     { chave: 'situacao', titulo: 'Situação', largura: 110, valor: sit, render: (l) => <Selo ok={!!l.liquidado}>{sit(l)}</Selo> },
   ], [])
   const tabela = useTabelaPar('plan-financeiro-lancamentos-opp', colunas)

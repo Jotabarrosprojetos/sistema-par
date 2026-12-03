@@ -128,7 +128,7 @@ function gerarRelatorio(dados) {
   const origem = window.location.origin
   const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">'+
     '<title>Relatório Financeiro — Jota Barros Projetos</title>'+
-    '<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#1E1B2B;background:#fff}.page{max-width:900px;margin:0 auto;padding:28px}table{width:100%;border-collapse:collapse}th{background:#1E1B2B;color:#fff;padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}td{border-bottom:1px solid #F1EFF6}@page{size:A4;margin:10mm}@media print{body{background:#fff}}</style></head>'+
+    '<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#1E1B2B;background:#fff}.page{max-width:900px;margin:0 auto;padding:28px}table{width:100%;border-collapse:collapse}th{background:#1E1B2B;color:#fff;padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}td{border-bottom:1px solid #F1EFF6}@page{size:A4;margin:10mm}@media print{body{background:#fff}}</style></head>'+
     '<body><div class="page">'+
 
     '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #2A1C47;padding-bottom:10px;margin-bottom:18px">'+

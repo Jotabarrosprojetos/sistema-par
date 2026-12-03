@@ -133,7 +133,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 <head>
   <meta charset="utf-8">
   <title>Relatório PAR — ${esc(plano.Nome_Projeto || "")}</title>
-  <style>
+  <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 28px; }
     h1 { font-size: 17px; font-weight: 900; margin-bottom: 4px; }
@@ -554,7 +554,7 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
   <html><head>
     <meta charset="utf-8"/>
     <title>Relatório Consolidado — Planejamentos Aprovados</title>
-    <style>
+    <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: Arial, sans-serif; color: #1E1B2B; background: #fff; padding: 32px; }
       @media print { body { padding: 16px; } }

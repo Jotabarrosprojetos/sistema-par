@@ -45,7 +45,7 @@ export default function ListaAprovacao({ tipo, planejamentos, carregando, seleci
     { chave: 'cliente', titulo: 'Cliente', largura: 200, valor: (p) => p.Cliente || '' },
     { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
     { chave: 'resp', titulo: 'Responsável pelo planejamento', largura: 200, valor: (p) => p.Resp_Planejamento || '' },
-    { chave: 'valor', titulo: 'Valor do contrato', largura: 150, alinhar: 'right', valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
+    { chave: 'valor', soma: true, titulo: 'Valor do contrato', largura: 150, alinhar: 'right', valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
     ...(pendentes ? [
       { chave: 'ressalva', titulo: 'Ressalva PAR', largura: 130, valor: (p) => (temRessalva(p) ? 1 : 0), render: (p) => (temRessalva(p) ? <b style={{ color: COR.vermelho }}>Com ressalva</b> : '—'), exportar: (p) => (temRessalva(p) ? 'Com ressalva' : '') },
       { chave: 'dias', titulo: 'Parado há (dias)', largura: 130, alinhar: 'right', valor: diasParado,

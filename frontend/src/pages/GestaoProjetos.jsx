@@ -274,7 +274,7 @@ export default function GestaoProjetos() {
     { chave: 'cliente', titulo: 'Cliente', largura: 210, valor: (p) => p.Cliente || '', render: (p) => <span title={p.Cliente}>{p.Cliente || '—'}</span> },
     { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
     { chave: 'status', titulo: 'Status', largura: 170, valor: (p) => p.Status || '' },
-    { chave: 'valor', titulo: 'Valor', largura: 130, alinhar: 'right', valor: (p) => parseDinheiro(p.Valor_Global), render: (p) => <b>{formatBRL(p.Valor_Global)}</b>, exportar: (p) => formatBRL(p.Valor_Global) },
+    { chave: 'valor', soma: true, titulo: 'Valor', largura: 130, alinhar: 'right', valor: (p) => parseDinheiro(p.Valor_Global), render: (p) => <b>{formatBRL(p.Valor_Global)}</b>, exportar: (p) => formatBRL(p.Valor_Global) },
     { chave: 'entrega', titulo: 'Entrega', largura: 110, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
     { chave: 'progresso', titulo: 'Progresso', largura: 140, valor: (p) => Math.min(parseFloat(p.Progresso_Perc || 0), 100),
       render: (p) => {
