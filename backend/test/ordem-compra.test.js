@@ -19,9 +19,9 @@ test('pago maior que o total não gera a pagar negativo', () => {
   assert.equal(resumoDaOC({ '1': { total: 100, pago: 130 } }, '1').aPagar, 0);
 });
 
-const plano = (id, ocs) => ({ ID_Projeto: id, Dados_JSON: JSON.stringify({ terceirizados: ocs.map((o) => ({ servico: 'x', ordemCompra: o })) }) });
+const plano = (id, ocs, Status = 'Aprovado') => ({ ID_Projeto: id, Status, Dados_JSON: JSON.stringify({ terceirizados: ocs.map((o) => ({ servico: 'x', ordemCompra: o })) }) });
 
-test('PO só consulta OC que já está num plano de projeto do setor dele', () => {
+test('PO só consulta OC que está num plano aprovado de projeto do setor dele', () => {
   const planos = [plano('P1', ['1234']), plano('P2', ['999'])];
   const meus = new Set(['P1']);
   assert.equal(ordemCompraPermitida(planos, meus, '1234'), true);
@@ -29,6 +29,14 @@ test('PO só consulta OC que já está num plano de projeto do setor dele', () =
   assert.equal(ordemCompraPermitida(planos, meus, '999'), false, 'OC de plano de outro setor');
   assert.equal(ordemCompraPermitida(planos, meus, '5555'), false, 'OC que não está em plano nenhum (varredura)');
   assert.equal(ordemCompraPermitida(planos, meus, ''), false);
+});
+
+test('rascunho, pendente ou replanejamento não libera a OC para o PO (ele grava rascunho com qualquer número)', () => {
+  const meus = new Set(['P1']);
+  for (const st of ['Rascunho', 'Pendente Aprovação', 'Em Elaboração', '', null]) {
+    assert.equal(ordemCompraPermitida([plano('P1', ['1234'], st)], meus, '1234'), false, String(st));
+  }
+  assert.equal(ordemCompraPermitida([plano('P1', ['1234'], ' aprovado ')], meus, '1234'), true);
 });
 
 test('sem restrição de setor (Financeiro, Diretoria etc.) consulta qualquer OC; JSON quebrado não derruba', () => {

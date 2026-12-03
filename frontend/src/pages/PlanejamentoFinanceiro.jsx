@@ -1784,7 +1784,7 @@ export default function PlanejamentoFinanceiro() {
                       const o = t.ordemCompra ? ocInfo[String(t.ordemCompra).trim()] : null
                       if (!o) return null
                       return <div style={{ fontSize: 11, marginTop: 3, color: o.encontrada ? "#475569" : "#B45309" }}>
-                        {o.semAcesso ? `OC ${o.oc}: salve o plano e atualize a tela para consultar o pago.` : o.encontrada ? `OC ${o.oc}: pago ${fmt(o.pago)} de ${fmt(o.total)} (a pagar ${fmt(o.aPagar)})${o.situacao ? ` · ${o.situacao}` : ""}${o.fornecedor ? ` · ${o.fornecedor}` : ""} · confira no OPP, o pago só casa em parte das ordens` : `OC ${o.oc} não encontrada no OPP (a lista é atualizada a cada 2 horas)`}
+                        {o.semAcesso ? `OC ${o.oc}: o pago só aparece depois que o plano é aprovado.` : o.encontrada ? `OC ${o.oc}: pago ${fmt(o.pago)} de ${fmt(o.total)} (a pagar ${fmt(o.aPagar)})${o.situacao ? ` · ${o.situacao}` : ""}${o.fornecedor ? ` · ${o.fornecedor}` : ""} · confira no OPP, o pago só casa em parte das ordens` : `OC ${o.oc} não encontrada no OPP (a lista é atualizada a cada 2 horas)`}
                       </div>
                     })()}
                   </Field>
