@@ -1,5 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { resumoDaOC } = require('../utils/ordemCompra');
 const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
@@ -179,6 +180,11 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/terceirizados/oc/:oc — quanto já foi pago numa ordem de compra do OPP (só leitura; o PO digita a OC no item do plano)
+router.get('/oc/:oc', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
+  try { res.json(resumoDaOC(await mapaOrdensCompra(), req.params.oc)); } catch (err) { next(err); }
 });
 
 // GET /api/terceirizados/:id
