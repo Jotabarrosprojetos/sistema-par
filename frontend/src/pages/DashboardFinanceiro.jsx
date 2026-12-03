@@ -245,10 +245,10 @@ export default function DashboardFinanceiro() {
   const colunasRent = [
     { chave: "nome", titulo: "Projeto", largura: 320, fixa: true, valor: (r) => r.nome || "", render: (r) => <b>{r.nome}</b> },
     { chave: "setor", titulo: "Setor", largura: 130, valor: (r) => r.setor || "" },
-    { chave: "contrato", titulo: "Contrato", largura: 150, alinhar: "right", valor: (r) => r.valorContrato || 0, render: (r) => <b>{fmtR(r.valorContrato)}</b>, exportar: (r) => fmtR(r.valorContrato) },
-    { chave: "lucro", titulo: "Lucro estimado", largura: 150, alinhar: "right", valor: (r) => r.lucroEstimado || 0, render: (r) => fmtR(r.lucroEstimado), exportar: (r) => fmtR(r.lucroEstimado) },
+    { chave: "contrato", soma: true, titulo: "Contrato", largura: 150, alinhar: "right", valor: (r) => r.valorContrato || 0, render: (r) => <b>{fmtR(r.valorContrato)}</b>, exportar: (r) => fmtR(r.valorContrato) },
+    { chave: "lucro", soma: true, titulo: "Lucro estimado", largura: 150, alinhar: "right", valor: (r) => r.lucroEstimado || 0, render: (r) => fmtR(r.lucroEstimado), exportar: (r) => fmtR(r.lucroEstimado) },
     { chave: "margem", titulo: "Margem", largura: 110, alinhar: "right", valor: (r) => r.margemPerc || 0, render: (r) => <b style={{ color: r.margemPerc >= 23 ? "#16A34A" : "#DC2626" }}>{fmtN(r.margemPerc)}%</b>, exportar: (r) => fmtN(r.margemPerc) + "%" },
-    { chave: "recebido", titulo: "Recebido", largura: 150, alinhar: "right", valor: (r) => r.recebido || 0, render: (r) => fmtR(r.recebido), exportar: (r) => fmtR(r.recebido) },
+    { chave: "recebido", soma: true, titulo: "Recebido", largura: 150, alinhar: "right", valor: (r) => r.recebido || 0, render: (r) => fmtR(r.recebido), exportar: (r) => fmtR(r.recebido) },
     { chave: "perc", titulo: "% recebido", largura: 150, alinhar: "right", valor: (r) => r.percRecebido || 0, render: (r) => fmtN(r.percRecebido) + "%", exportar: (r) => fmtN(r.percRecebido) + "%" },
   ]
 
