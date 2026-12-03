@@ -15,6 +15,7 @@ import * as XLSX from "xlsx"
 import ListaPlanejamentos from "../components/Planejamento/ListaPlanejamentos"
 import { TabelaMedicoesPVR, TabelaLancamentosOPP } from "../components/Planejamento/TabelasPlanVsReal"
 import { BotaoPar } from "../components/tabelaPar/ui"
+import { ligarPorNome, ordenarTarefas } from '../utils/ligarAoFisico'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
@@ -430,11 +431,12 @@ export default function PlanejamentoFinanceiro() {
   }, [projetoId])
   // Traz para o plano as terceirizações do físico que ainda não têm item (nome e tarefa; custo e medição o PO preenche).
   const trazerTercDoFisico = () => {
-    const ligadas = new Set((form.terceirizados || []).map(t => t.idTarefa).filter(Boolean))
-    const novas = fisicoTerc.filter(t => !ligadas.has(t.id))
-    if (!novas.length) { toast('Todas as terceirizações do físico já estão no plano.'); return }
-    setForm(prev => ({ ...prev, terceirizados: [...(prev.terceirizados || []), ...novas.map(t => ({ servico: t.nome, idTarefa: t.id, vinculo: '', valorRef: '', custo: '' }))] }))
-    toast.success(`${novas.length} terceirização(ões) do físico trazida(s) para o plano.`)
+    // 1º liga os serviços que já existem à tarefa de mesmo nome; só o que sobrar vira serviço novo.
+    const lig = ligarPorNome(form.terceirizados, fisicoTerc, 'servico')
+    const novas = lig.livres
+    if (!lig.ligados && !novas.length) { toast('Todas as terceirizações do físico já estão no plano.'); return }
+    setForm(prev => ({ ...prev, terceirizados: [...lig.itens, ...novas.map(t => ({ servico: t.nome, idTarefa: t.id, vinculo: '', valorRef: '', custo: '' }))] }))
+    toast.success(`${lig.ligados} serviço(s) ligado(s) ao físico e ${novas.length} novo(s) trazido(s). Confira e salve.`)
   }
   // Medições do planejamento físico (ClickUp, tipo Medição): cada etapa do cronograma se liga a uma delas.
   const [fisicoMed, setFisicoMed] = useState([])
@@ -447,11 +449,12 @@ export default function PlanejamentoFinanceiro() {
   }, [projetoId])
   // Traz para o cronograma as medições do físico que ainda não têm etapa (nome, data e tarefa; valor e % o Financeiro preenche).
   const trazerMedDoFisico = () => {
-    const ligadas = new Set((form.medicoes || []).map(m => m.idTarefa).filter(Boolean))
-    const novas = fisicoMed.filter(t => !ligadas.has(t.id))
-    if (!novas.length) { toast('Todas as medições do físico já estão no cronograma.'); return }
-    setForm(prev => ({ ...prev, medicoes: [...(prev.medicoes || []), ...novas.map(t => ({ etapa: t.nome, percentual: '', valor: '', dataPrevisao: t.data || '', idTarefa: t.id }))] }))
-    toast.success(`${novas.length} medição(ões) do físico trazida(s) para o cronograma.`)
+    // 1º liga as etapas que já existem à tarefa de mesmo nome; só o que sobrar vira etapa nova.
+    const lig = ligarPorNome(form.medicoes, fisicoMed, 'etapa')
+    const novas = lig.livres
+    if (!lig.ligados && !novas.length) { toast('Todas as medições do físico já estão no cronograma.'); return }
+    setForm(prev => ({ ...prev, medicoes: [...lig.itens, ...novas.map(t => ({ etapa: t.nome, percentual: '', valor: '', dataPrevisao: t.data || '', idTarefa: t.id }))] }))
+    toast.success(`${lig.ligados} etapa(s) ligada(s) ao físico e ${novas.length} nova(s) trazida(s). Confira e salve.`)
   }
   const addRow = (key, obj) => setForm(prev => ({ ...prev, [key]: [...(prev[key] || []), obj] }))
   const delRow = (key, i) => setForm(prev => ({ ...prev, [key]: prev[key].filter((_, idx) => idx !== i) }))
@@ -1618,7 +1621,7 @@ export default function PlanejamentoFinanceiro() {
                     {isEditing && fisicoMed.length > 0 && (
                       <select value={m.idTarefa || ""} onChange={e => editRow("medicoes", i, "idTarefa", e.target.value)} style={{ ...INPUT, marginTop: 4, fontSize: 12 }} title="Tarefa de Medição do planejamento físico (ClickUp)">
                         <option value="">Tarefa no físico: nenhuma</option>
-                        {fisicoMed.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                        {ordenarTarefas(fisicoMed).map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
                         {m.idTarefa && !fisicoMed.some(f => f.id === m.idTarefa) && <option value={m.idTarefa}>Tarefa que saiu do físico ({m.idTarefa})</option>}
                       </select>
                     )}
@@ -1701,7 +1704,7 @@ export default function PlanejamentoFinanceiro() {
                     {fisicoTerc.length > 0 && (
                       <select value={t.idTarefa || ""} onChange={e => editRow("terceirizados", i, "idTarefa", e.target.value)} style={{ ...INPUT, marginTop: 4, fontSize: 11.5 }} title="Tarefa de Terceirização no planejamento físico (ClickUp)">
                         <option value="">Tarefa no físico: sem vínculo</option>
-                        {fisicoTerc.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                        {ordenarTarefas(fisicoTerc).map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
                         {t.idTarefa && !fisicoTerc.some(f => f.id === t.idTarefa) && <option value={t.idTarefa}>Tarefa que saiu do físico ({t.idTarefa})</option>}
                       </select>
                     )}
