@@ -15,6 +15,7 @@ export const CSS_IMPRESSAO = `
   th{background:#2A1C47;color:#fff}tbody tr:nth-child(even) td{background:#F1EFF6}
   td.n,th.n{text-align:right;white-space:nowrap}td.c,th.c{text-align:center}
   tr.g td{background:#DCD7EA!important;color:#2A1C47;font-weight:700}
+  tfoot{display:table-row-group}
   tfoot td{font-weight:700;background:#DCD7EA;color:#2A1C47}
   .rodape{margin-top:10px;padding-top:5px;border-top:1px solid #BFBFBF;color:#66667A;font-size:8px}
   .rodape b{color:#2A1C47}

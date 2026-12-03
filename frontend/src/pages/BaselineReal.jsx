@@ -113,7 +113,7 @@ export default function BaselineReal() {
     if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Previsto x recebido</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#1E1B2B}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 6px;color:#66667A}
-      table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #BFBFBF;padding:3px 5px;text-align:left}th{background:#F1EFF6}td.n{text-align:right;white-space:nowrap}
+      table{border-collapse:collapse;width:100%;margin-top:8px;font-size:10px}th,td{border:1px solid #BFBFBF;padding:3px 5px;text-align:left}th{background:#F1EFF6}td.n{text-align:right;white-space:nowrap}
       tfoot td{font-weight:700;background:#F1EFF6}@page{size:A4 landscape;margin:10mm}</style></head><body>
       <h1>Previsto × recebido: ${esc(p.nome)}</h1>
       <p>${esc(p.cliente)} · ${esc(p.setor || '')} · Responsável: ${esc(p.responsavel || '—')} · ${new Date().toLocaleDateString('pt-BR')}</p>
