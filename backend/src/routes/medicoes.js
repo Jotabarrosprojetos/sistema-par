@@ -66,6 +66,25 @@ router.get('/projeto/:id/fisico-financeiro', authMiddleware, authorize('PO','Com
   }
 });
 
+// POST /api/medicoes/projeto/:id/trazer-do-fisico — traz as tarefas de Medição do ClickUp para o financeiro (regra do Beto, 02/12/2026).
+// Sem { confirmar: true } só devolve a prévia (nada é gravado). Só acrescenta: vincula medição existente de mesmo nome e cria as que faltam
+// com valor zerado (só em projeto dentro da regra). Nunca altera valor, NF ou data e nunca apaga.
+router.post('/projeto/:id/trazer-do-fisico', authMiddleware, registrarRecusa('Medicoes'), authorize('Financeiro'), audit, async (req, res, next) => {
+  try {
+    const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
+    if (!proj) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    const { getTasks } = require('../services/clickupService');
+    const M = require('../services/fisicoFinanceiroMedicoes');
+    const plano = await M.planejarTrazerMedicoes({ db, lerTarefas: getTasks, idProjeto: req.params.id });
+    if (!(req.body && req.body.confirmar === true)) return res.json({ gravado: false, ...M.resumo(plano) });
+    const r = await M.aplicarTrazerMedicoes({ db, plano });
+    require('../services/medicoesService').invalidarCache();
+    res.json({ gravado: true, ...r, ...M.resumo(plano) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/medicoes — cria medição
 // Escrita fechada em 30/11/2026: a tela de Medições não edita mais (a edição à mão criava uma terceira versão da verdade).
 // Só Admin (que inclui o Financeiro e a Diretoria logados como Admin) mantém acesso, para correções pontuais.

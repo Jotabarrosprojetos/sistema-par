@@ -42,6 +42,16 @@ function FaixaFisicoFinanceiro({ fisico }) {
   )
 }
 
+// Texto da confirmação do botão "Trazer medições do físico" (a prévia vem do servidor, sem gravar nada).
+function textoDaPrevia(p) {
+  const nomes = (l) => l.slice(0, 6).map(x => `- ${x.nome}`).join('\n') + (l.length > 6 ? `\n- e mais ${l.length - 6}` : '')
+  const partes = []
+  if (p.vincular.length) partes.push(`Ligar ${p.vincular.length} medição(ões) que já existem à tarefa do ClickUp (valores, NF e datas não mudam):\n${nomes(p.vincular)}`)
+  if (p.criar.length) partes.push(`Criar ${p.criar.length} medição(ões) nova(s), com valor zerado para o Financeiro preencher:\n${nomes(p.criar)}`)
+  if (!p.regraVale) partes.push('Este projeto é anterior a 02/12/2026: só liga medições que já existem, não cria linha nova.')
+  return `${partes.join('\n\n')}\n\nConfirma?`
+}
+
 export default function Medicoes() {
   // Cores e peças do padrão do Par (identidade da Jota Barros), as mesmas das outras listas.
   const tk = useTokens()
@@ -62,6 +72,8 @@ export default function Medicoes() {
   const [incluirRecebidos, setIncluirRecebidos] = useState(false)
   // Confere as medições do projeto escolhido contra as tarefas de Medição do ClickUp (só lê e avisa).
   const [fisico, setFisico] = useState(null)
+  const [fisicoVersao, setFisicoVersao] = useState(0)
+  const [trazendo, setTrazendo] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -81,7 +93,23 @@ export default function Medicoes() {
     let vivo = true
     api.get(`/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/fisico-financeiro`).then(r => { if (vivo) setFisico(r.data) }).catch(() => {})
     return () => { vivo = false }
-  }, [filtroProjeto])
+  }, [filtroProjeto, fisicoVersao])
+
+  async function trazerDoFisico() {
+    if (!filtroProjeto || trazendo) return
+    setTrazendo(true)
+    try {
+      const url = `/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/trazer-do-fisico`
+      const { data: previa } = await api.post(url, {})
+      if (!previa.vincular.length && !previa.criar.length) { toast('Nada para trazer: todas as tarefas de medição do físico já têm medição.'); return }
+      if (!window.confirm(textoDaPrevia(previa))) return
+      const { data } = await api.post(url, { confirmar: true })
+      toast.success(`${data.criadas} medição(ões) criada(s), ${data.vinculadas} ligada(s) ao físico.`)
+      await load()
+      setFisicoVersao(v => v + 1)
+    } catch (e) { toast.error(e.response?.data?.error || 'Não foi possível trazer as medições do físico.') }
+    finally { setTrazendo(false) }
+  }
 
   const projetoMap = useMemo(() => Object.fromEntries(projetos.map(p => [p.ID_Projeto, p])), [projetos])
   const setorDe = (m) => m.setor || projetoMap[m.ID_Projeto]?.Setor || ''
@@ -217,6 +245,11 @@ export default function Medicoes() {
       </div>
       {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.alertar || (fisico.inconsistente && !fisico.regraVale)) && (
         <FaixaFisicoFinanceiro fisico={fisico} />
+      )}
+      {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.novas.length > 0 || fisico.semVinculo.length > 0) && (
+        <div style={{ marginBottom: 12 }}>
+          <button style={btn} onClick={trazerDoFisico} disabled={trazendo} title="Liga as medições ao ClickUp e cria as que faltam (mostra o que vai acontecer antes de gravar)">{trazendo ? 'Conferindo...' : 'Trazer medições do físico'}</button>
+        </div>
       )}
       {(de || ate) && (
         <div style={{ fontSize: 12, color: T.text2, marginBottom: 10 }}>
