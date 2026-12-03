@@ -1740,9 +1740,11 @@ router.post('/:id/travar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAME
 // com motivo, conferindo no OPP que o ID existe e que nenhum outro planejamento o usa. Fica no histórico do plano e na auditoria.
 router.post('/:id/corrigir-centro-custo', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {
-    if (negarSeNaoDiretoria(req, res)) return;
-    const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
+    if (negarSeNaoDiretoria(req, res, { mensagem: 'Só a Diretoria corrige o centro de custo ligado ao OPP. Se você é da Diretoria e vê esta mensagem, saia e entre de novo no Par.', codigo: 'SO_DIRETORIA_CORRIGE' })) return;
+    const localizar = () => db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
+    const plan = await localizar();
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (plan.Status !== 'Aprovado') return res.status(409).json({ error: `A correção vale só para planejamento Aprovado; este está em "${plan.Status}". Nada foi alterado.`, codigo: 'STATUS_NAO_APROVADO' });
     const novoId = String(req.body?.idCentroCusto == null ? '' : req.body.idCentroCusto).trim();
     const motivo = String(req.body?.motivo || '').trim();
     if (!/^\d+$/.test(novoId) || novoId === '0') return res.status(400).json({ error: 'Informe o ID numérico do centro de custo do OPP.', codigo: 'ID_INVALIDO' });
@@ -1759,19 +1761,24 @@ router.post('/:id/corrigir-centro-custo', authMiddleware, authorize(...PERFIS.ES
     if (!item) return res.status(404).json({ error: `O ID ${novoId} não existe no OPP (ou passou do limite de 500 centros de custo lidos). Nada foi alterado.`, codigo: 'ID_NAO_EXISTE_NO_OPP' });
     const emUso = planoQueUsaOCentroDeCusto(await db.findRows('Planejamentos', (p) => p.ID_Projeto !== plan.ID_Projeto), novoId, plan.ID_Projeto);
     if (emUso) return res.status(409).json({ error: `O centro de custo ID ${novoId} já está ligado ao planejamento "${emUso.Nome_Projeto}". Nada foi alterado.`, codigo: 'CENTRO_DE_CUSTO_EM_USO' });
+    // Relê o plano logo antes de gravar: a consulta ao OPP leva segundos e um salvar ou a conferência das 06h30 nesse intervalo não pode ser sobrescrito.
+    const atual = await localizar();
+    if (!atual || atual.Status !== 'Aprovado') return res.status(409).json({ error: 'O planejamento mudou enquanto a correção era conferida. Nada foi alterado; tente de novo.', codigo: 'PLANO_MUDOU' });
+    const outroUsou = planoQueUsaOCentroDeCusto(await db.findRows('Planejamentos', (p) => p.ID_Projeto !== atual.ID_Projeto), novoId, atual.ID_Projeto);
+    if (outroUsou) return res.status(409).json({ error: `O centro de custo ID ${novoId} já está ligado ao planejamento "${outroUsou.Nome_Projeto}". Nada foi alterado.`, codigo: 'CENTRO_DE_CUSTO_EM_USO' });
     let dados = {};
-    try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch { dados = {}; }
-    const antes = { id: plan.ID_Centro_Custo_OPP || dados.idCentroCustoOpp || '', nome: plan.Nr_Contrato_OS || dados.nrContratoOS || '' };
+    try { dados = JSON.parse(atual.Dados_JSON || '{}'); } catch { dados = {}; }
+    const antes = { id: atual.ID_Centro_Custo_OPP || dados.idCentroCustoOpp || '', nome: atual.Nr_Contrato_OS || dados.nrContratoOS || '' };
     const nomeNovo = String(item.desc_centro_custos || '').trim();
     const historico = [...(dados._historicoCentroCusto || []), { data: new Date().toISOString(), usuario: req.user?.nome || req.user?.email || 'Sistema', de: antes, para: { id: novoId, nome: nomeNovo }, motivo }];
-    await db.updateRowById('Planejamentos', 'ID', plan.ID, {
-      ...plan,
+    await db.updateRowById('Planejamentos', 'ID', atual.ID, {
+      ...atual,
       ID_Centro_Custo_OPP: novoId,
-      Nr_Contrato_OS: nomeNovo || plan.Nr_Contrato_OS,
+      Nr_Contrato_OS: nomeNovo || atual.Nr_Contrato_OS,
       Dados_JSON: JSON.stringify({ ...dados, idCentroCustoOpp: novoId, nrContratoOS: nomeNovo || dados.nrContratoOS, _historicoCentroCusto: historico }),
     });
     registrarAuditoria({
-      tabela: 'Planejamentos', acao: 'CORRECAO_CENTRO_CUSTO', idRegistro: plan.ID, nomeRegistro: plan.Nome_Projeto,
+      tabela: 'Planejamentos', acao: 'CORRECAO_CENTRO_CUSTO', idRegistro: atual.ID, nomeRegistro: atual.Nome_Projeto,
       dadosAntes: antes, dadosDepois: { id: novoId, nome: nomeNovo, motivo }, usuario: req.user,
     });
     res.json({ ok: true, message: `Centro de custo trocado para "${nomeNovo}" (ID ${novoId}).` });

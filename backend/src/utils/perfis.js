@@ -19,11 +19,12 @@ function podeDecidirPlanejamento(user) {
 /**
  * Responde 403 e devolve true se o usuário não pode decidir o planejamento. Quem chama faz `if (negarSeNaoDiretoria(req, res)) return;`.
  */
-function negarSeNaoDiretoria(req, res) {
+function negarSeNaoDiretoria(req, res, texto) {
   if (podeDecidirPlanejamento(req.user)) return false;
+  // `texto` ({ mensagem, codigo }) deixa outras rotas só da Diretoria (ex.: correção do centro de custo) dizerem o que de fato negam.
   res.status(403).json({
-    error: 'Só a Diretoria aprova ou rejeita planejamento financeiro. Se você é da Diretoria e vê esta mensagem, saia e entre de novo no Par.',
-    codigo: 'SO_DIRETORIA_DECIDE',
+    error: texto?.mensagem || 'Só a Diretoria aprova ou rejeita planejamento financeiro. Se você é da Diretoria e vê esta mensagem, saia e entre de novo no Par.',
+    codigo: texto?.codigo || 'SO_DIRETORIA_DECIDE',
   });
   return true;
 }

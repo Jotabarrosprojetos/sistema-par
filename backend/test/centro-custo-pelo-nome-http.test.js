@@ -184,6 +184,15 @@ test('corrigir centro de custo: só a Diretoria; exige ID válido, motivo, ID ex
   assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '31', motivo: 'curto' })).corpo.codigo, 'MOTIVO_CURTO');
   assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '777', motivo })).corpo.codigo, 'ID_NAO_EXISTE_NO_OPP');
   assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '32', motivo })).corpo.codigo, 'CENTRO_DE_CUSTO_EM_USO');
+  assert.equal((await chamarCorrecao('coordenador', 'c1', { idCentroCusto: '31', motivo })).corpo.codigo, 'SO_DIRETORIA_CORRIGE');
+  plano('c3', 'Rascunho', { ID_Centro_Custo_OPP: '98', Nome_Projeto: 'Obra C3' });
+  const rasc = await chamarCorrecao('diretoria', 'c3', { idCentroCusto: '31', motivo });
+  assert.equal(rasc.status, 409);
+  assert.equal(rasc.corpo.codigo, 'STATUS_NAO_APROVADO');
+  assert.equal((await chamarCorrecao('diretoria', 'nao-existe', { idCentroCusto: '31', motivo })).status, 404);
+  oppForaDoAr = true;
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '31', motivo })).status, 503);
+  oppForaDoAr = false;
   assert.equal(gravacoes.length, 0, 'nenhuma recusa pode gravar');
   const ok = await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '31', motivo });
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
