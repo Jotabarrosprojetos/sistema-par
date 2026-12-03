@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
 import { toast } from 'react-hot-toast'
-import { prepararExportacao, neutralizarFormula, htmlRelatorio } from '../../utils/tabelaPar'
+import { prepararExportacao, neutralizarFormula, htmlRelatorio, textoDaSoma } from '../../utils/tabelaPar'
 import { BotaoPar, useTokens, COR } from './ui'
 
 /**
@@ -22,9 +22,17 @@ export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opco
     if (pergunta === 'excel') {
       const aoa = [preparado.cabecalho]
       for (const g of preparado.grupos) {
-        if (g.titulo) aoa.push([`${opc.rotulo}: ${g.titulo} (${g.linhas.length})`])
+        if (g.titulo) {
+          const aviso = `${opc.rotulo}: ${g.titulo} (${g.linhas.length})`
+          const k = (g.somas || []).findIndex((v) => v !== null)
+          // Grupo com mais de um item mostra a soma na própria linha do grupo (grupo de um item só não precisa)
+          if (g.linhas.length > 1 && k > 0) aoa.push(g.somas.map((v, i) => (i === 0 ? aviso : v === null ? '' : textoDaSoma(preparado.colunas[i], v))))
+          else aoa.push([aviso])
+        }
         for (const l of g.linhas) aoa.push(l.map(neutralizarFormula))
       }
+      const k0 = (preparado.totais || []).findIndex((v) => v !== null)
+      if (k0 > 0 && preparado.grupos.reduce((n, g) => n + g.linhas.length, 0) > 1) aoa.push(preparado.totais.map((v, i) => (i === 0 ? 'Total geral' : v === null ? '' : textoDaSoma(preparado.colunas[i], v))))
       const ws = XLSX.utils.aoa_to_sheet(aoa)
       ws['!cols'] = preparado.colunas.map((c) => ({ wch: Math.max(10, Math.round((c.largura || 120) / 7)) }))
       ws['!freeze'] = { xSplit: 0, ySplit: 1 }

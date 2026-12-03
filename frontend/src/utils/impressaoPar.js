@@ -5,6 +5,7 @@ const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 export const CSS_IMPRESSAO = `
   body{font-family:Arial,Helvetica,sans-serif;font-size:9px;margin:0;color:#1E1B2B}
+  table,th,td{font-family:Arial,Helvetica,sans-serif;font-size:9px}
   .faixa{background:#2A1C47;color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #BFBFBF}
   .faixa h1{font-size:16px;margin:0;color:#fff}.faixa p{margin:3px 0 0;color:#DCD7EA;font-size:9px}
   .faixa .logo{background:#fff;border-radius:5px;padding:3px;display:flex}.faixa .logo img{height:38px;width:auto}

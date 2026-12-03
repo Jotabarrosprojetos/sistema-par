@@ -66,3 +66,37 @@ test('PDF: faixa índigo, título de grupo e texto escapado', () => {
   assert.match(h, /&lt;b&gt;X&lt;\/b&gt;/)
   assert.doesNotMatch(h, /<b>X<\/b>/)
 })
+
+// ── Somas por grupo e fonte uniforme (pedido do Beto, 03/12/2026) ──
+const colSoma = [
+  { chave: 'nome', titulo: 'Projeto' },
+  { chave: 'cliente', titulo: 'Cliente' },
+  { chave: 'valor', titulo: 'Valor', alinhar: 'right', soma: true, valor: (l) => l.valor },
+]
+const LS = [
+  { nome: 'A', cliente: 'Puiarés', valor: 100 },
+  { nome: 'B', cliente: 'Puiarés', valor: 50.5 },
+  { nome: 'C', cliente: 'Maria', valor: 20 },
+]
+
+test('somas: cada grupo e o total geral somam as colunas marcadas', () => {
+  const p = prepararExportacao({ linhas: LS, colunas: colSoma, getGrupo: (l) => l.cliente })
+  assert.deepEqual(p.grupos.map((g) => g.somas[2]), [20, 150.5])
+  assert.deepEqual(p.totais, [null, null, 170.5])
+})
+
+test('PDF: grupo com mais de um item mostra a soma na linha do grupo; grupo de um item só não mostra; total geral no rodapé', () => {
+  const p = prepararExportacao({ linhas: LS, colunas: colSoma, getGrupo: (l) => l.cliente })
+  const html = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: p, agruparPor: 'Cliente', emitidoEm: '03/12/2026' })
+  assert.match(html, /Cliente: Puiarés \(2\)<\/td><td class="n">R\$\s150,50<\/td>/)
+  assert.match(html, /<td colspan="3">Cliente: Maria \(1\)<\/td>/)
+  assert.match(html, /<tfoot>.*Total geral<\/td><td class="n">R\$\s170,50<\/td>/)
+})
+
+test('PDF sem coluna de soma continua como antes; documento com DOCTYPE e fonte única na tabela', () => {
+  const p = prepararExportacao({ linhas: LS, colunas, getGrupo: (l) => l.cliente })
+  const html = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: p, agruparPor: 'Cliente', emitidoEm: 'x' })
+  assert.ok(html.startsWith('<!DOCTYPE html>'))
+  assert.doesNotMatch(html, /<tfoot>/)
+  assert.match(html, /table,th,td\{font-family:Arial,Helvetica,sans-serif;font-size:9px\}/)
+})

@@ -68,7 +68,7 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
     { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
     { chave: 'status', titulo: 'Status do projeto', largura: 170, valor: (p) => p.Status || '' },
     { chave: 'plan', titulo: 'Planejamento', largura: 170, valor: planDe },
-    { chave: 'valor', titulo: 'Valor do contrato', largura: 150, alinhar: 'right', valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
+    { chave: 'valor', titulo: 'Valor do contrato', largura: 150, alinhar: 'right', soma: true, valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
     { chave: 'entrega', titulo: 'Entrega do contrato', largura: 140, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
     { chave: 'entregaPlan', titulo: 'Entrega planejada', largura: 140, valor: (p) => p.Data_Entrega_Planejada || '', render: (p) => formatDate(p.Data_Entrega_Planejada) || '—', exportar: (p) => formatDate(p.Data_Entrega_Planejada) || '' },
     { chave: 'abrir', titulo: 'Abrir', largura: 90, ordenavel: false, semExportar: true, render: () => <span style={{ color: COR.acao, fontWeight: 700 }}>Abrir</span> },

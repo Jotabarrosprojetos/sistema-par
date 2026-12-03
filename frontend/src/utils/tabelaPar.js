@@ -67,6 +67,19 @@ export function agruparLinhas(linhas, getGrupo) {
   return [...mapa.entries()].sort((a, b) => collator.compare(a[0], b[0])).map(([titulo, ls]) => ({ titulo, linhas: ls }))
 }
 
+const brl = (n) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n)
+
+/** Soma das colunas marcadas com `soma: true` (valor numérico de `valorSoma`, senão `valor`, senão o campo). Coluna sem soma fica null. */
+export function somarColunas(cols, linhas) {
+  return cols.map((c) => {
+    if (!c.soma) return null
+    const f = c.valorSoma || c.valor
+    return linhas.reduce((t, l) => { const v = Number(f ? f(l) : l[c.chave]); return Number.isFinite(v) ? t + v : t }, 0)
+  })
+}
+/** Texto da soma de uma coluna: `formatarSoma` da coluna, senão reais. */
+export const textoDaSoma = (c, n) => (c.formatarSoma ? c.formatarSoma(n) : brl(n))
+
 /**
  * Prepara o que vai para o Excel e o PDF: colunas visíveis na ordem da tela, texto puro (colunas de ação ficam de fora).
  * Devolve { cabecalho, colunas, grupos: [{ titulo, linhas: [[...]] }] }.
@@ -81,7 +94,8 @@ export function prepararExportacao({ linhas, colunas, getGrupo }) {
   return {
     cabecalho: cols.map((c) => c.titulo),
     colunas: cols,
-    grupos: agruparLinhas(linhas, getGrupo).map((g) => ({ titulo: g.titulo, linhas: g.linhas.map((l) => cols.map((c) => texto(c, l))) })),
+    grupos: agruparLinhas(linhas, getGrupo).map((g) => ({ titulo: g.titulo, linhas: g.linhas.map((l) => cols.map((c) => texto(c, l))), somas: somarColunas(cols, g.linhas) })),
+    totais: somarColunas(cols, linhas),
   }
 }
 
@@ -95,18 +109,31 @@ const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 /** HTML do relatório para imprimir ou salvar em PDF, no padrão da identidade da Jota Barros (faixa índigo, Arial). */
 export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm }) {
-  const { cabecalho, colunas, grupos } = preparado
+  const { cabecalho, colunas, grupos, totais } = preparado
+  const temSoma = (somas) => (somas || []).some((v) => v !== null && v !== undefined)
+  const primeira = (somas) => (somas || []).findIndex((v) => v !== null && v !== undefined)
+  // Linha de soma: o texto ocupa as colunas até a primeira coluna somada; as demais mostram a soma ou ficam vazias.
+  const celulasDeSoma = (somas, rotulo, classeRotulo) => {
+    const k = primeira(somas)
+    const resto = somas.slice(k).map((v, j) => `<td${alinha(colunas[k + j])}>${v === null || v === undefined ? '' : esc(textoDaSoma(colunas[k + j], v))}</td>`).join('')
+    return `<td${classeRotulo || ''}${k > 1 ? ` colspan="${k}"` : ''}>${rotulo}</td>${resto}`
+  }
   const alinha = (c) => (c.alinhar === 'right' ? ' class="n"' : c.alinhar === 'center' ? ' class="c"' : '')
   const cab = `<tr>${cabecalho.map((h, i) => `<th${alinha(colunas[i])}>${esc(h)}</th>`).join('')}</tr>`
   const corpo = grupos.map((g) => {
-    const t = g.titulo ? `<tr class="g"><td colspan="${cabecalho.length}">${esc(agruparPor || '')}: ${esc(g.titulo)} (${g.linhas.length})</td></tr>` : ''
+    const rotulo = `${esc(agruparPor || '')}: ${esc(g.titulo)} (${g.linhas.length})`
+    // Grupo com um item só não tem o que somar; com mais de um, a soma vem na própria linha do grupo.
+    const t = !g.titulo ? '' : (g.linhas.length > 1 && temSoma(g.somas) && primeira(g.somas) > 0)
+      ? `<tr class="g">${celulasDeSoma(g.somas, rotulo)}</tr>`
+      : `<tr class="g"><td colspan="${cabecalho.length}">${rotulo}</td></tr>`
     const ls = g.linhas.map((l) => `<tr>${l.map((v, i) => `<td${alinha(colunas[i])}>${esc(v)}</td>`).join('')}</tr>`).join('')
     return t + ls
   }).join('')
   const total = grupos.reduce((s, g) => s + g.linhas.length, 0)
+  const rodapeSoma = total > 1 && temSoma(totais) && primeira(totais) > 0 ? `<tfoot><tr>${celulasDeSoma(totais, 'Total geral')}</tr></tfoot>` : ''
   const sub = `${subtitulo || ''} · ${total} registros${agruparPor ? ` · agrupado por ${String(agruparPor).toLowerCase()}` : ''}`
-  return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
-    <table><thead>${cab}</thead><tbody>${corpo}</tbody></table>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
+    <table><thead>${cab}</thead><tbody>${corpo}</tbody>${rodapeSoma}</table>
     ${rodapeImpressao(titulo, emitidoEm)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`
 }
