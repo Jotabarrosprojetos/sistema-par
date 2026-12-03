@@ -102,7 +102,8 @@ test('linha de corte: projeto planejado antes de 02/12/2026 (ou sem plano datado
   assert.equal(novo.alertar, true);
 });
 
-test('o plano aprovado mais recente decide; plano ainda em aprovação não conta', () => {
+test('a primeira aprovação decide: reaprovar projeto antigo não o traz para a regra; plano em aprovação não conta', () => {
   assert.equal(S.dataDoPlanejamento([{ Status: 'Aprovado', Criado_Em: '2026-09-01', Aprovado_Em: '2026-09-05' }, { Status: 'Pendente Aprovação', Criado_Em: '2026-12-10' }]), '2026-09-05', 'plano em aprovação não conta');
+  assert.equal(S.dataDoPlanejamento([{ Status: 'Aprovado', Aprovado_Em: '2026-12-10' }, { Status: 'Aprovado', Aprovado_Em: '2026-09-05' }]), '2026-09-05', 'projeto antigo reaprovado depois do corte continua antigo')
   assert.equal(S.dataDoPlanejamento([]), '');
 });

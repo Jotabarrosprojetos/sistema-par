@@ -35,10 +35,11 @@ function linhaDaMedicao(m) {
   return { id: m.ID_Medicao, idTarefa: m.ID_Tarefa_ClickUp || '', nome: m.Etapa || '', data: m.Data_Previsao || '', comMovimento: medicaoTemMovimento(m) };
 }
 
-/** Data (AAAA-MM-DD) do plano APROVADO mais recente do projeto (aprovação, ou criação se faltar a data). Plano ainda em aprovação não conta: ainda não existem medições no financeiro. Vazio se não há plano aprovado. */
+/** Data (AAAA-MM-DD) da PRIMEIRA aprovação de plano do projeto (aprovação, ou criação se faltar a data): é ela que diz se o projeto nasceu depois da linha de corte.
+ * Replanejar ou reaprovar um projeto antigo não o traz para a regra. Plano ainda em aprovação não conta. Vazio se não há plano aprovado. */
 function dataDoPlanejamento(planos) {
   const datas = (planos || []).filter((p) => p.Status === 'Aprovado').map((p) => String(p.Aprovado_Em || p.Criado_Em || '').slice(0, 10)).filter(Boolean).sort();
-  return datas.length ? datas[datas.length - 1] : '';
+  return datas.length ? datas[0] : '';
 }
 
 /**

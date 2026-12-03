@@ -82,6 +82,7 @@ const MATRIZ = [
   ['terceirizados: editar (PO atualiza status e análise)', 'PUT', '/api/terceirizados/x', ['Diretoria', 'Comercial', 'PO', 'Coordenador']],
   ['projetos: criar', 'POST', '/api/projects/', ['Diretoria', 'PO', 'Comercial', 'Coordenador']],
   ['medições: gravar', 'POST', '/api/medicoes/', ['Diretoria', 'Financeiro']],
+  ['medições: conferir com o físico (só lê)', 'GET', '/api/medicoes/projeto/x/fisico-financeiro', ['Diretoria', 'Financeiro', 'Comercial', 'PO', 'Coordenador', 'Leitura-Financeiro']],
   ['OPP: vincular O.S.', 'POST', '/api/opp/vincular-os', ['Diretoria', 'Financeiro', 'Coordenador']],
   ['OPP: rota técnica (corrigir medições)', 'POST', '/api/opp/corrigir-medicoes', ['Diretoria', 'Admin']],
   ['auditoria', 'GET', '/api/auditoria/', ['Diretoria', 'Admin']],
