@@ -1,0 +1,40 @@
+const express = require('express');
+const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
+const { authMiddleware, authorize } = require('../middleware/auth');
+const { negarSeOutroSetor } = require('../utils/setorDoPO');
+const F = require('../utils/fisicoFinanceiro');
+
+// Planejamento físico (ClickUp) x plano financeiro do Par. Rotas só de leitura: nada é gravado e nada trava (regra do Beto, 02/12/2026).
+const router = express.Router();
+router.use(authMiddleware);
+const PERFIS = ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'];
+
+// O projeto precisa existir e, para o PO, ser do setor dele (negarSeOutroSetor responde 404).
+async function projetoLiberado(req, res) {
+  const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
+  if (!proj) { res.status(404).json({ error: 'Projeto não encontrado.' }); return null; }
+  if (negarSeOutroSetor(req, res, proj.Setor)) return null;
+  return proj;
+}
+
+// GET /api/fisico-financeiro/:idProjeto/terceirizacoes — terceirizações do físico, para o PO ligar cada terceirizado planejado à sua tarefa
+router.get('/:idProjeto/terceirizacoes', authorize(...PERFIS), async (req, res, next) => {
+  try {
+    if (!(await projetoLiberado(req, res))) return;
+    const { getTasks } = require('../services/clickupService');
+    const { tarefasDoFisico } = require('../services/fisicoFinanceiroTerceirizados');
+    res.json(await tarefasDoFisico({ db, lerTarefas: getTasks, idProjeto: req.params.idProjeto, tipo: F.TIPO_TERCEIRIZACAO }));
+  } catch (err) { next(err); }
+});
+
+// GET /api/fisico-financeiro/:idProjeto/terceirizados — o plano financeiro bate com as terceirizações do físico?
+router.get('/:idProjeto/terceirizados', authorize(...PERFIS), async (req, res, next) => {
+  try {
+    if (!(await projetoLiberado(req, res))) return;
+    const { getTasks } = require('../services/clickupService');
+    const { verificarTerceirizadosDoProjeto } = require('../services/fisicoFinanceiroTerceirizados');
+    res.json(await verificarTerceirizadosDoProjeto({ db, lerTarefas: getTasks, idProjeto: req.params.idProjeto }));
+  } catch (err) { next(err); }
+});
+
+module.exports = router;

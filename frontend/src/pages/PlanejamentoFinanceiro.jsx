@@ -419,6 +419,23 @@ export default function PlanejamentoFinanceiro() {
   useEffect(() => { if (tab === "despesas") carregarDespesasOPP() }, [tab, carregarDespesasOPP])
 
   const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
+  // Terceirizações do planejamento físico (ClickUp, tipo Terceirização) do projeto escolhido: cada terceirizado planejado se liga a uma delas.
+  const [fisicoTerc, setFisicoTerc] = useState([])
+  useEffect(() => {
+    setFisicoTerc([])
+    if (!projetoId) return undefined
+    let vivo = true
+    api.get(`/fisico-financeiro/${encodeURIComponent(projetoId)}/terceirizacoes`).then(r => { if (vivo) setFisicoTerc(r.data?.tarefas || []) }).catch(() => {})
+    return () => { vivo = false }
+  }, [projetoId])
+  // Traz para o plano as terceirizações do físico que ainda não têm item (nome e tarefa; custo e medição o PO preenche).
+  const trazerTercDoFisico = () => {
+    const ligadas = new Set((form.terceirizados || []).map(t => t.idTarefa).filter(Boolean))
+    const novas = fisicoTerc.filter(t => !ligadas.has(t.id))
+    if (!novas.length) { toast('Todas as terceirizações do físico já estão no plano.'); return }
+    setForm(prev => ({ ...prev, terceirizados: [...(prev.terceirizados || []), ...novas.map(t => ({ servico: t.nome, idTarefa: t.id, vinculo: '', valorRef: '', custo: '' }))] }))
+    toast.success(`${novas.length} terceirização(ões) do físico trazida(s) para o plano.`)
+  }
   const addRow = (key, obj) => setForm(prev => ({ ...prev, [key]: [...(prev[key] || []), obj] }))
   const delRow = (key, i) => setForm(prev => ({ ...prev, [key]: prev[key].filter((_, idx) => idx !== i) }))
   const editRow = (key, i, k2, v) => setForm(prev => {
@@ -1649,7 +1666,15 @@ export default function PlanejamentoFinanceiro() {
                 const percCustoSobreRef = vRef > 0 ? ((vCusto / vRef) * 100).toFixed(2) : "—"
                 return (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 0.7fr 0.7fr 0.7fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
-                  <Field label={i === 0 ? "Serviço / Descrição" : ""}><input value={t.servico || ""} onChange={e => editRow("terceirizados", i, "servico", e.target.value)} style={INPUT} placeholder="ex: Sondagem SPT" /></Field>
+                  <Field label={i === 0 ? "Serviço / Descrição" : ""}><input value={t.servico || ""} onChange={e => editRow("terceirizados", i, "servico", e.target.value)} style={INPUT} placeholder="ex: Sondagem SPT" />
+                    {fisicoTerc.length > 0 && (
+                      <select value={t.idTarefa || ""} onChange={e => editRow("terceirizados", i, "idTarefa", e.target.value)} style={{ ...INPUT, marginTop: 4, fontSize: 11.5 }} title="Tarefa de Terceirização no planejamento físico (ClickUp)">
+                        <option value="">Tarefa no físico: sem vínculo</option>
+                        {fisicoTerc.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                        {t.idTarefa && !fisicoTerc.some(f => f.id === t.idTarefa) && <option value={t.idTarefa}>Tarefa que saiu do físico ({t.idTarefa})</option>}
+                      </select>
+                    )}
+                  </Field>
                   <Field label={i === 0 ? "Vínculo (medição)" : ""}>
                     <select value={t.vinculo || ""} onChange={e => editRow("terceirizados", i, "vinculo", e.target.value)} style={INPUT}>
                       <option value="">Selecione a medição...</option>
@@ -1686,6 +1711,11 @@ export default function PlanejamentoFinanceiro() {
                 <div style={{ display: "flex", gap: 24, padding: "8px 12px", background: "#F8FAFC", borderRadius: 8, border: "1px solid #E2E8F0", marginBottom: 8, fontSize: 12, fontWeight: 700, color: "#475569" }}>
                   <span>Total Custo: <span style={{ color: "#0F172A" }}>{fmt(par.totalTerceiros)}</span></span>
                 </div>
+              )}
+              {fisicoTerc.length > 0 && (
+                <button onClick={trazerTercDoFisico} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px solid #5B4B8A", background: "#F1EFF6", color: "#2A1C47", fontWeight: 700, fontSize: 13, cursor: "pointer", marginBottom: 8 }}>
+                  Trazer terceirizações do físico ({fisicoTerc.length})
+                </button>
               )}
               <button onClick={() => addRow("terceirizados", { servico: "", vinculo: "", valorRef: "", custo: "" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #FDE68A", background: "#FFFBEB", color: "#B45309", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
                 <Plus size={14} /> Adicionar Terceirizado

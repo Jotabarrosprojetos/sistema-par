@@ -1,75 +1,71 @@
-// Terceirizados do financeiro x tarefas de Terceirização do físico, ligados pela tarefa ligada do ClickUp. node --test
+// Terceirizações do físico x terceirizados planejados no plano financeiro (idTarefa dentro do Dados_JSON). node --test
 const test = require('node:test');
 const assert = require('node:assert');
 const T = require('../src/services/fisicoFinanceiroTerceirizados');
 
 const PROJ = { ID_Projeto: 'P1', ID_ClickUp: 'L1', Setor: 'Arquitetura' };
-const PLANO = { ID_Projeto: 'P1', Status: 'Aprovado', Aprovado_Em: '2026-12-03T10:00:00Z' };
+const plano = (terc, extra = {}) => ({ ID_Projeto: 'P1', Status: 'Aprovado', Aprovado_Em: '2026-12-03T10:00:00Z', Dados_JSON: JSON.stringify({ terceirizados: terc }), ...extra });
 const fis = (id, extra = {}) => ({ id, name: 'Terc ' + id, custom_item_id: 1017, ...extra });
-const banco = (terc, planos = [PLANO]) => ({ readSheet: async (n) => ({ Projetos_Contratos: [PROJ], Planejamentos: planos, Terceirizados: terc }[n] || []) });
-const gestao = (id, ligada, extra = {}) => ({ ID: 'r' + id, ID_Projeto: 'P1', ID_Tarefa_ClickUp: 'g' + id, Servico: 'Serviço ' + id, Status: 'Confirmado', ...extra, _ligada: ligada });
-// lerTarefa devolve a tarefa de Gestão com a tarefa ligada
-const leitor = (terc) => async (idGestao) => { const t = terc.find((x) => x.ID_Tarefa_ClickUp === idGestao); return { linked_tasks: t && t._ligada ? [{ task_id: t._ligada }] : [] }; };
-const rodar = (terc, tarefas, extra = {}) => T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', db: banco(terc, extra.planos), lerTarefas: async () => tarefas, lerTarefa: leitor(terc), ...extra });
+const banco = (planos) => ({ readSheet: async (n) => ({ Projetos_Contratos: [PROJ], Planejamentos: planos }[n] || []) });
+const rodar = (planos, tarefas, extra = {}) => T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', db: banco(planos), lerTarefas: async () => tarefas, ...extra });
 
 test('tudo ligado: consistente; subtarefa (pendência) não conta como terceirização', async () => {
-  const terc = [gestao('1', 'f1')];
-  const r = await rodar(terc, [fis('f1'), fis('p1', { parent: 'f1' })]);
+  const r = await rodar([plano([{ servico: 'A', idTarefa: 'f1' }])], [fis('f1'), fis('p1', { parent: 'f1' })]);
   assert.equal(r.inconsistente, false);
   assert.equal(r.alertar, false);
 });
 
-test('terceirização nova no físico, sem terceirizado ligado no financeiro: inconsistente e alerta', async () => {
-  const terc = [gestao('1', 'f1')];
-  const r = await rodar(terc, [fis('f1'), fis('f2')]);
+test('terceirização nova no físico, sem item no plano: inconsistente e alerta', async () => {
+  const r = await rodar([plano([{ servico: 'A', idTarefa: 'f1' }])], [fis('f1'), fis('f2')]);
   assert.equal(r.inconsistente, true);
   assert.deepEqual(r.novas.map((t) => t.id), ['f2']);
   assert.equal(r.alertar, true);
 });
 
-test('terceirização excluída no físico: o terceirizado fica sem tarefa; com pagamento fica marcado', async () => {
-  const terc = [gestao('1', 'sumiu', { Valor_Pago: '1.500,00' }), gestao('2', 'sumiu2')];
-  const r = await rodar(terc, []);
+test('terceirização excluída no físico: o item planejado fica sem tarefa', async () => {
+  const r = await rodar([plano([{ servico: 'A', idTarefa: 'f1' }, { servico: 'B', idTarefa: 'sumiu' }])], [fis('f1')]);
   assert.equal(r.inconsistente, true);
-  assert.deepEqual(r.excluidas.map((l) => l.id).sort(), ['r1', 'r2']);
-  assert.deepEqual(r.marcadasSemTarefa.map((l) => l.id), ['r1']);
+  assert.deepEqual(r.excluidas.map((l) => l.nome), ['B']);
 });
 
-test('terceirizado sem tarefa ligada (cadastro antigo) não gera falso alerta: vai para "sem vínculo"', async () => {
-  const terc = [gestao('1', '')];
-  const r = await rodar(terc, [fis('f1')]);
-  assert.deepEqual(r.semVinculo.map((l) => l.id), ['r1']);
-  assert.deepEqual(r.novas.map((t) => t.id), ['f1'], 'a tarefa física continua sem terceirizado ligado');
+test('item do plano sem idTarefa (plano antigo ou digitado à mão) não gera falso alerta: vai para "sem vínculo"', async () => {
+  const r = await rodar([plano([{ servico: 'A' }])], []);
+  assert.equal(r.inconsistente, false);
+  assert.deepEqual(r.semVinculo.map((l) => l.nome), ['A']);
 });
 
-test('terceirizado cancelado não conta; mudar fornecedor ou valor não muda nada', async () => {
-  const terc = [gestao('1', 'f1', { Fornecedor: 'Outro', Valor_Contratado: '99' }), gestao('2', 'f2', { Status: 'Cancelado' })];
-  const r = await rodar(terc, [fis('f1'), fis('f2')]);
-  assert.deepEqual(r.novas.map((t) => t.id), ['f2'], 'o cancelado não cobre a tarefa f2');
+test('mudar fornecedor, custo ou valor de referência do item não muda nada', async () => {
+  const r = await rodar([plano([{ servico: 'A', idTarefa: 'f1', fornecedor: 'Outro', custo: '999', valorRef: '1' }])], [fis('f1')]);
+  assert.equal(r.inconsistente, false);
 });
 
-test('plano anterior à linha de corte: só informação e nenhuma leitura de tarefa ligada', async () => {
-  let leituras = 0;
-  const terc = [gestao('1', 'f1')];
-  const r = await T.verificarTerceirizadosDoProjeto({
-    idProjeto: 'P1', soSeRegraVale: true,
-    db: banco(terc, [{ ID_Projeto: 'P1', Status: 'Aprovado', Aprovado_Em: '2026-11-01' }]),
-    lerTarefas: async () => { leituras++; return []; }, lerTarefa: async () => { leituras++; return {}; },
-  });
+test('vale o plano aprovado mais recente; plano em aprovação não conta', async () => {
+  const antigo = plano([{ servico: 'A', idTarefa: 'f1' }], { Aprovado_Em: '2026-12-03T10:00:00Z' });
+  const novo = plano([{ servico: 'A', idTarefa: 'f1' }, { servico: 'B', idTarefa: 'f2' }], { Aprovado_Em: '2026-12-09T10:00:00Z' });
+  const emAprovacao = plano([], { Status: 'Pendente Aprovação', Criado_Em: '2026-12-12' });
+  const r = await rodar([antigo, novo, emAprovacao], [fis('f1'), fis('f2')]);
+  assert.equal(r.inconsistente, false);
+});
+
+test('plano anterior à linha de corte: só informação, sem alerta e sem ler o ClickUp quando pedido', async () => {
+  let leu = false;
+  const antigo = [plano([], { Aprovado_Em: '2026-11-01T10:00:00Z' })];
+  const r = await T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', soSeRegraVale: true, db: banco(antigo), lerTarefas: async () => { leu = true; return []; } });
   assert.equal(r.alertar, false);
-  assert.equal(leituras, 0);
+  assert.equal(leu, false);
+  const info = await rodar(antigo, [fis('f1')]);
+  assert.equal(info.inconsistente, true, 'a comparação continua aparecendo para a auditoria');
+  assert.equal(info.alertar, false);
 });
 
-test('tarefa de Gestão que não abre (apagada): sem vínculo, sem derrubar a conferência', async () => {
-  const terc = [gestao('1', 'f1')];
-  const r = await T.verificarTerceirizadosDoProjeto({ idProjeto: 'P1', db: banco(terc), lerTarefas: async () => [fis('f1')], lerTarefa: async () => { throw new Error('404'); } });
-  assert.deepEqual(r.semVinculo.map((l) => l.id), ['r1']);
+test('Dados_JSON quebrado ou sem terceirizados não derruba a conferência', async () => {
+  const quebrado = [{ ...plano([]), Dados_JSON: '{nao e json' }];
+  const r = await rodar(quebrado, [fis('f1')]);
+  assert.deepEqual(r.novas.map((t) => t.id), ['f1']);
 });
 
-test('movimento: valor pago, NF ou data de pagamento', () => {
-  assert.equal(T.terceirizadoTemMovimento({ Valor_Pago: '0' }), false);
-  assert.equal(T.terceirizadoTemMovimento({ Valor_Pago: '' }), false);
-  assert.equal(T.terceirizadoTemMovimento({ Valor_Pago: '10,50' }), true);
-  assert.equal(T.terceirizadoTemMovimento({ Nr_NF: '1' }), true);
-  assert.equal(T.terceirizadoTemMovimento({ Data_Pagamento: '2026-12-01' }), true);
+test('tarefasDoFisico lista só terceirização de verdade (sem subtarefa) para o PO escolher', async () => {
+  const r = await T.tarefasDoFisico({ idProjeto: 'P1', tipo: 1017, db: banco([]), lerTarefas: async () => [fis('f1', { due_date: String(Date.parse('2026-12-10T12:00:00Z')) }), fis('p1', { parent: 'f1' }), { id: 'm', name: 'M', custom_item_id: 1006 }] });
+  assert.deepEqual(r.tarefas.map((t) => [t.id, t.data]), [['f1', '2026-12-10']]);
+  assert.equal((await T.tarefasDoFisico({ idProjeto: 'X', tipo: 1017, db: banco([]), lerTarefas: async () => [] })).encontrado, false);
 });

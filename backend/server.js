@@ -29,6 +29,7 @@ const projectsRoutes = require('./src/routes/projects');
 const planejamentoRoutes = require('./src/routes/planejamento');
 const terceirizadosRoutes = require('./src/routes/terceirizados');
 const medicoesRoutes = require('./src/routes/medicoes');
+const fisicoFinanceiroRoutes = require('./src/routes/fisicoFinanceiro');
 const clickupRoutes = require('./src/routes/clickup');
 const opportuneRoutes = require('./src/routes/opportune');
 const oppRoutes = require('./src/routes/opp');
@@ -73,6 +74,7 @@ app.use('/api/projetos', projectsRoutes);
 app.use('/api/planejamento', planejamentoRoutes);
 app.use('/api/terceirizados', terceirizadosRoutes);
 app.use('/api/medicoes', medicoesRoutes);
+app.use('/api/fisico-financeiro', fisicoFinanceiroRoutes);
 app.use('/api/clickup/dashboards', clickupDashboardsRoutes); // antes de /api/clickup
 app.use('/api/clickup', clickupRoutes);
 app.use('/api/opportune', opportuneRoutes);
