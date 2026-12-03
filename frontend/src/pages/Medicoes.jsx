@@ -7,7 +7,7 @@ import api from '../utils/api'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui'
-import { CSS_IMPRESSAO, faixaImpressao, rodapeImpressao } from '../utils/impressaoPar'
+import ExportarPar from '../components/tabelaPar/ExportarPar'
 import {
   MOMENTOS, momentoDaMedicao, marcaDeAtraso, dataPrevista, dataParaPeriodo, valoresDaMedicao, somarMedicoes,
   mesRelativo, intervaloDoMes, dentroDoPeriodo,
@@ -24,7 +24,21 @@ const MARCA = {
   vencida_sem_faturar: 'Medição vencida sem faturar',
   faturado_vencido: 'Faturado vencido sem receber',
 }
-const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// Colunas do Excel e do PDF (kit padrão do Par: pergunta se agrupa por cliente ou setor e soma os valores por grupo)
+const COLUNAS_EXPORT = [
+  { chave: 'Setor', titulo: 'Setor', valor: (l) => l['Setor'] },
+  { chave: 'Projeto', titulo: 'Projeto', valor: (l) => l['Projeto'] },
+  { chave: 'Cliente', titulo: 'Cliente', valor: (l) => l['Cliente'] },
+  { chave: 'Medição', titulo: 'Medição', valor: (l) => l['Medição'] },
+  { chave: 'Data prevista', titulo: 'Data prevista', valor: (l) => l['Data prevista'] },
+  { chave: 'Nº OS (OPP)', titulo: 'Nº OS (OPP)', valor: (l) => l['Nº OS (OPP)'] },
+  ...['Valor total', 'Valor recebido', 'Saldo a receber'].map(t => ({ chave: t, titulo: t, alinhar: 'right', soma: true, valor: (l) => l[t], exportar: (l) => formatBRL(l[t]) })),
+  { chave: 'Nº NF', titulo: 'Nº NF', valor: (l) => l['Nº NF'] },
+  { chave: 'Vencimento', titulo: 'Vencimento', valor: (l) => l['Vencimento'] },
+  { chave: 'Data do recebimento', titulo: 'Data do recebimento', valor: (l) => l['Data do recebimento'] },
+  { chave: 'Momento', titulo: 'Momento', valor: (l) => l['Momento'] },
+  { chave: 'Atraso', titulo: 'Atraso', valor: (l) => l['Atraso'] },
+]
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 
 // Faixa do projeto escolhido: vermelha quando a regra vale (plano aprovado a partir de 02/12/2026) e o financeiro não bate com o físico;
@@ -146,29 +160,6 @@ export default function Medicoes() {
       }
     })
   }
-  function exportarExcel() {
-    const dados = linhasExport()
-    const ws = XLSX.utils.json_to_sheet([...dados, { 'Projeto': temFiltro ? 'TOTAL (filtrado)' : 'TOTAL', 'Valor total': totais.total, 'Valor recebido': totais.recebido, 'Saldo a receber': totais.saldo }])
-    ws['!cols'] = [14, 34, 26, 24, 14, 12, 16, 16, 16, 10, 14, 18, 26, 30].map(wch => ({ wch }))
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Medicoes')
-    XLSX.writeFile(wb, `Medicoes_e_faturamento_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`)
-  }
-  function exportarPdf() {
-    const dados = linhasExport()
-    const cols = Object.keys(dados[0] || { Projeto: '' })
-    const linhas = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${typeof d[c] === 'number' ? esc(formatBRL(d[c])) : esc(d[c])}</td>`).join('')}</tr>`).join('')
-    const w = window.open('', '_blank')
-    if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Medições e faturamento</title><style>${CSS_IMPRESSAO}</style></head><body>
-      ${faixaImpressao('Medições e faturamento', `${descricaoFiltro} · ${dados.length} registros`)}<div class="corpo">
-      <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>
-      <tfoot><tr><td colspan="6">${temFiltro ? 'TOTAL (filtrado)' : 'TOTAL'}</td><td class="n">${esc(formatBRL(totais.total))}</td><td class="n">${esc(formatBRL(totais.recebido))}</td><td class="n">${esc(formatBRL(totais.saldo))}</td><td colspan="5"></td></tr></tfoot></table>
-      ${rodapeImpressao('Medições e faturamento', new Date().toLocaleDateString('pt-BR'))}</div>
-      <script>window.onload=function(){window.print()}<\/script></body></html>`)
-    w.document.close()
-  }
-
   const Chip = ChipPar
 
   return (
@@ -183,8 +174,9 @@ export default function Medicoes() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={{ ...btn, background: incluirRecebidos ? '#ECFDF5' : T.card }} onClick={() => setIncluirRecebidos(v => !v)}>{incluirRecebidos ? 'Esconder recebidas' : 'Incluir recebidas'}</button>
-          <button style={btn} onClick={exportarExcel} disabled={!filtradas.length}><ArrowDownTrayIcon style={{ width: 15, height: 15 }} /> Excel</button>
-          <button style={btn} onClick={exportarPdf} disabled={!filtradas.length}><PrinterIcon style={{ width: 15, height: 15 }} /> PDF</button>
+          <ExportarPar titulo="Medições e faturamento" nomeArquivo="Medicoes_e_faturamento" linhas={linhasExport()} colunas={COLUNAS_EXPORT}
+            opcoesAgrupar={[{ rotulo: 'Cliente', get: (l) => l['Cliente'] }, { rotulo: 'Setor', get: (l) => l['Setor'] }]}
+            descricaoFiltro={descricaoFiltro} desabilitado={!filtradas.length} />
           <button style={btn} onClick={load}><ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar</button>
         </div>
       </div>

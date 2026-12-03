@@ -94,7 +94,7 @@ export function prepararExportacao({ linhas, colunas, getGrupo }) {
   return {
     cabecalho: cols.map((c) => c.titulo),
     colunas: cols,
-    grupos: agruparLinhas(linhas, getGrupo).map((g) => ({ titulo: g.titulo, linhas: g.linhas.map((l) => cols.map((c) => texto(c, l))), somas: somarColunas(cols, g.linhas) })),
+    grupos: agruparLinhas(linhas, getGrupo).map((g) => ({ titulo: g.titulo, linhas: g.linhas.map((l) => cols.map((c) => texto(c, l))), somas: somarColunas(cols, g.linhas), numeros: g.linhas.map((l) => cols.map((c) => { if (!c.soma) return null; const f = c.valorSoma || c.valor; const v = Number(f ? f(l) : l[c.chave]); return Number.isFinite(v) ? v : null })) })),
     totais: somarColunas(cols, linhas),
   }
 }

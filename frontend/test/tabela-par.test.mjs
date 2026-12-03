@@ -105,3 +105,9 @@ test('impressão: cores de fundo saem no PDF salvo (print-color-adjust exact)', 
   const html = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: prepararExportacao({ linhas: L, colunas, getGrupo: null }), agruparPor: '', emitidoEm: 'x' })
   assert.match(html, /print-color-adjust:exact/)
 })
+
+test('Excel: colunas somadas saem como número (numeros), as demais ficam nulas', () => {
+  const p = prepararExportacao({ linhas: LS, colunas: colSoma, getGrupo: (l) => l.cliente })
+  const g = p.grupos.find((x) => x.titulo === 'Puiarés')
+  assert.deepEqual(g.numeros, [[null, null, 100], [null, null, 50.5]])
+})
