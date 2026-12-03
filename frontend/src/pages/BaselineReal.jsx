@@ -151,6 +151,19 @@ export default function BaselineReal() {
       render: (x) => (x.ccLigado ? x.recebimentos.resumo.recebidas + ' de ' + x.recebimentos.resumo.previstas : <span style={{ color: '#66667A' }}>sem centro de custo ligado</span>),
       exportar: (x) => (x.ccLigado ? x.recebimentos.resumo.recebidas + ' de ' + x.recebimentos.resumo.previstas : 'sem centro de custo ligado') },
   ]
+  // Relatório 2 (decisão de 30/11): planejado x realizado por projeto. Planejado = custos do plano (PAR); realizado = pago no OPP + horas da equipe.
+  const colunasPlanReal = [
+    { chave: 'nome', titulo: 'Projeto', largura: 320, fixa: true, valor: (x) => x.nome || '', render: (x) => <b>{x.nome}</b> },
+    { chave: 'cliente', titulo: 'Cliente', largura: 200, valor: (x) => x.cliente || '' },
+    { chave: 'setor', titulo: 'Setor', largura: 120, valor: (x) => x.setor || '' },
+    { chave: 'contrato', soma: true, titulo: 'Contrato', largura: 140, alinhar: 'right', valor: (x) => x.valorContrato || 0, render: (x) => fmt(x.valorContrato), exportar: (x) => fmt(x.valorContrato) },
+    { chave: 'cplan', soma: true, titulo: 'Custo planejado', largura: 150, alinhar: 'right', valor: (x) => x.totalCustos || 0, render: (x) => fmt(x.totalCustos), exportar: (x) => fmt(x.totalCustos) },
+    { chave: 'copp', soma: true, titulo: 'Custo real OPP', largura: 150, alinhar: 'right', valor: (x) => x.custoRealOPP || 0, render: (x) => fmt(x.custoRealOPP), exportar: (x) => fmt(x.custoRealOPP) },
+    { chave: 'ceq', soma: true, titulo: 'Custo real equipe', largura: 150, alinhar: 'right', valor: (x) => x.custoRealEquipe || 0, render: (x) => fmt(x.custoRealEquipe), exportar: (x) => fmt(x.custoRealEquipe) },
+    { chave: 'creal', soma: true, titulo: 'Custo real total', largura: 150, alinhar: 'right', valor: (x) => x.custoRealTotal || 0, render: (x) => <b>{fmt(x.custoRealTotal)}</b>, exportar: (x) => fmt(x.custoRealTotal) },
+    { chave: 'saldoc', soma: true, titulo: 'Contrato menos custo real', largura: 170, alinhar: 'right', valorSoma: (x) => (x.valorContrato || 0) - (x.custoRealTotal || 0), valor: (x) => (x.valorContrato || 0) - (x.custoRealTotal || 0), render: (x) => fmt((x.valorContrato || 0) - (x.custoRealTotal || 0)), exportar: (x) => fmt((x.valorContrato || 0) - (x.custoRealTotal || 0)) },
+    { chave: 'pcons', titulo: '% do contrato gasto', largura: 150, alinhar: 'right', valor: (x) => (x.valorContrato > 0 ? (x.custoRealTotal || 0) / x.valorContrato * 100 : 0), render: (x) => (x.valorContrato > 0 ? ((x.custoRealTotal || 0) / x.valorContrato * 100).toFixed(1) + '%' : '—'), exportar: (x) => (x.valorContrato > 0 ? ((x.custoRealTotal || 0) / x.valorContrato * 100).toFixed(1) + '%' : '') },
+  ]
   const colunasMedicoes = [
     { chave: 'etapa', titulo: 'Medição', largura: 220, fixa: true, valor: (l) => l.etapa || '', render: (l) => <b>{l.etapa}</b> },
     { chave: 'perc', titulo: '% previsto', largura: 100, alinhar: 'right', valor: (l) => l.percentualPrevisto ?? null, render: (l) => (l.percentualPrevisto != null ? l.percentualPrevisto + '%' : '—'), exportar: (l) => (l.percentualPrevisto != null ? l.percentualPrevisto + '%' : '') },
@@ -203,7 +216,7 @@ export default function BaselineReal() {
       </div>
 
       {loading ? <div style={{ padding: 40, textAlign: 'center', color: T.text2 }}>Carregando...</div> : !p ? (
-        /* Carteira: uma linha por projeto */
+        <>
         <ListaPadrao idTela="previsto-recebido-carteira" titulo="Previsto × recebido, carteira" nomeArquivo="Previsto_x_recebido_carteira" linhas={porProjeto} colunas={colunasCarteira}
           chaveLinha={(x) => x.id} onLinhaClick={(x) => setIdSel(x.id)} carregando={loading} vazio="Nenhum projeto com esses filtros"
           agrupar={[{ rotulo: 'Cliente', get: (x) => x.cliente || 'Sem cliente' }, { rotulo: 'Setor', get: (x) => x.setor || 'Sem setor' }]}
@@ -214,6 +227,20 @@ export default function BaselineReal() {
             { rotulo: 'A receber', valor: fmt(ls.reduce((a, x) => a + (x.saldoReceber || 0), 0)) },
             { rotulo: 'Sem centro de custo ligado', valor: ls.filter((x) => !x.ccLigado).length, tom: ls.some((x) => !x.ccLigado) ? 'atencao' : undefined, filtro: (x) => !x.ccLigado },
           ]} />
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ fontSize: 14, fontWeight: 900, color: T.text1, marginTop: 18 }}>Planejado × realizado por projeto (custos)</div>
+          <div style={{ fontSize: 12, color: T.text2 }}>Custo planejado vem do plano aprovado; custo real = pago no OPP + horas da equipe. Números em conferência pela auditoria: não levar à diretoria antes.</div>
+          <ListaPadrao idTela="planejado-realizado-projeto" titulo="Planejado × realizado por projeto" nomeArquivo="Planejado_x_realizado_por_projeto" linhas={porProjeto} colunas={colunasPlanReal}
+            chaveLinha={(x) => x.id} onLinhaClick={(x) => setIdSel(x.id)} carregando={loading} vazio="Nenhum projeto com esses filtros"
+            agrupar={[{ rotulo: 'Cliente', get: (x) => x.cliente || 'Sem cliente' }, { rotulo: 'Setor', get: (x) => x.setor || 'Sem setor' }]}
+            cards={(ls) => [
+              { rotulo: 'Projetos no filtro', valor: ls.length },
+              { rotulo: 'Contratos', valor: fmt(ls.reduce((a, x) => a + (x.valorContrato || 0), 0)) },
+              { rotulo: 'Custo planejado', valor: fmt(ls.reduce((a, x) => a + (x.totalCustos || 0), 0)) },
+              { rotulo: 'Custo real', valor: fmt(ls.reduce((a, x) => a + (x.custoRealTotal || 0), 0)), tom: 'atencao' },
+            ]} />
+        </div>
+        </>
       ) : (
         /* Relatório do projeto */
         <div style={{ display: 'grid', gap: 14 }}>
