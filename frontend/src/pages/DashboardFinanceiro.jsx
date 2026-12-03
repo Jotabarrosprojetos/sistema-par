@@ -241,6 +241,13 @@ export default function DashboardFinanceiro() {
   if (!dados) return null
 
   const { kpis, receitaMensal, fluxoCaixa90, aging, rentabilidade, setores } = dados
+  const colunasCaixa = [
+    { chave: "mes", titulo: "Mês", largura: 140, fixa: true, valor: (r) => r.mes, render: (r) => <b>{mesCurto(r.mes)}</b>, exportar: (r) => mesCurto(r.mes) },
+    { chave: "recebido", soma: true, titulo: "Recebido", largura: 150, alinhar: "right", valor: (r) => r.recebido || 0, render: (r) => fmtR(r.recebido), exportar: (r) => fmtR(r.recebido) },
+    { chave: "aReceber", soma: true, titulo: "A receber", largura: 150, alinhar: "right", valor: (r) => r.aReceber || 0, render: (r) => fmtR(r.aReceber), exportar: (r) => fmtR(r.aReceber) },
+    { chave: "aPagar", soma: true, titulo: "A pagar", largura: 150, alinhar: "right", valor: (r) => r.aPagar || 0, render: (r) => fmtR(r.aPagar), exportar: (r) => fmtR(r.aPagar) },
+    { chave: "saldo", soma: true, titulo: "Saldo previsto (a receber − a pagar)", largura: 190, alinhar: "right", valor: (r) => (r.aReceber || 0) - (r.aPagar || 0), render: (r) => { const v = (r.aReceber || 0) - (r.aPagar || 0); return <b style={{ color: v < 0 ? "#DC2626" : "#16A34A" }}>{fmtR(v)}</b> }, exportar: (r) => fmtR((r.aReceber || 0) - (r.aPagar || 0)) },
+  ]
 
   const colunasRent = [
     { chave: "nome", titulo: "Projeto", largura: 320, fixa: true, valor: (r) => r.nome || "", render: (r) => <b>{r.nome}</b> },
@@ -343,6 +350,15 @@ export default function DashboardFinanceiro() {
           </div>
         </Secao>
       </div>
+
+      {/* Relatório 3: projeção de caixa, mês atual + 6 meses (mesma série do gráfico acima) */}
+      <Secao titulo="Projeção de caixa por mês — mês atual + 6 meses futuros" T={T}>
+        <div style={{ fontSize: 10, color: T.text3, marginBottom: 8 }}>
+          O mês atual acumula tudo dos meses anteriores · Saldo previsto = a receber menos a pagar · Números em conferência pela auditoria: não levar à diretoria antes
+        </div>
+        <ListaPadrao idTela="dashboard-financeiro-projecao-caixa" titulo="Projeção de caixa por mês" nomeArquivo="Projecao_de_caixa_por_mes" linhas={receitaMensal} colunas={colunasCaixa}
+          chaveLinha={(r) => r.mes} />
+      </Secao>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
         {/* Inadimplência / Aging */}
