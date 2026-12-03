@@ -13,6 +13,9 @@ router.use(authMiddleware);
 router.get('/', async (req, res, next) => {
   try {
     const { status, nivel } = req.query;
+    // `limit` (1 a 500) e `offset` valiam só no papel: o Dashboard pedia 20 e recebia todos os alertas ativos.
+    const limite = Math.min(Math.max(parseInt(req.query.limit, 10) || 0, 0), 500);
+    const deslocamento = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     let alertas = await db.readSheet('Alertas');
 
     // Filtra por perfil do usuário
@@ -38,7 +41,8 @@ router.get('/', async (req, res, next) => {
     const enriched = alertas.map((a) => ({ ...a, nomeProjeto: map[a.ID_Projeto] || '' }));
     const sorted = enriched.sort((a, b) => new Date(b.Data_Geracao) - new Date(a.Data_Geracao));
 
-    res.json(sorted);
+    res.set('X-Total-Count', String(sorted.length));
+    res.json(limite ? sorted.slice(deslocamento, deslocamento + limite) : sorted);
   } catch (err) {
     next(err);
   }
@@ -97,7 +101,7 @@ router.get('/count', async (req, res, next) => {
       return !vistos.includes(req.user.id);
     });
 
-    res.json({ total: relevantes.length, naoVistos: naoVistos.length });
+    res.json({ total: relevantes.length, naoVistos: naoVistos.length, criticos: relevantes.filter((a) => a.Nivel === 'error').length });
   } catch (err) {
     next(err);
   }

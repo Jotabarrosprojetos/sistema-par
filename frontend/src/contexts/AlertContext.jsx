@@ -16,7 +16,7 @@ export function AlertProvider({ children }) {
   const fetchAlerts = useCallback(async () => {
     if (!ativo) return
     try {
-      const res = await api.get('/alertas')
+      const res = await api.get('/alertas?limit=30')
       setAlerts(res.data)
       const countRes = await api.get('/alertas/count')
       setUnreadCount(countRes.data.naoVistos || 0)

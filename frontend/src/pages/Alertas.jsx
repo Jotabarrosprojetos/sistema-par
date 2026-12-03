@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CheckCircleIcon, ArrowTopRightOnSquareIcon,
@@ -50,7 +50,17 @@ const SETOR_COLORS = {
 function setorStyle(s) { return SETOR_COLORS[s] || { bg: '#F1F5F9', color: '#64748B' } }
 
 export default function Alertas() {
-  const { alerts, resolveAlert, refreshAlerts } = useAlerts()
+  const { resolveAlert: resolverNoContexto, refreshAlerts: atualizarContexto } = useAlerts()
+  // A lista completa só é lida aqui (o resto do sistema usa os 30 mais recentes e a contagem). Cada grupo mostra 25 de uma vez.
+  const [alerts, setAlerts] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [mostrando, setMostrando] = useState({})
+  const carregarTodos = useCallback(async () => {
+    try { setAlerts((await api.get('/alertas')).data || []) } catch { setAlerts([]) } finally { setCarregando(false) }
+  }, [])
+  useEffect(() => { carregarTodos() }, [carregarTodos])
+  const refreshAlerts = () => { atualizarContexto(); return carregarTodos() }
+  const resolveAlert = async (id) => { await resolverNoContexto(id); setAlerts((prev) => prev.filter((a) => a.ID !== id)) }
   const { user } = useAuth()
   const navigate = useNavigate()
   const [limpando, setLimpando] = useState(false)
@@ -228,7 +238,9 @@ export default function Alertas() {
         )}
       </div>
 
-      {alerts.length === 0 ? (
+      {carregando ? (
+        <div style={{ textAlign: 'center', padding: 48, color: '#94A3B8', fontSize: 14 }}>Carregando alertas...</div>
+      ) : alerts.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
           <div className="w-16 h-16 rounded-3xl bg-emerald-50 flex items-center justify-center mb-4 border border-emerald-100">
             <CheckCircleIcon className="w-8 h-8 text-emerald-500" />
@@ -262,7 +274,7 @@ export default function Alertas() {
 
                 {/* Alertas do grupo */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {lista.map(alerta => {
+                  {lista.slice(0, mostrando[chave] || 25).map(alerta => {
                     const Icon = cfg.icon
                     const setores = (alerta.Setor_Destino || '').split(',').map(s => s.trim()).filter(Boolean)
                     return (
@@ -324,6 +336,12 @@ export default function Alertas() {
                       </div>
                     )
                   })}
+                  {lista.length > (mostrando[chave] || 25) && (
+                    <button type="button" onClick={() => setMostrando((m) => ({ ...m, [chave]: (m[chave] || 25) + 25 }))}
+                      style={{ alignSelf: 'center', padding: '7px 16px', borderRadius: 8, border: '1.5px solid #E2E8F0', background: '#fff', color: '#5B4B8A', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                      Mostrar mais ({lista.length - (mostrando[chave] || 25)} restantes)
+                    </button>
+                  )}
                 </div>
               </div>
             )

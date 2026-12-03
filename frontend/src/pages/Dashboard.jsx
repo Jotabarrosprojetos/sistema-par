@@ -418,7 +418,7 @@ export default function Dashboard() {
   const [projetos, setProjetos] = useState([])
   const [planejamentos, setPlanejamentos] = useState([])
   const [medicoes, setMedicoes] = useState([])
-  const [alertas, setAlertas] = useState([])
+  const [totalCriticos, setTotalCriticos] = useState(0)
   const [oppStatus, setOppStatus] = useState(null)
   const [totalRecebidoOPP, setTotalRecebidoOPP] = useState(null)
   const [aReceberPrevisto, setAReceberPrevisto] = useState(null)
@@ -435,12 +435,12 @@ export default function Dashboard() {
       const [rP, rPl, rA, rM] = await Promise.allSettled([
         api.get('/projetos'),
         api.get('/planejamento'),
-        api.get('/alertas?status=ativo&limit=20'),
+        api.get('/alertas/count'),
         api.get('/medicoes'),
       ])
       if (rP.status === 'fulfilled') setProjetos(rP.value.data?.projetos || rP.value.data || [])
       if (rPl.status === 'fulfilled') setPlanejamentos(rPl.value.data?.planejamentos || rPl.value.data || [])
-      if (rA.status === 'fulfilled') setAlertas(rA.value.data?.alertas || rA.value.data || [])
+      if (rA.status === 'fulfilled') setTotalCriticos(rA.value.data?.criticos || 0)
       if (rM.status === 'fulfilled') setMedicoes(rM.value.data?.medicoes || rM.value.data || [])
       api.get('/opp/status').then(r => setOppStatus(r.data)).catch(() => setOppStatus({ ok: false }))
       api.get('/dashboard-financeiro').then(r => { setTotalRecebidoOPP(r.data?.kpis?.totalRecebido ?? null); setAReceberPrevisto(r.data?.kpis?.totalAReceber ?? null) }).catch(() => {})
@@ -551,7 +551,6 @@ export default function Dashboard() {
     ? baselineReal.filter(p => idsAprovadosFiltrados.has(p.idProjeto)).reduce((s, p) => s + (p.totalRecebido || 0), 0)
     : null
   const totalAReceber = totalAReceberBaseline !== null ? totalAReceberBaseline : (totalAReceberTabela + totalAReceberPlanejado)
-  const alertasCriticos = alertas.filter(a => a.Nivel === 'error')
 
   // Usa só status que vêm de fato do ClickUp (pedido do chefe). O PAR grava alguns
   // status por conta própria fora do fluxo do ClickUp — ex.: "Planejado", setado na
@@ -712,13 +711,13 @@ export default function Dashboard() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {alertasCriticos.length > 0 && (
+          {totalCriticos > 0 && (
             <button className="press-feedback" onClick={() => navigate('/alertas')} style={{
               padding: '8px 16px', borderRadius: 10, border: 'none',
               background: '#EF4444', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6,
             }}>
-              <AlertTriangle size={14} /> {alertasCriticos.length} alerta(s) crítico(s)
+              <AlertTriangle size={14} /> {totalCriticos} alerta(s) crítico(s)
             </button>
           )}
           <div style={{
