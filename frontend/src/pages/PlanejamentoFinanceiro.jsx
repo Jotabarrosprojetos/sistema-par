@@ -1234,6 +1234,9 @@ export default function PlanejamentoFinanceiro() {
               </span>
             )}
           </div>
+          <div style={{ fontSize: 11, color: sujo ? '#B45309' : T.text3, fontWeight: sujo ? 700 : 400, marginTop: 4 }}>
+            {sujo ? 'Há alterações que ainda não foram salvas. ' : ''}Se voltar para a lista sem salvar o rascunho, o que foi preenchido pode ser perdido.
+          </div>
         </div>
 
         {/* Action buttons */}
