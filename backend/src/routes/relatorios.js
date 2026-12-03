@@ -6,6 +6,7 @@ const PDFDocument = require('pdfkit');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { negarSeOutroSetor, idsProjetosVisiveis } = require('../utils/setorDoPO');
+const PDF = require('../utils/pdfIdentidade');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -201,24 +202,17 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
     const projetoDoPdf = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.idProjeto);
     if (negarSeOutroSetor(req, res, projetoDoPdf && projetoDoPdf.Setor)) return;
 
-    const doc = new PDFDocument({ margin: 50, size: 'A4' });
+    const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="Planejamento_${plan.Nome_Projeto?.replace(/\s/g, '_')}.pdf"`);
     doc.pipe(res);
 
-    // Cabeçalho
-    doc.fontSize(18).fillColor('#4338CA').text('PLANEJAMENTO FINANCEIRO', { align: 'center' });
-    doc.fontSize(11).fillColor('#64748B').text('Jota Barros Projetos — Engenharia & Arquitetura', { align: 'center' });
-    doc.fontSize(10).text(`PAR 2026 — Metodologia PAR`, { align: 'center' });
-    doc.moveDown(1);
-
-    doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke('#4338CA');
-    doc.moveDown(0.5);
+    // Cabeçalho na identidade da Jota Barros
+    PDF.cabecalho(doc, { titulo: 'Planejamento financeiro', subtitulo: `${plan.Nome_Projeto || ''} · Metodologia PAR` });
 
     // Informações Gerais
-    doc.fontSize(12).fillColor('#4338CA').text('INFORMAÇÕES GERAIS', { underline: false });
-    doc.moveDown(0.3);
-    doc.fontSize(10).fillColor('#1E293B');
+    PDF.secao(doc, 'Informações gerais');
+    doc.font('Helvetica').fontSize(10).fillColor(PDF.COR.texto);
 
     const info = [
       ['Projeto', plan.Nome_Projeto],
@@ -236,13 +230,9 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
     });
 
     doc.moveDown(1);
-    doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke('#E2E8F0');
-    doc.moveDown(0.5);
-
     // Parâmetros Financeiros
-    doc.fontSize(12).fillColor('#4338CA').text('PARÂMETROS FINANCEIROS');
-    doc.moveDown(0.3);
-    doc.fontSize(10).fillColor('#1E293B');
+    PDF.secao(doc, 'Parâmetros financeiros');
+    doc.font('Helvetica').fontSize(10).fillColor(PDF.COR.texto);
 
     const V = pBR(plan.Valor_Contrato || 0);
     const ip = Math.max(pBR(plan.Impostos_Perc || 16.33), 16.33);
@@ -282,7 +272,7 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
 
     // Assinaturas
     const ySign = doc.y;
-    doc.fontSize(10).fillColor('#374151');
+    doc.fontSize(10).fillColor(PDF.COR.texto);
     doc.text('_______________________________', 80, ySign);
     doc.text('Elaborado por', 80, ySign + 15, { align: 'left', width: 200 });
     doc.text(plan.Resp_Planejamento || '', 80, ySign + 30);
@@ -291,6 +281,7 @@ router.get('/planejamento/:idProjeto/pdf', async (req, res, next) => {
     doc.text('Aprovado por', 320, ySign + 15, { align: 'left', width: 200 });
     doc.text(plan.Resp_Aprovacao || '', 320, ySign + 30);
 
+    PDF.rodape(doc, { documento: `Planejamento financeiro - ${plan.Nome_Projeto || ''}` });
     doc.end();
   } catch (err) {
     next(err);
@@ -445,19 +436,14 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
     const data = await buildAuditData(projetosVis, tercVis, alertasVis);
     const erros = data.filter((p) => p.Auditoria === 'ERRO');
 
-    const doc = new PDFDocument({ margin: 45, size: 'A4', layout: 'landscape' });
+    const doc = new PDFDocument({ margin: 45, size: 'A4', layout: 'landscape', bufferPages: true });
     res.setHeader('Content-Type', 'application/pdf');
     const dataStr = new Date().toLocaleDateString('pt-BR');
     res.setHeader('Content-Disposition', `attachment; filename="Auditoria_${dataStr.replace(/\//g, '-')}.pdf"`);
     doc.pipe(res);
 
-    // ── Cabeçalho ──
-    doc.fontSize(16).fillColor('#1E3A5F').text('Jota Barros Projetos', { align: 'left' });
-    doc.fontSize(9).fillColor('#64748B').text(`Relatório de Auditoria`, { align: 'left', continued: true });
-    doc.text(`   Gerado em: ${dataStr}`, { align: 'right' });
-    doc.moveDown(0.5);
-    doc.moveTo(45, doc.y).lineTo(800, doc.y).lineWidth(1).stroke('#1E3A5F');
-    doc.moveDown(0.5);
+    // ── Cabeçalho na identidade da Jota Barros ──
+    PDF.cabecalho(doc, { titulo: 'Relatório de auditoria', subtitulo: `Gerado em ${dataStr}` });
 
     // ── Tabela ──
     const cols = [
@@ -474,7 +460,7 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
     let x = 45;
 
     // Header row
-    doc.rect(45, tableTop, cols.reduce((s, c) => s + c.width, 0), 18).fill('#1E3A5F');
+    doc.rect(45, tableTop, cols.reduce((s, c) => s + c.width, 0), 18).fill(PDF.COR.indigo);
     doc.fontSize(8).fillColor('#FFFFFF');
     cols.forEach((col) => {
       doc.text(col.label, x + 3, tableTop + 5, { width: col.width - 6, align: 'left' });
@@ -493,7 +479,7 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
         y = 45;
       }
 
-      const bg = i % 2 === 0 ? '#F8FAFC' : '#FFFFFF';
+      const bg = i % 2 === 0 ? PDF.COR.nevoa : '#FFFFFF';
       doc.rect(45, y, cols.reduce((s, c) => s + c.width, 0), rowH).fill(bg);
 
       const cells = [
@@ -510,7 +496,7 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
       cells.forEach((val, ci) => {
         const isErro = ci === 6 && val === 'ERRO';
         const isVenc = ci === 3 && row.Auditoria === 'ERRO';
-        doc.fillColor(isErro ? '#DC2626' : isVenc ? '#DC2626' : '#1E293B');
+        doc.fillColor(isErro ? PDF.COR.vermelho : isVenc ? PDF.COR.vermelho : PDF.COR.texto);
         doc.text(String(val), x + 3, y + 6, { width: cols[ci].width - 6, align: 'left', lineBreak: false });
         x += cols[ci].width;
       });
@@ -523,15 +509,15 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
 
     // ── Inconformidades ──
     if (erros.length > 0) {
-      doc.rect(45, y, cols.reduce((s, c) => s + c.width, 0), 20).fill('#FEF2F2');
-      doc.fontSize(10).fillColor('#991B1B').text('⚠ Inconformidades Encontradas (Checklist de Ajustes)', 48, y + 5);
+      doc.rect(45, y, cols.reduce((s, c) => s + c.width, 0), 20).fill(PDF.COR.vermelhoFundo);
+      doc.fontSize(10).fillColor(PDF.COR.vermelho).text('Inconformidades encontradas (checklist de ajustes)', 48, y + 5);
       y += 24;
 
       erros.forEach((p) => {
-        doc.fontSize(8).fillColor('#DC2626').text(`ERRO: ${p.Cliente} > ${p.Nome}`, 55, y);
+        doc.fontSize(8).fillColor(PDF.COR.vermelho).text(`ERRO: ${p.Cliente} > ${p.Nome}`, 55, y);
         y += 12;
         p.Erros.forEach((e) => {
-          doc.fillColor('#374151').text(`- ${e}`, 65, y);
+          doc.fillColor(PDF.COR.texto).text(`- ${e}`, 65, y);
           y += 11;
         });
         y += 2;
@@ -539,6 +525,7 @@ router.get('/auditoria/pdf', withTimeout(25000), async (req, res, next) => {
       });
     }
 
+    PDF.rodape(doc, { documento: 'Relatório de auditoria' });
     doc.end();
   } catch (err) {
     next(err);

@@ -174,3 +174,16 @@ test('baseline real: plano de projeto sem cadastro aparece com o setor do plano 
   assert.ok(!(await ler('poArq', '/api/baseline-real')).corpo.projetos.some((p) => p.idProjeto === 'orfao2'));
   tabelas.Planejamentos.pop();
 });
+
+test('PDFs na identidade da Jota Barros: planejamento e auditoria saem como PDF de verdade, com a faixa e o rodapé', async () => {
+  const token = jwt.sign({ id: 'u-diretoria', nome: 'diretoria', ...PESSOAS.diretoria }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  for (const rota of ['/api/relatorios/planejamento/a1/pdf', '/api/relatorios/auditoria/pdf']) {
+    const r = await fetch(base + rota, { headers: { authorization: 'Bearer ' + token } });
+    assert.equal(r.status, 200, rota);
+    assert.match(r.headers.get('content-type'), /application\/pdf/);
+    const b = Buffer.from(await r.arrayBuffer());
+    assert.equal(b.slice(0, 5).toString(), '%PDF-', rota);
+    assert.ok(b.length > 20000, 'a logo vai dentro do PDF: ' + b.length);
+    if (process.env.SALVAR_PDFS_DE_TESTE) require('node:fs').writeFileSync(process.env.SALVAR_PDFS_DE_TESTE + '/' + rota.split('/').slice(-2).join('-') + '.pdf', b);
+  }
+});

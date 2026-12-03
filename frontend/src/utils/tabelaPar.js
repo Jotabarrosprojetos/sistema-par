@@ -1,3 +1,4 @@
+import { CSS_IMPRESSAO, faixaImpressao, rodapeImpressao } from './impressaoPar.js'
 // Lógica pura do kit de tabelas do Par (ordenar, agrupar, preparar exportação). Sem React, testável com node --test.
 // Padrão pedido pelo Beto em 02/12/2026: vale para todas as tabelas do Par.
 
@@ -103,16 +104,9 @@ export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitid
     return t + ls
   }).join('')
   const total = grupos.reduce((s, g) => s + g.linhas.length, 0)
-  return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
-    body{font-family:Arial,Helvetica,sans-serif;font-size:9px;margin:0;color:#0F172A}
-    .faixa{background:#2A1C47;height:10px}.corpo{padding:14px 16px}
-    h1{font-size:15px;margin:0 0 4px;color:#2A1C47}p{margin:0 0 8px;color:#475569;font-size:9px}
-    table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 4px;text-align:left}
-    th{background:#F1F5F9}td.n,th.n{text-align:right;white-space:nowrap}td.c,th.c{text-align:center}
-    tr.g td{background:#E7E3F2;color:#2A1C47;font-weight:700}@page{size:A4 landscape;margin:8mm}
-    .rodape{margin-top:8px;color:#64748B;font-size:8px}</style></head><body><div class="faixa"></div><div class="corpo">
-    <h1>${esc(titulo)}</h1><p>${esc(subtitulo || '')} · ${total} registros${agruparPor ? ` · agrupado por ${esc(agruparPor.toLowerCase())}` : ''}</p>
+  const sub = `${subtitulo || ''} · ${total} registros${agruparPor ? ` · agrupado por ${String(agruparPor).toLowerCase()}` : ''}`
+  return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
     <table><thead>${cab}</thead><tbody>${corpo}</tbody></table>
-    <div class="rodape">Jota Barros Projetos · Par · emitido em ${esc(emitidoEm || '')}</div></div>
+    ${rodapeImpressao(titulo, emitidoEm)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`
 }

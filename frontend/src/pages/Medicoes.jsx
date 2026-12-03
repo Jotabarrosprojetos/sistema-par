@@ -7,6 +7,7 @@ import api from '../utils/api'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui'
+import { CSS_IMPRESSAO, faixaImpressao, rodapeImpressao } from '../utils/impressaoPar'
 import {
   MOMENTOS, momentoDaMedicao, marcaDeAtraso, dataPrevista, dataParaPeriodo, valoresDaMedicao, somarMedicoes,
   mesRelativo, intervaloDoMes, dentroDoPeriodo,
@@ -135,13 +136,11 @@ export default function Medicoes() {
     const linhas = dados.map(d => `<tr>${cols.map(c => `<td${typeof d[c] === 'number' ? ' class="n"' : ''}>${typeof d[c] === 'number' ? esc(formatBRL(d[c])) : esc(d[c])}</td>`).join('')}</tr>`).join('')
     const w = window.open('', '_blank')
     if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-    w.document.write(`<html><head><meta charset="utf-8"><title>Medições e faturamento</title><style>
-      body{font-family:Arial,sans-serif;font-size:9px;margin:16px;color:#0F172A}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 8px;color:#475569}
-      table{border-collapse:collapse;width:100%}th,td{border:1px solid #CBD5E1;padding:3px 4px;text-align:left}th{background:#F1F5F9}td.n{text-align:right;white-space:nowrap}
-      tfoot td{font-weight:700;background:#F1F5F9}@page{size:A4 landscape;margin:8mm}</style></head><body>
-      <h1>Medições e faturamento</h1><p>${esc(descricaoFiltro)} · ${dados.length} registros · ${new Date().toLocaleDateString('pt-BR')}</p>
+    w.document.write(`<html><head><meta charset="utf-8"><title>Medições e faturamento</title><style>${CSS_IMPRESSAO}</style></head><body>
+      ${faixaImpressao('Medições e faturamento', `${descricaoFiltro} · ${dados.length} registros`)}<div class="corpo">
       <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>
       <tfoot><tr><td colspan="6">${temFiltro ? 'TOTAL (filtrado)' : 'TOTAL'}</td><td class="n">${esc(formatBRL(totais.total))}</td><td class="n">${esc(formatBRL(totais.recebido))}</td><td class="n">${esc(formatBRL(totais.saldo))}</td><td colspan="5"></td></tr></tfoot></table>
+      ${rodapeImpressao('Medições e faturamento', new Date().toLocaleDateString('pt-BR'))}</div>
       <script>window.onload=function(){window.print()}<\/script></body></html>`)
     w.document.close()
   }
