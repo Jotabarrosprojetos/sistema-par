@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 320" width="260" height="320" role="img" aria-label="Jota, o engenheiro que apresenta o Par 2.0">
+  <ellipse cx="130" cy="308" rx="78" ry="8" fill="#2A1C47" opacity=".12"/>
+  <!-- pernas -->
+  <rect x="92" y="248" width="30" height="52" rx="6" fill="#3A3A4F"/>
+  <rect x="138" y="248" width="30" height="52" rx="6" fill="#3A3A4F"/>
+  <rect x="86" y="292" width="40" height="14" rx="7" fill="#1E1B2B"/>
+  <rect x="134" y="292" width="40" height="14" rx="7" fill="#1E1B2B"/>
+  <!-- braço direito acenando -->
+  <path d="M180 196 C206 190 222 170 228 142" fill="none" stroke="#2A1C47" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="229" cy="132" r="13" fill="#F2C9A0"/>
+  <!-- corpo -->
+  <path d="M82 206 Q82 188 104 184 L156 184 Q178 188 178 206 L184 258 L76 258 Z" fill="#2A1C47"/>
+  <!-- colete com faixas -->
+  <path d="M104 184 L130 224 L156 184 Z" fill="#fff" opacity=".12"/>
+  <rect x="100" y="204" width="12" height="54" fill="#F5B800"/>
+  <rect x="148" y="204" width="12" height="54" fill="#F5B800"/>
+  <rect x="82" y="236" width="96" height="8" fill="#F5B800" opacity=".95"/>
+  <!-- braço esquerdo com a prancheta -->
+  <path d="M84 200 C62 206 52 224 56 244" fill="none" stroke="#2A1C47" stroke-width="22" stroke-linecap="round"/>
+  <rect x="24" y="214" width="58" height="76" rx="7" fill="#fff" stroke="#2A1C47" stroke-width="4" transform="rotate(-6 53 252)"/>
+  <rect x="42" y="208" width="22" height="10" rx="3" fill="#5B4B8A" transform="rotate(-6 53 252)"/>
+  <g stroke="#9A93AF" stroke-width="3" stroke-linecap="round" transform="rotate(-6 53 252)">
+    <line x1="34" y1="236" x2="72" y2="236"/><line x1="34" y1="248" x2="72" y2="248"/><line x1="34" y1="260" x2="62" y2="260"/><line x1="34" y1="272" x2="68" y2="272"/>
+  </g>
+  <circle cx="58" cy="248" r="11" fill="#F2C9A0"/>
+  <!-- pescoço e cabeça -->
+  <rect x="118" y="170" width="24" height="20" rx="8" fill="#E9B88A"/>
+  <circle cx="130" cy="136" r="46" fill="#F2C9A0"/>
+  <circle cx="86" cy="140" r="7" fill="#F2C9A0"/>
+  <circle cx="174" cy="140" r="7" fill="#F2C9A0"/>
+  <!-- rosto -->
+  <circle cx="113" cy="136" r="5.5" fill="#1E1B2B"/><circle cx="147" cy="136" r="5.5" fill="#1E1B2B"/>
+  <circle cx="115" cy="134" r="1.8" fill="#fff"/><circle cx="149" cy="134" r="1.8" fill="#fff"/>
+  <path d="M104 126 Q113 120 122 125" fill="none" stroke="#1E1B2B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M138 125 Q147 120 156 126" fill="none" stroke="#1E1B2B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M110 154 Q130 172 150 154" fill="#fff" stroke="#1E1B2B" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="102" cy="150" r="7" fill="#F08A8A" opacity=".35"/><circle cx="158" cy="150" r="7" fill="#F08A8A" opacity=".35"/>
+  <!-- capacete -->
+  <path d="M78 112 C78 62 104 44 130 44 C156 44 182 62 182 112 Z" fill="#5B4B8A"/>
+  <path d="M122 44 L138 44 L138 112 L122 112 Z" fill="#2A1C47"/>
+  <rect x="64" y="108" width="132" height="13" rx="6.5" fill="#2A1C47"/>
+  <circle cx="130" cy="82" r="15" fill="#fff"/>
+  <text x="130" y="89.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="22" fill="#2A1C47">J</text>
+</svg>

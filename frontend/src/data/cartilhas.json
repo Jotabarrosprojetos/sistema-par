@@ -1,0 +1,432 @@
+{
+ "versao": "dezembro de 2026",
+ "naoPronto": [
+  "Aviso de medição sem aprovação anterior: está programado, mas desligado. Será validado com um caso real antes de ligar.",
+  "Comentário automático na tarefa de Medição do ClickUp: não existe ainda.",
+  "Aviso ao usar o botão Voltar do navegador: fica para 2027.",
+  "Relatórios: os números seguem em conferência pela auditoria e não vão à diretoria antes de auditados."
+ ],
+ "perfis": {
+  "po": {
+   "nome": "PO",
+   "titulo": "Cartilha do PO",
+   "sub": "Para quem planeja os projetos do seu setor",
+   "jota": "Oi, eu sou o Jota. Vou te mostrar o que o Par 2.0 te dá para planejar o seu setor: o rascunho que não perde nada, os relatórios do plano, a sequência de medições por prazo e o aviso quando o físico não bate com o plano.",
+   "muda": [
+    [
+     "Salvar Rascunho",
+     "Grava tudo o que está na tela, mesmo incompleto. Depois de salvar, o Par lê o plano de volta e avisa se algum campo voltou diferente. Os campos obrigatórios e a soma de 100% das medições só travam o envio para aprovação."
+    ],
+    [
+     "Sair da tela",
+     "Se há alteração sem salvar, o Par pergunta antes de você sair. Vale para Voltar para a lista, Relatórios, menu lateral e fechar ou atualizar a aba. O botão Voltar do navegador ainda não avisa."
+    ],
+    [
+     "Relatórios do planejamento",
+     "Na lista de Planejamento Financeiro há o botão Relatórios: todos os planos aprovados do seu setor, com indicadores, resumo financeiro, cronograma de medições, equipe, terceirizados e despesas. Dá para filtrar por setor e buscar por projeto ou cliente, e gerar PDF de um projeto ou o PDF Consolidado. Depois de aprovado, o projeto tem também o botão Excel."
+    ],
+    [
+     "REL. MED",
+     "Ao lado de Relatórios, o REL. MED mostra uma linha por projeto e as medições em sequência (1ª, 2ª, 3ª...), cada uma com valor, data prevista e status: Recebida, Pendente ou Atrasada. Tem Excel e PDF. Serve para ver de uma vez onde o cronograma do plano está atrasando."
+    ],
+    [
+     "Medições pelo prazo",
+     "Em Medições & Faturamento você filtra as medições do seu setor por momento, por projeto e por período. O passo a passo está logo abaixo."
+    ],
+    [
+     "Ajustar o plano pelo físico",
+     "Cada etapa de medição e cada terceirizado pode ser ligado à tarefa do ClickUp pelo seletor \"Tarefa no físico\". Quando o ClickUp tem uma tarefa de Medição ou de Terceirização sem etapa no plano (ou o contrário), o Par avisa você e o Financeiro. Você tem 3 dias úteis para replanejar. Passado o prazo, a Diretoria é avisada."
+    ],
+    [
+     "Ordem de compra no terceirizado",
+     "Campo novo, \"Ordem de compra no OPP\": você digita o número e a tela mostra quanto o OPP já pagou nessa ordem. A linha fica só para leitura até você clicar em Editar."
+    ]
+   ],
+   "passos": [
+    "Abra o projeto em Planejamento Financeiro e confira o centro de custo do OPP e o link do ClickUp.",
+    "Preencha o que já sabe e clique em Salvar Rascunho. Pode salvar incompleto: nada se perde.",
+    "Nas medições, ligue cada etapa à tarefa de Medição do ClickUp. O botão \"Trazer medições do físico\" liga por nome, e só quando o nome é único nos dois lados. O que não casa vira linha nova: confira.",
+    "Nos terceirizados, faça o mesmo com as tarefas de Terceirização e digite a ordem de compra de cada serviço. Para mudar uma linha, clique em Editar.",
+    "Veja os avisos de margem, custo de produção e terceirizados. Se algum passar do limite, escreva a ressalva ou peça a autorização da Diretoria.",
+    "Salve de novo e leia a mensagem. Se algum campo voltou diferente, corrija antes de sair.",
+    "Quando estiver tudo completo, envie para aprovação. Quem aprova é a Diretoria.",
+    "Para acompanhar o prazo das medições: abra Medições & Faturamento, clique em \"Este mês\" ou \"Próximo mês\" (ou escolha um mês ou datas De e até em Período) e use os botões de momento para separar o que está em execução, a faturar e faturado. Para ver só um projeto, escolha-o em Projeto.",
+    "No mesmo projeto, a faixa vermelha no alto da tela diz o que está diferente entre o plano e o ClickUp. Corrija o plano (replanejar) ou ajuste a tarefa no ClickUp em até 3 dias úteis.",
+    "Para ver todas as medições do setor em sequência, use o REL. MED na lista de Planejamento Financeiro. Para o plano completo de um projeto aprovado, use Relatórios."
+   ],
+   "extras": [
+    [
+     "Como filtrar as medições pelo prazo",
+     [
+      "Entre em Medições & Faturamento. Você só vê as medições do seu setor.",
+      "Momento: os botões do alto separam Medição (em execução), A faturar, Faturado (a receber) e Recebido, cada um com a contagem. As recebidas ficam escondidas; para vê-las, clique em \"Incluir recebidas\" ou escolha o momento Recebido.",
+      "Prazo: em Período, clique em \"Este mês\" ou \"Próximo mês\", escolha outro mês no seletor, ou digite as datas De e até. O período vale pelo vencimento da nota nas medições já faturadas e pela data prevista nas demais. Linhas sem data ficam fora do período, e a tela diz quantas.",
+      "Projeto, Cliente e a busca (nome do projeto, cliente ou número da NF) afinam o resultado.",
+      "A coluna \"Data prevista\" e a marca \"Medição vencida sem faturar\" mostram o que passou do prazo e ainda não virou nota.",
+      "Os cartões de valor total, recebido e a receber somam só o que está filtrado. Excel e PDF saem com o mesmo filtro. O botão Limpar volta tudo ao normal."
+     ]
+    ],
+    [
+     "Quando o ClickUp muda e o plano não acompanha",
+     [
+      "O Par compara o plano aprovado com as tarefas do físico no ClickUp, pelo tipo da tarefa: Medição e Terceirização. O nome da tarefa não vale.",
+      "Você recebe o alerta quando aparece tarefa nova de Medição ou de Terceirização sem etapa no plano, e também quando uma etapa ou um terceirizado do plano deixa de ter tarefa no ClickUp. Isso acontece se a tarefa foi apagada, arquivada, virou subtarefa ou teve o tipo trocado (deixou de ser Medição ou Terceirização).",
+      "O alerta só funciona para a etapa ou o terceirizado que está ligado a uma tarefa pelo seletor \"Tarefa no físico\". Item sem essa ligação não gera alerta: ligue todos.",
+      "Mudar só a data da tarefa não é problema: vai para a lista de mudanças de data. Mudar fornecedor, valor ou ordem de compra também não dispara o alerta.",
+      "Quando o alerta chegar, replaneje o projeto ou conserte a tarefa no ClickUp (por exemplo, devolvendo o tipo Terceirização) em até 3 dias úteis. Se passar, a Diretoria é avisada. O alerta não trava nada.",
+      "Vale para plano aprovado a partir de 02/12/2026. Projeto concluído ou arquivado não é conferido."
+     ]
+    ]
+   ],
+   "duvidas": [
+    [
+     "Salvei e apareceu aviso vermelho com campos que voltaram diferentes",
+     "O plano foi gravado, mas o Par leu algo diferente do que estava na tela. Confira os campos listados, corrija e salve de novo. Se repetir, avise o Beto com o nome do projeto."
+    ],
+    [
+     "A tela perguntou se quero sair e eu não salvei",
+     "Escolha ficar, salve o rascunho e saia. Se escolher sair, o que foi preenchido depois do último salvamento se perde."
+    ],
+    [
+     "Não vejo a medição que procuro",
+     "Confira se o botão \"Incluir recebidas\" está ligado (recebidas ficam escondidas), se há período escolhido (linhas sem data ficam fora) e clique em Limpar para tirar todos os filtros."
+    ],
+    [
+     "A ordem de compra diz que o pago só aparece depois que o plano é aprovado",
+     "É o esperado para o PO: o Par só mostra o pago de ordem que está em plano aprovado do setor dele."
+    ],
+    [
+     "A ordem de compra aparece como não encontrada no OPP",
+     "A lista do OPP é atualizada a cada 2 horas. Confira o número e tente mais tarde. O pago do OPP só casa em parte das ordens: na dúvida, confira no OPP."
+    ],
+    [
+     "O botão \"Trazer do físico\" criou linhas novas em vez de ligar",
+     "Os nomes não eram iguais nos dois lados, ou havia mais de uma tarefa com o mesmo nome. Apague a linha nova e ligue a etapa existente pelo seletor."
+    ]
+   ],
+   "relatorios": "Você vê, só do seu setor: Planejamento Financeiro (com Relatórios e REL. MED), Aprovação, Medições & Faturamento, Terceirizados e o painel dos terceirizados.",
+   "prints": [
+    {
+     "arquivo": "planejamento-lista.jpg",
+     "legenda": "Planejamento Financeiro: lista dos projetos, com os filtros por setor, situação do planejamento e status do projeto."
+    },
+    {
+     "arquivo": "planejamento-formulario.jpg",
+     "legenda": "Planejamento de um projeto: a mensagem fixa sob o título lembra que sair sem salvar o rascunho pode perder o que foi preenchido."
+    },
+    {
+     "arquivo": "medicoes.jpg",
+     "legenda": "Medições e Faturamento: valor total, recebido e saldo por medição, com os botões de Excel e PDF."
+    }
+   ]
+  },
+  "financeiro": {
+   "nome": "Financeiro",
+   "titulo": "Cartilha do Financeiro",
+   "sub": "Para quem acompanha medição, recebimento e pagamento",
+   "jota": "Oi, eu sou o Jota. No Par 2.0 o Financeiro recebe o alerta do físico que não bate com o plano, vê as medições em sequência por prazo e ganha relatórios com Excel e PDF. Vou te mostrar onde está cada um.",
+   "muda": [
+    [
+     "Alerta do físico",
+     "Quando o ClickUp tem tarefa de Medição ou de Terceirização nova ou excluída sem a etapa correspondente no plano aprovado (ou o contrário), o alerta chega para você e para o PO do setor. O PO tem 3 dias úteis para replanejar. Passado o prazo, a Diretoria é avisada. Só vale para plano aprovado a partir de 02/12/2026."
+    ],
+    [
+     "Relatórios do planejamento",
+     "Na lista de Planejamento Financeiro, o botão Relatórios traz todos os planos aprovados, de todos os setores, com indicadores, resumo financeiro, cronograma de medições, equipe, terceirizados e despesas. Filtra por setor, busca por projeto ou cliente, e gera PDF por projeto ou o PDF Consolidado. Depois de aprovado, o projeto tem o botão Excel."
+    ],
+    [
+     "REL. MED",
+     "Uma linha por projeto, com as medições em sequência (1ª, 2ª, 3ª...), cada uma com valor, data prevista e status Recebida, Pendente ou Atrasada. Filtra por setor e tem Excel e PDF. Mostra de uma vez onde o cronograma dos planos está atrasando."
+    ],
+    [
+     "Medições pelo prazo",
+     "Em Medições & Faturamento você filtra por momento, setor, projeto, cliente e período. O passo a passo está logo abaixo."
+    ],
+    [
+     "Ajustar o plano pelo físico",
+     "Ao escolher um projeto em Medições & Faturamento, a faixa vermelha mostra as tarefas de medição novas no ClickUp sem etapa no plano e as etapas do plano sem tarefa no ClickUp. Você pode trazer as medições do físico para o plano; o que não casa por nome vira linha nova, e a ligação é conferida com o PO."
+    ],
+    [
+     "Ordem de compra",
+     "Em cada terceirizado há o campo \"Ordem de compra no OPP\". Você vê na hora quanto o OPP já pagou. Esse pago vem da lista do OPP, atualizada a cada 2 horas, e só casa em parte das ordens."
+    ],
+    [
+     "Relatórios nas telas de origem",
+     "A tela Relatórios Gerenciais saiu. Os relatórios ficam nas telas de origem, todos com Excel e PDF, soma por grupo, total geral e data e hora no nome do arquivo."
+    ],
+    [
+     "Projeto concluído ou arquivado",
+     "O Par deixa de ler o ClickUp desses projetos. Se voltarem a andar, voltam a ser lidos."
+    ]
+   ],
+   "passos": [
+    "Quando chegar o alerta do físico que não bate com o financeiro, abra o projeto e acompanhe o prazo de 3 dias úteis do PO.",
+    "Para medição, recebido e saldo: Medições & Faturamento, com os filtros descritos abaixo.",
+    "Para ver todas as medições dos planos em sequência, por setor: REL. MED na lista de Planejamento Financeiro.",
+    "Para o plano completo de um projeto aprovado, ou o consolidado de todos: Relatórios, na mesma lista.",
+    "Para o que o plano previu contra o que o OPP mostra como recebido: Previsto × recebido. Ali também está o planejado x realizado por projeto.",
+    "Para rentabilidade por projeto e projeção de caixa por mês (mês atual mais 6): Dashboard Financeiro.",
+    "Antes de usar um número fora do escritório, confira se a auditoria já fechou aquele dado.",
+    "Antes de baixar ou cobrar uma ordem de compra, confirme o pago no OPP."
+   ],
+   "extras": [
+    [
+     "Como filtrar as medições pelo prazo",
+     [
+      "Entre em Medições & Faturamento. Você vê todos os setores; os botões Arquitetura, Saneamento, Infraestrutura e Administrativo separam por setor.",
+      "Momento: os botões do alto separam Medição (em execução), A faturar, Faturado (a receber) e Recebido, cada um com a contagem. As recebidas ficam escondidas; para vê-las, clique em \"Incluir recebidas\" ou escolha o momento Recebido.",
+      "Prazo: em Período, clique em \"Este mês\" ou \"Próximo mês\", escolha outro mês no seletor, ou digite as datas De e até. O período vale pelo vencimento da nota nas medições já faturadas e pela data prevista nas demais. Linhas sem data ficam fora do período, e a tela diz quantas.",
+      "Projeto, Cliente e a busca (nome do projeto, cliente ou número da NF) afinam o resultado.",
+      "As marcas de atraso mostram \"Medição vencida sem faturar\" (para o PO e o Comercial agirem) e \"Faturado vencido sem receber\" (para você cobrar).",
+      "Os cartões de valor total, recebido e a receber somam só o que está filtrado. Excel e PDF saem com o mesmo filtro e podem ser agrupados por cliente ou por setor. O botão Limpar volta tudo ao normal."
+     ]
+    ],
+    [
+     "Pagamentos da semana: o fluxo da lista",
+     [
+      "Montar a lista. Em Pagamentos da semana, quem tem a permissão de encaminhar escolhe o período, clica em \"Atualizar do OPP\" e marca os pagamentos que vão à diretoria (\"Marcar tudo do período\" ajuda). Pode deixar uma observação para a diretoria. Depois clica em \"Encaminhar pagamentos para aprovação\". Hoje a permissão é da Roberta e do Paulo. A Gabriela não encaminha. Se um dia o Ricardo precisar incluir pagamentos, o Beto libera a permissão e dá o treinamento específico.",
+      "Ciência. A lista criada pelo Paulo já nasce com a ciência dele. A lista criada por quem não é da Diretoria, como a Roberta, fica \"Aguardando ciência\" até o Paulo dar a ciência. Só depois disso o Beto e o Cláudio a veem.",
+      "Decisão. O Beto e o Cláudio votam item a item: Aprovado ou Adiado (adiar pede o motivo). Eles veem os encaminhados e, à parte, os demais pagamentos do período e os atrasados, e podem incluir um que não foi encaminhado ou adiar um que foi. O item só vale como aprovado com o voto dos dois. Um voto Adiado basta para adiar. Cada um clica em \"Concluir a minha decisão\" quando termina.",
+      "Validação. Com os dois concluídos, um diretor com a permissão de encaminhar (hoje o Paulo) escolhe: encaminhar ao Financeiro o que foi aprovado, ou devolver à diretoria com uma justificativa de pelo menos 20 caracteres (pedido de reavaliação). Devolvida, a lista volta para nova decisão.",
+      "Financeiro. Encaminhada a lista, ela aparece para o Financeiro, com o que foi aprovado para pagar. A Roberta paga no vencimento ou conforme combinado com o Paulo. O Par confere no OPP se cada pagamento aprovado foi baixado e mostra quantos estão baixados e quantos continuam em aberto.",
+      "O pagamento aprovado tem de ser feito dentro do período da lista. Não pode passar para o período seguinte. O Par não trava nem avisa isso por enquanto.",
+      "O que não foi aprovado fica como \"adiado para a próxima reunião\". A lista encaminhada fecha e não muda mais; dá para imprimir ou salvar em PDF."
+     ]
+    ],
+    [
+     "Regras da lista de pagamentos",
+     [
+      "Só existe uma lista aberta por vez, a primeira que chegou. Para abrir outra, conclua ou cancele a aberta. Cancelar pede um motivo de pelo menos 10 caracteres, e só quem criou a lista ou um diretor com a permissão de encaminhar cancela.",
+      "A lista nasce de uma leitura nova do OPP. Pagamento já pago, estornado, excluído ou com a data mudada não entra: o Par avisa, e você atualiza e marca de novo.",
+      "O Itaú Investimento fica fora da lista. A Arraia fica fora do Par: não se mistura financeiro da Jota Barros com o da Arraia.",
+      "Se a leitura do OPP chegou ao limite de registros, o Par não deixa montar a lista, porque ela pode estar incompleta. Avise o desenvolvimento.",
+      "Pagamento que já foi autorizado numa lista anterior e continua em aberto no OPP vem com o aviso \"JÁ AUTORIZADO e continua em aberto\". Confira se a baixa ficou pendente antes de encaminhar de novo, para não pagar em duplicidade.",
+      "O mesmo pagamento não pode estar numa lista e numa autorização extraordinária ao mesmo tempo.",
+      "É preciso ter pelo menos dois diretores ativos com a marca de aprovador para a ciência ser dada. Quem liga e desliga a permissão de encaminhar e a marca de aprovador é um dos três diretores, e fica registrado na Auditoria.",
+      "O Par não paga nada. Ele organiza a autorização, registra quem decidiu e confere no OPP. O pagamento e a baixa continuam no OPP e no banco."
+     ]
+    ],
+    [
+     "Pagamento extraordinário: autorização avulsa",
+     [
+      "Só vale quando não há lista aberta. Se há, conclua ou cancele a lista antes.",
+      "É um pagamento por autorização, nunca em lote.",
+      "Quem tem a permissão de encaminhar (a Roberta ou o Paulo) abre em Autorizações de pagamento, em \"Solicitar uma autorização\", escolhe o pagamento em aberto no OPP e explica por que ele não pode esperar a lista, com pelo menos 10 caracteres.",
+      "O Paulo dá a ciência.",
+      "O Beto ou o Cláudio aprova ou reprova, e basta um dos dois. Quem solicitou e quem deu a ciência não decidem. Reprovar exige o motivo, com pelo menos 10 caracteres. A Diretoria recebe um aviso na central de alertas dizendo quem decidiu.",
+      "A autorização volta ao Paulo. Se foi aprovada, ele a encaminha ao Financeiro. Ele também pode devolvê-la à diretoria com uma justificativa de pelo menos 20 caracteres. Se foi reprovada, ele a encerra.",
+      "Ao encaminhar, o Par confere o OPP de novo e recusa se o pagamento já não está em aberto, se o valor em aberto mudou ou se já existe outra autorização encaminhada para o mesmo pagamento.",
+      "O Financeiro vê só as autorizações encaminhadas e baixa o PDF do documento, que traz o número (AUT-...) e um código de autenticidade. Em \"Verificar documento\" dá para conferir o número e o código."
+     ]
+    ]
+   ],
+   "duvidas": [
+    [
+     "O pago da ordem de compra não bate com o OPP",
+     "O pago do Par vem da lista do OPP, atualizada a cada 2 horas, e só casa em parte das ordens. Confirme no OPP."
+    ],
+    [
+     "Um projeto concluído sumiu da conferência",
+     "É o esperado: projeto Concluído ou Arquivado não é lido. Se voltou a andar, o Par volta a ler."
+    ],
+    [
+     "O alerta do físico ficou aberto",
+     "Ele se resolve sozinho quando o financeiro volta a bater com o físico. Se o PO não replanejar em 3 dias úteis, a Diretoria é avisada."
+    ],
+    [
+     "Não vejo uma medição recebida",
+     "As recebidas ficam escondidas. Clique em \"Incluir recebidas\" ou escolha o momento Recebido."
+    ],
+    [
+     "Não consigo montar a lista de pagamentos",
+     "Só quem tem a permissão de encaminhar monta a lista, e só pode haver uma aberta. Se é o seu caso, confira se já existe outra lista aberta. Se não é, peça ao Paulo ou à Roberta."
+    ],
+    [
+     "Quem paga e em que dia depois que a lista chega ao Financeiro?",
+     "A Roberta paga no vencimento ou conforme combinado com o Paulo, sempre dentro do período da lista. O detalhe da rotina ainda será definido pelo Beto. [PENDENTE DE VALIDAÇÃO]"
+    ],
+    [
+     "Posso deixar um pagamento aprovado para o período seguinte?",
+     "Não. O pagamento aprovado precisa sair dentro do período da lista. O Par não trava nem avisa isso por enquanto. Se acontecer várias vezes, o Beto avalia travar."
+    ]
+   ],
+   "relatorios": "Você vê Planejamento Financeiro (com Relatórios e REL. MED), Medições & Faturamento, Previsto × recebido, Dashboard Financeiro, Pagamentos da semana (a lista, depois de encaminhada) e Autorizações de pagamento (as encaminhadas).",
+   "prints": [
+    {
+     "arquivo": "medicoes.jpg",
+     "legenda": "Medições e Faturamento: valor total, recebido e saldo por medição, com os botões de Excel e PDF."
+    },
+    {
+     "arquivo": "previsto-recebido.jpg",
+     "legenda": "Previsto x recebido: a carteira por projeto, com o contrato, o recebido do OPP e o que ainda falta receber."
+    },
+    {
+     "arquivo": "dashboard-indicadores.jpg",
+     "legenda": "Dashboard Financeiro: os indicadores da carteira. Mais abaixo ficam a rentabilidade por projeto e a projeção de caixa por mês."
+    },
+    {
+     "arquivo": "terceirizados.jpg",
+     "legenda": "Serviços Terceirizados: valor contratado, pago e saldo por serviço."
+    }
+   ]
+  },
+  "comercial": {
+   "nome": "Comercial",
+   "titulo": "Cartilha do Comercial",
+   "sub": "Para quem cuida de fornecedores, demandas e terceirização",
+   "jota": "Oi, eu sou o Jota. Para o Comercial, o Par 2.0 traz uma seção nova que mostra as tarefas comerciais de terceirizado que ainda não estão ligadas ao planejamento físico.",
+   "muda": [
+    [
+     "Fornecedores e clientes (OPP)",
+     "Nova seção, só leitura: tarefas comerciais de terceirizado que ainda não têm a terceirização do planejamento físico ligada. A tela só mostra o que falta; a ligação é feita no ClickUp."
+    ],
+    [
+     "Terceirizados",
+     "Cada serviço terceirizado pode ter a \"Ordem de compra no OPP\", e a tela mostra o pago nessa ordem."
+    ],
+    [
+     "Relatórios",
+     "A tela Relatórios Gerenciais saiu. Os relatórios ficam nas telas de origem, todos com Excel e PDF."
+    ]
+   ],
+   "passos": [
+    "Abra a tela Fornecedores e clientes (OPP), no menu, e veja a seção de terceirizados sem terceirização no físico.",
+    "Para cada tarefa listada, combine com o PO do setor a ligação no ClickUp.",
+    "Na próxima vez que abrir a tela, a lista já vem atualizada.",
+    "Para acompanhar valor contratado, pago e saldo dos serviços: Terceirizados."
+   ],
+   "duvidas": [
+    [
+     "A tarefa comercial continua aparecendo na lista",
+     "Ela ainda não está ligada à terceirização do planejamento físico. Combine com o PO e ligue no ClickUp."
+    ],
+    [
+     "O pago da ordem de compra não bate com o OPP",
+     "O pago do Par vem da lista do OPP, atualizada a cada 2 horas, e só casa em parte das ordens. Confira no OPP."
+    ]
+   ],
+   "relatorios": "Você vê Medições e Faturamento, Previsto x recebido, Dashboard Financeiro e a tela Fornecedores e clientes (OPP), onde está a seção nova.",
+   "prints": [
+    {
+     "arquivo": "terceirizados.jpg",
+     "legenda": "Serviços Terceirizados: valor contratado, pago e saldo por serviço."
+    },
+    {
+     "arquivo": "medicoes.jpg",
+     "legenda": "Medições e Faturamento: valor total, recebido e saldo por medição, com os botões de Excel e PDF."
+    },
+    {
+     "arquivo": "previsto-recebido.jpg",
+     "legenda": "Previsto x recebido: a carteira por projeto, com o contrato, o recebido do OPP e o que ainda falta receber."
+    }
+   ]
+  },
+  "coordenador": {
+   "nome": "Coordenador",
+   "titulo": "Cartilha do Coordenador",
+   "sub": "Para quem acompanha o setor e a carteira",
+   "jota": "Oi, eu sou o Jota. Como Coordenador, você acompanha a carteira nas telas de relatório. Vou te mostrar o que mudou e onde olhar.",
+   "muda": [
+    [
+     "Relatórios",
+     "A tela Relatórios Gerenciais saiu. Os relatórios ficam nas telas de origem, todos com Excel e PDF, soma por grupo, total geral e data e hora no nome do arquivo."
+    ],
+    [
+     "Alerta do físico",
+     "O alerta do físico que não bate com o financeiro chega ao PO do setor e ao Financeiro. Se o PO não replanejar em 3 dias úteis, a Diretoria é avisada."
+    ],
+    [
+     "Rascunho do planejamento",
+     "O PO agora grava o rascunho incompleto e o Par avisa antes de sair da tela sem salvar. Isso reduz o plano perdido no meio do caminho."
+    ]
+   ],
+   "passos": [
+    "Para medição, recebido e saldo por projeto: Medições e Faturamento.",
+    "Para o que o plano previu contra o que o OPP mostra como recebido: Previsto x recebido.",
+    "Para rentabilidade e projeção de caixa por mês: Dashboard Financeiro.",
+    "Antes de levar um número para fora, confira se a auditoria já fechou aquele dado."
+   ],
+   "duvidas": [
+    [
+     "Um projeto concluído sumiu da conferência",
+     "É o esperado: projeto Concluído ou Arquivado não é lido pelo Par."
+    ],
+    [
+     "Posso levar o relatório à diretoria?",
+     "Ainda não. Os números seguem em conferência pela auditoria e só vão à diretoria depois de auditados."
+    ]
+   ],
+   "relatorios": "Você vê Medições e Faturamento, Previsto x recebido e Dashboard Financeiro.",
+   "prints": [
+    {
+     "arquivo": "previsto-recebido.jpg",
+     "legenda": "Previsto x recebido: a carteira por projeto, com o contrato, o recebido do OPP e o que ainda falta receber."
+    },
+    {
+     "arquivo": "dashboard-indicadores.jpg",
+     "legenda": "Dashboard Financeiro: os indicadores da carteira. Mais abaixo ficam a rentabilidade por projeto e a projeção de caixa por mês."
+    },
+    {
+     "arquivo": "medicoes.jpg",
+     "legenda": "Medições e Faturamento: valor total, recebido e saldo por medição, com os botões de Excel e PDF."
+    }
+   ]
+  },
+  "diretoria": {
+   "nome": "Diretoria",
+   "titulo": "Cartilha da Diretoria",
+   "sub": "Para quem aprova planos e acompanha a empresa",
+   "jota": "Oi, eu sou o Jota. Para a Diretoria, o Par 2.0 traz três relatórios nas telas de origem e o aviso quando um PO deixa o prazo passar. Aprovar e rejeitar plano continua com vocês.",
+   "muda": [
+    [
+     "Aprovação",
+     "Aprovar e rejeitar plano é com a Diretoria. Ao aprovar, confira o número da ordem de compra de cada terceirizado: ele é digitado pelo PO."
+    ],
+    [
+     "Alerta vencido",
+     "Quando o alerta do físico que não bate com o financeiro passa dos 3 dias úteis sem o PO replanejar, a Diretoria é avisada."
+    ],
+    [
+     "Relatórios",
+     "A tela Relatórios Gerenciais saiu. Medições e Faturamento, Previsto x recebido e Dashboard Financeiro trazem Excel e PDF, soma por grupo e total geral."
+    ],
+    [
+     "Ordem de compra",
+     "O pago de cada ordem vem da lista do OPP, atualizada a cada 2 horas, e só casa em parte das ordens."
+    ]
+   ],
+   "passos": [
+    "Abra Aprovações para ver os planos pendentes e decidir.",
+    "Ao aprovar, confira o número da ordem de compra digitado em cada terceirizado.",
+    "Para a carteira: Previsto x recebido e Dashboard Financeiro.",
+    "Para a projeção de caixa por mês (mês atual mais 6): Dashboard Financeiro.",
+    "Nada vai à diretoria antes de auditado: os números dos relatórios seguem em conferência pela auditoria."
+   ],
+   "duvidas": [
+    [
+     "Os números dos relatórios já estão auditados?",
+     "Ainda não. Seguem em conferência pela auditoria. Use como apoio, não como número final."
+    ],
+    [
+     "Recebi aviso de alerta vencido",
+     "O PO não replanejou nos 3 dias úteis. Veja o projeto e cobre o PO do setor."
+    ]
+   ],
+   "relatorios": "Você vê todos os relatórios: Medições e Faturamento, Previsto x recebido e Dashboard Financeiro.",
+   "prints": [
+    {
+     "arquivo": "dashboard-indicadores.jpg",
+     "legenda": "Dashboard Financeiro: os indicadores da carteira. Mais abaixo ficam a rentabilidade por projeto e a projeção de caixa por mês."
+    },
+    {
+     "arquivo": "previsto-recebido.jpg",
+     "legenda": "Previsto x recebido: a carteira por projeto, com o contrato, o recebido do OPP e o que ainda falta receber."
+    },
+    {
+     "arquivo": "medicoes.jpg",
+     "legenda": "Medições e Faturamento: valor total, recebido e saldo por medição, com os botões de Excel e PDF."
+    }
+   ]
+  }
+ }
+}

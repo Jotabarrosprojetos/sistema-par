@@ -15,6 +15,7 @@ import Relatorios from './pages/Relatorios'
 import Configuracoes from './pages/Configuracoes'
 import ImportacaoOPP from './pages/ImportacaoOPP'
 import Alertas from './pages/Alertas'
+import Cartilha from './pages/Cartilha'
 import Aprovacao from './pages/Aprovacao'
 import Comercial from './pages/Comercial'
 import Acompanhamento from './pages/Acompanhamento'
@@ -79,6 +80,7 @@ export default function App() {
               <Route path="importacao-opp" element={<ImportacaoOPP />} />
               <Route path="configuracoes" element={<Configuracoes />} />
               <Route path="alertas" element={<Alertas />} />
+              <Route path="cartilha" element={<Cartilha />} />
               <Route path="checklist" element={<ChecklistIntegridade />} />
               <Route path="extrato" element={<ExtratoProjeto />} />
               <Route path="diretoria" element={<ReuniaoDiretoria />} />

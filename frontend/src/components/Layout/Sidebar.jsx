@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   HomeIcon, FolderIcon, CalculatorIcon, UsersIcon,
   ChartBarIcon, DocumentTextIcon, Cog6ToothIcon,
-  ArrowUpTrayIcon, BellAlertIcon, ShieldCheckIcon, BuildingOffice2Icon,
+  ArrowUpTrayIcon, BellAlertIcon, BookOpenIcon, ShieldCheckIcon, BuildingOffice2Icon,
   BanknotesIcon, KeyIcon, ClipboardDocumentListIcon, ClockIcon, PresentationChartLineIcon, ScaleIcon, CalendarDaysIcon,
 } from '@heroicons/react/24/outline'
 import { useAuth } from '../../contexts/AuthContext'
@@ -68,6 +68,7 @@ const NAV_GROUPS = [
     label: 'Sistema',
     items: [
       { to: '/alertas',        label: 'Central de Alertas',     icon: BellAlertIcon },
+      { to: '/cartilha',       label: 'Cartilha do Par',        icon: BookOpenIcon },
       { to: '/auditoria',      label: 'Auditoria',              icon: ClockIcon,                perfis: ['Admin', 'Diretoria'] },
       { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
       { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },

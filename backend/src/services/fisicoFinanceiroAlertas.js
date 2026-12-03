@@ -25,9 +25,9 @@ function textoDaInconsistencia(proj, r) {
   const partes = [];
   const m = r.medicoes || { novas: [], excluidas: [] }; const t = r.terceirizados || { novas: [], excluidas: [] };
   if (m.novas.length) partes.push(`tarefa(s) de medição nova(s) no ClickUp sem etapa no plano financeiro: ${lista(m.novas, (x) => x.nome)}`);
-  if (m.excluidas.length) partes.push(`etapa(s) de medição do plano sem tarefa de medição no ClickUp: ${lista(m.excluidas, (l) => l.nome || l.id)}`);
+  if (m.excluidas.length) partes.push(`etapa(s) de medição do plano sem tarefa de medição no ClickUp (a tarefa foi apagada, arquivada, virou subtarefa ou mudou de tipo): ${lista(m.excluidas, (l) => l.nome || l.id)}`);
   if (t.novas.length) partes.push(`terceirização(ões) nova(s) no ClickUp sem item no plano financeiro: ${lista(t.novas, (x) => x.nome)}`);
-  if (t.excluidas.length) partes.push(`terceirizado(s) do plano sem tarefa de terceirização no ClickUp: ${lista(t.excluidas, (l) => l.nome || l.id)}`);
+  if (t.excluidas.length) partes.push(`terceirizado(s) do plano sem tarefa de terceirização no ClickUp (a tarefa foi apagada, arquivada, virou subtarefa ou mudou de tipo): ${lista(t.excluidas, (l) => l.nome || l.id)}`);
   return `Projeto "${proj.Nome || proj.ID_Projeto}": o financeiro não bate com o planejamento físico. ${partes.join('; ')}. O PO tem até 3 dias úteis para replanejar.`;
 }
 
