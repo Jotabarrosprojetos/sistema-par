@@ -30,6 +30,12 @@ const medicoes = [
   { nomeProjeto: 'Obra B', Etapa: '1ª medição', Data_Previsao: em(-10), Valor: '5.000,00', Status_Fisico: 'Em andamento', Status_Financeiro: 'A Faturar' },
   { nomeProjeto: 'Obra C', Etapa: '2ª medição', Data_Previsao: em(1), Valor: '3.000,00', Status_Fisico: 'Concluído', Status_Financeiro: 'A Faturar' },
 ];
+const bancos = [
+  { id_banco_cad: '1', nome_banco_cad: 'Itaú', saldo: '10.000,50', saldo_atual: '999', lixeira: 'Nao' },
+  { id_banco_cad: '2', nome_banco_cad: 'Caixa', saldo: null, lixeira: 'Nao' },
+  { id_banco_cad: '3', nome_banco_cad: 'Banco velho', saldo: '777,00', lixeira: 'Sim' },
+  { id_banco_cad: '4', nome_banco_cad: 'Bradesco', saldo: '-1.200,25', lixeira: 'Nao' },
+];
 const saldosGravados = []; const auditorias = [];
 const bancoFalso = new Proxy({
   async readSheet(t) { return t === 'Reuniao_Saldos' ? saldosGravados : []; },
@@ -43,6 +49,7 @@ injetar('src/services/googleSheetsService.js', bancoFalso);
 injetar('src/services/oppService.js', {
   listarDespesas: async () => { chamadasOpp++; if (oppFalha) throw new Error('OPP fora do ar'); return despesas; },
   listarReceitas: async () => { chamadasOpp++; if (oppFalha) throw new Error('OPP fora do ar'); return receitas; },
+  oppRequest: async (m, url) => { if (oppFalha) throw new Error('OPP fora do ar'); assert.equal(m, 'GET'); assert.equal(url, "/saldo-bancos?limit=250&offset=0"); return { data: bancos }; },
 });
 injetar('src/services/medicoesService.js', { calcularMedicoesComOPP: async () => medicoes });
 injetar('src/middleware/audit.js', { auditMiddleware: () => (q, s, n) => n(), registrarRecusa: () => (q, s, n) => n(), registrarAuditoria: async (a) => { auditorias.push(a); } });
@@ -165,4 +172,21 @@ test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" 
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Financeiro' }, '/saldos'), 200);
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Admin' }, '/saldos'), 403);
   assert.equal(await chamarToken({ perfil: 'Admin' }, '/saldos'), 403);
+});
+
+test('saldos das contas vêm do OPP: usa "saldo", vazio vale 0, lixeira fica fora, total em centavos', async () => {
+  const r = await chamar('Diretoria', 'GET', '/reuniao?atualizar=1');
+  const so = r.corpo.saldosOpp;
+  assert.deepEqual(so.contas.map((c) => [c.nome, c.saldoCentavos]), [['Bradesco', -120025], ['Caixa', 0], ['Itaú', 1000050]]);
+  assert.equal(so.totalCentavos, 880025);
+  assert.ok(so.lidoEm);
+});
+
+test('OPP fora do ar: saldosOpp fica nulo e o aviso diz que não estimou', async () => {
+  oppFalha = true;
+  try {
+    const r = await chamar('Diretoria', 'GET', '/reuniao?atualizar=1');
+    assert.equal(r.corpo.saldosOpp, null);
+    assert.ok(r.corpo.avisos.some((a) => /saldos das contas no OPP/.test(a)));
+  } finally { oppFalha = false; }
 });

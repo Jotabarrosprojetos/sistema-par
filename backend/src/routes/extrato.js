@@ -103,12 +103,12 @@ router.get('/:idProjeto', async (req, res, next) => {
     const { idProjeto } = req.params;
 
     // 1. Projeto
-    const projetos = await db.readSheet('Projetos_Contratos');
+    // As três leituras são independentes: em paralelo (antes eram uma depois da outra).
+    const [projetos, planos, financeiro] = await Promise.all([db.readSheet('Projetos_Contratos'), db.readSheet('Planejamentos'), db.readSheet('Financeiro_OPP')]);
     const projeto = projetos.find(p => p.ID_Projeto === idProjeto);
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado' });
 
     // 2. Planejamento + baseline
-    const planos = await db.readSheet('Planejamentos');
     const plano = planos.find(p => p.ID_Projeto === idProjeto);
     let baseline = null;
     let centroCusto = plano?.Nr_Contrato_OS || '';
@@ -120,7 +120,6 @@ router.get('/:idProjeto', async (req, res, next) => {
     }
 
     // 3. Financeiro OPP filtrado pelo centro de custo
-    const financeiro = await db.readSheet('Financeiro_OPP');
     const ccLower = centroCusto.toLowerCase().trim();
     // Pelo ID do centro de custo do plano quando a cópia do OPP já o tem; senão pelo nome (regra de 30/11, sem lançamento vazio).
     const { linhas: lancamentos } = lancamentosDoProjeto(financeiro, { idCentroCusto: plano?.ID_Centro_Custo_OPP, nomeCentroCusto: centroCusto });

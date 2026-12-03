@@ -39,12 +39,35 @@ async function carregarTitulos(opp, hoje, forcar = false) {
   return dados;
 }
 
+/**
+ * Saldo de cada conta bancária direto do OPP (GET /saldo-bancos, só leitura). Usa o campo "saldo" (entradas menos saídas lançadas);
+ * "saldo_atual" só existe com Open Finance e não é usado. Saldo vazio vale 0 e conta na lixeira fica fora. Com cache curto.
+ */
+let cacheSaldosOpp = { expiraEm: 0, dados: null };
+async function carregarSaldosOpp(opp, forcar = false) {
+  if (!forcar && cacheSaldosOpp.dados && cacheSaldosOpp.expiraEm > Date.now()) return cacheSaldosOpp.dados;
+  const contas = [];
+  for (let offset = 0, pagina = 0; pagina < 20; pagina++, offset += 250) {
+    const r = await opp.oppRequest('GET', `/saldo-bancos?limit=250&offset=${offset}`);
+    const itens = lista(r);
+    for (const b of itens) {
+      if (String(b.lixeira || '').toLowerCase().startsWith('s')) continue;
+      contas.push({ id: String(b.id_banco_cad || ''), nome: String(b.nome_banco_cad || '').trim() || '(sem nome)', saldoCentavos: R.centavos(b.saldo == null || b.saldo === '' ? 0 : b.saldo), atualizadoEm: b.data_mod_banco || '' });
+    }
+    if (itens.length < 250) break;
+  }
+  contas.sort((a, b) => a.nome.localeCompare(b.nome));
+  const dados = { lidoEm: new Date().toISOString(), contas, totalCentavos: contas.reduce((t, c) => t + c.saldoCentavos, 0) };
+  cacheSaldosOpp = { expiraEm: Date.now() + CACHE_MS, dados };
+  return dados;
+}
+
 /** Medições da semana e as atrasadas, do cálculo que o Par já faz com o OPP (mesma fonte das telas de Medições). */
 function medicoesDaSemana(medicoes, { hoje, de, ate }) {
   const aberta = (m) => !['Recebido', 'Faturado'].includes(m.Status_Financeiro) && m.Status_Fisico !== 'Concluído';
   const dataM = (m) => R.dataISO(m.Data_Previsao);
   const linha = (m) => ({
-    projeto: m.nomeProjeto || '', etapa: m.Etapa || '', previsao: dataM(m),
+    projeto: m.nomeProjeto || '', setor: m.setor || '', etapa: m.Etapa || '', previsao: dataM(m),
     valorCentavos: R.centavos(m.Valor), statusFisico: m.Status_Fisico || '', statusFinanceiro: m.Status_Financeiro || '',
     diasAtraso: dataM(m) && dataM(m) < hoje ? R.diasEntre(dataM(m), hoje) : 0,
   });
@@ -77,7 +100,7 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   const hoje = hojeFortaleza(deps.agora);
   const periodo = { de: de || R.periodoPadrao(hoje).de, ate: ate || R.periodoPadrao(hoje).ate };
   const avisos = [];
-  const painel = { hoje, periodo, geradoEm: new Date().toISOString(), avisos, pagar: null, receber: null, proximoMes: null, entregas: null, saldos: [], fonte: {} };
+  const painel = { hoje, periodo, geradoEm: new Date().toISOString(), avisos, pagar: null, receber: null, proximoMes: null, entregas: null, saldos: [], saldosOpp: null, fonte: {} };
 
   let titulos = null;
   try {
@@ -101,6 +124,12 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   }
 
   try {
+    painel.saldosOpp = await carregarSaldosOpp(opp, forcar);
+  } catch (e) {
+    avisos.push(`Não consegui ler os saldos das contas no OPP (${e.message}). Nada foi estimado: confira no OPP.`);
+  }
+
+  try {
     painel.saldos = ultimosSaldos(await db.readSheet('Reuniao_Saldos'));
   } catch (e) {
     avisos.push('Saldos lançados à mão ainda não disponíveis (tabela não criada).');
@@ -108,6 +137,6 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   return painel;
 }
 
-function limparCache() { cacheTitulos = { expiraEm: 0, dados: null }; }
+function limparCache() { cacheTitulos = { expiraEm: 0, dados: null }; cacheSaldosOpp = { expiraEm: 0, dados: null }; }
 
-module.exports = { LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ultimosSaldos, ignorarFornecedores, carregarTitulos, limparCache };
+module.exports = { LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ultimosSaldos, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };

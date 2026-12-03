@@ -17,14 +17,17 @@ function cores(isDark) {
   }
 }
 
-function Bloco({ titulo, subtitulo, c, children }) {
+// Blocos 1 a 4 recolhem com um clique (começam abertos); o balanço do mês seguinte não recolhe.
+function Bloco({ titulo, subtitulo, c, children, fixo = false }) {
+  const [aberto, setAberto] = useState(true)
+  const mostra = fixo || aberto
   return (
     <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, marginBottom: 18, overflow: 'hidden' }}>
-      <div style={{ padding: '14px 20px', borderBottom: `1px solid ${c.borda}` }}>
-        <div style={{ fontWeight: 800, fontSize: 15, color: c.texto }}>{titulo}</div>
+      <div onClick={fixo ? undefined : () => setAberto((a) => !a)} style={{ padding: '14px 20px', borderBottom: mostra ? `1px solid ${c.borda}` : 'none', cursor: fixo ? 'default' : 'pointer' }}>
+        <div style={{ fontWeight: 800, fontSize: 15, color: c.texto }}>{!fixo && <span style={{ color: c.suave, marginRight: 8 }}>{aberto ? '▾' : '▸'}</span>}{titulo}</div>
         {subtitulo && <div style={{ fontSize: 12, color: c.suave, marginTop: 2 }}>{subtitulo}</div>}
       </div>
-      <div style={{ padding: '14px 20px' }}>{children}</div>
+      {mostra && <div style={{ padding: '14px 20px' }}>{children}</div>}
     </section>
   )
 }
@@ -137,6 +140,11 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
   const p = painel.pagar
   const rc = painel.receber
   const totalSaldo = somaCentavos(painel.saldos.map((s) => s.saldoCentavos))
+  const so = painel.saldosOpp
+  const [filtroCliente, setFiltroCliente] = useState('')
+  const [setorEntregas, setSetorEntregas] = useState('')
+  const termo = filtroCliente.trim().toLowerCase()
+  const casaCliente = (nome) => !termo || String(nome || '').toLowerCase().includes(termo)
   return (
     <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
@@ -145,10 +153,20 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             <Kpi c={c} rotulo="A pagar no mês inteiro" valor={p ? reais(p.totais.mesInteiro) : '—'} />
             <Kpi c={c} rotulo="A receber atrasado" valor={rc ? reais(rc.totais.atrasado) : '—'} cor={rc && rc.totais.atrasado > 0 ? c.ruim : undefined} sub={rc ? `${rc.totais.clientesAtrasados} cliente(s), ${rc.totais.qtdAtrasado} título(s)` : ''} />
             <Kpi c={c} rotulo="A receber no período" valor={rc ? reais(rc.totais.noPeriodo) : '—'} cor={c.ok} />
-            <Kpi c={c} rotulo="Saldo lançado (contas)" valor={painel.saldos.length ? reais(totalSaldo) : '—'} sub={painel.saldos.length ? `${painel.saldos.length} conta(s)` : 'nenhum lançado'} />
+            <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.length} conta(s), lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
+            <Kpi c={c} rotulo="Investimento lançado" valor={painel.saldos.length ? reais(totalSaldo) : '—'} sub={painel.saldos.length ? `${painel.saldos.length} lançamento(s) à mão` : 'nenhum lançado'} />
           </div>
 
-          <Bloco c={c} titulo="1. Saldos" subtitulo="Lançados à mão (a leitura automática do OPP vem quando a API for confirmada). O investimento é lançado pela Roberta no fim do mês.">
+          <Bloco c={c} titulo="1. Saldos" subtitulo="Contas bancárias lidas direto do OPP (saldo = entradas menos saídas lançadas). O investimento é lançado à mão pela Roberta no fim do mês.">
+            {so ? (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 14 }}>
+                <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Conta</th><th style={{ textAlign: 'right', padding: 6 }}>Saldo</th></tr></thead>
+                <tbody>
+                  {so.contas.map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
+                  <tr><td style={{ padding: 6, fontWeight: 700 }}>Total</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
+                </tbody>
+              </table>
+            ) : <div style={{ color: c.ruim, fontSize: 13, marginBottom: 12 }}>Sem leitura dos saldos no OPP agora. Confira no OPP; nada foi estimado.</div>}
             <SaldosReuniao c={c} saldos={painel.saldos} aoSalvar={() => carregar({ de, ate })} />
           </Bloco>
 
@@ -181,9 +199,10 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
           </Bloco>
 
           <Bloco c={c} titulo="3. Contas a receber" subtitulo="O atrasado agrupado por cliente; clique para abrir os títulos.">
+            <input value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} placeholder="Filtrar por cliente" style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, width: 260, marginBottom: 10 }} />
             {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (
               <>
-                {rc.atrasadoPorCliente.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada atrasado.</div> : rc.atrasadoPorCliente.map((g) => (
+                {rc.atrasadoPorCliente.filter((g) => casaCliente(g.cliente)).length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada atrasado{termo ? ' para este cliente' : ''}.</div> : rc.atrasadoPorCliente.filter((g) => casaCliente(g.cliente)).map((g) => (
                   <div key={g.cliente} style={{ borderTop: `1px solid ${c.borda}`, padding: '8px 0' }}>
                     <div onClick={() => setAberto((a) => ({ ...a, [g.cliente]: !a[g.cliente] }))} style={{ display: 'flex', gap: 12, cursor: 'pointer', alignItems: 'center', color: c.texto }}>
                       <span style={{ fontWeight: 700, flex: 1 }}>{aberto[g.cliente] ? '▾' : '▸'} {g.cliente}</span>
@@ -194,7 +213,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
                   </div>
                 ))}
                 <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '16px 0 6px' }}>A vencer no período ({dataBR(painel.periodo.de)} a {dataBR(painel.periodo.ate)})</div>
-                <Tabela c={c} linhas={rc.noPeriodo} colunas={COLUNAS_RECEBER} vazio="Nada vence neste período." />
+                <Tabela c={c} linhas={rc.noPeriodo.filter((t) => casaCliente(t.parte))} colunas={COLUNAS_RECEBER} vazio="Nada vence neste período." />
                 <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '16px 0 6px' }}>Próximos meses (a vencer)</div>
                 <Tabela c={c} linhas={rc.proximosMeses.map((m) => ({ chave: m.mes, mes: m.mes, total: m.total }))} colunas={[{ t: 'Mês', f: (m) => mesBR(m.mes) }, { t: 'A receber', f: (m) => reais(m.total), dir: true, forte: true }]} />
               </>
@@ -202,21 +221,11 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
           </Bloco>
 
           <Bloco c={c} titulo="4. Entregas e medições da semana" subtitulo="Do cronograma do Par e do ClickUp: para cada setor intensificar o que tem a entregar e a cobrar.">
-            {!painel.entregas ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura das medições.</div> : (
-              <>
-                <Tabela c={c} linhas={painel.entregas.naSemana} colunas={COLUNAS_ENTREGAS} vazio="Nenhuma medição prevista neste período." />
-                {painel.entregas.atrasadas.length > 0 && (
-                  <>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: c.ruim, margin: '16px 0 6px' }}>Medições atrasadas ({painel.entregas.atrasadas.length})</div>
-                    <Tabela c={c} linhas={painel.entregas.atrasadas} colunas={[...COLUNAS_ENTREGAS, { t: 'Atraso', f: (m) => `${m.diasAtraso} dias`, dir: true, cor: () => c.ruim }]} />
-                  </>
-                )}
-              </>
-            )}
+            {!painel.entregas ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura das medições.</div> : <EntregasPorSetor c={c} entregas={painel.entregas} setor={setorEntregas} setSetor={setSetorEntregas} />}
           </Bloco>
 
           {painel.proximoMes && (
-            <Bloco c={c} titulo={`5. Balanço do mês seguinte (${mesBR(painel.proximoMes.mes)})`} subtitulo={painel.ultimaReuniaoDoMes ? 'Última reunião do mês: planejamento do mês que vem.' : 'Adiantado: a última reunião do mês traz este balanço em destaque.'}>
+            <Bloco fixo c={c} titulo={`5. Balanço do mês seguinte (${mesBR(painel.proximoMes.mes)})`} subtitulo={painel.ultimaReuniaoDoMes ? 'Última reunião do mês: planejamento do mês que vem.' : 'Adiantado: a última reunião do mês traz este balanço em destaque.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <Kpi c={c} rotulo="A pagar" valor={reais(painel.proximoMes.pagar)} sub={`${painel.proximoMes.qtdPagar} título(s)`} />
                 <Kpi c={c} rotulo="A receber" valor={reais(painel.proximoMes.receber)} sub={`${painel.proximoMes.qtdReceber} título(s)`} cor={c.ok} />
@@ -227,6 +236,49 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
           <div style={{ fontSize: 11, color: c.fraco }}>
             Fonte OPP: {painel.fonte?.opp ? `${painel.fonte.opp.aPagarLidos} a pagar e ${painel.fonte.opp.aReceberLidos} a receber lidos (janelas ${painel.fonte.opp.janelas.pagar[0]} a ${painel.fonte.opp.janelas.pagar[1]} e ${painel.fonte.opp.janelas.receber[0]} a ${painel.fonte.opp.janelas.receber[1]}).` : 'indisponível.'} Só a Diretoria vê esta tela.
           </div>
+    </>
+  )
+}
+
+const SEM_SETOR = 'Sem setor cadastrado'
+/** Agrupa as linhas por setor (ordem alfabética, "sem setor" por último). */
+export function agruparPorSetor(linhas) {
+  const mapa = new Map()
+  for (const l of linhas) { const k = l.setor || SEM_SETOR; if (!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(l) }
+  return [...mapa.entries()].sort((a, b) => (a[0] === SEM_SETOR) - (b[0] === SEM_SETOR) || a[0].localeCompare(b[0])).map(([setor, itens]) => ({ setor, itens }))
+}
+
+// Entregas e medições da semana: por padrão agrupadas por setor, com as atrasadas e as da semana dentro de cada um.
+function EntregasPorSetor({ c, entregas, setor, setSetor }) {
+  const setores = agruparPorSetor([...entregas.naSemana, ...entregas.atrasadas]).map((g) => g.setor)
+  const filtra = (l) => !setor || (l.setor || SEM_SETOR) === setor
+  const semana = agruparPorSetor(entregas.naSemana.filter(filtra))
+  const atrasadas = agruparPorSetor(entregas.atrasadas.filter(filtra))
+  const nomes = [...new Set([...semana, ...atrasadas].map((g) => g.setor))].sort((a, b) => (a === SEM_SETOR) - (b === SEM_SETOR) || a.localeCompare(b))
+  const colunasAtraso = [...COLUNAS_ENTREGAS, { t: 'Atraso', f: (m) => `${m.diasAtraso} dias`, dir: true, cor: () => c.ruim }]
+  return (
+    <>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <button onClick={() => setSetor('')} style={botao(c, !setor)}>Todos os setores</button>
+        {setores.map((s) => <button key={s} onClick={() => setSetor(s)} style={botao(c, setor === s)}>{s}</button>)}
+      </div>
+      {nomes.length === 0 && <div style={{ fontSize: 13, color: c.suave }}>Nenhuma medição prevista neste período.</div>}
+      {nomes.map((nome) => {
+        const doSetor = (grupos) => (grupos.find((g) => g.setor === nome) || { itens: [] }).itens
+        const sem = doSetor(semana); const atr = doSetor(atrasadas)
+        return (
+          <div key={nome} style={{ marginBottom: 16 }}>
+            <div style={{ fontWeight: 800, fontSize: 14, color: c.texto, borderBottom: `1px solid ${c.borda}`, paddingBottom: 4, marginBottom: 8 }}>{nome} <span style={{ fontWeight: 500, fontSize: 12, color: c.suave }}>· {sem.length} na semana · {atr.length} atrasada(s)</span></div>
+            {sem.length > 0 && <Tabela c={c} linhas={sem} colunas={COLUNAS_ENTREGAS} />}
+            {atr.length > 0 && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 13, color: c.ruim, margin: '10px 0 6px' }}>Atrasadas ({atr.length})</div>
+                <Tabela c={c} linhas={atr} colunas={colunasAtraso} />
+              </>
+            )}
+          </div>
+        )
+      })}
     </>
   )
 }

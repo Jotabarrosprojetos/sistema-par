@@ -514,6 +514,20 @@ router.get('/despesas', authorize(...PERFIS.GERENCIAL, 'Leitura-Comercial'), asy
   }
 });
 
+// O extrato de cada projeto lia 18 meses de receitas e despesas do OPP a cada abertura (mais de 10 s). A leitura é a mesma para todos os
+// projetos, então fica guardada por 5 minutos e compartilhada (quem chega junto espera a mesma leitura). Falha não é guardada.
+// "?atualizar=1" força nova leitura.
+const CACHE_EXTRATO_MS = 5 * 60 * 1000;
+let cacheExtrato = { chave: '', expiraEm: 0, promessa: null };
+function lancamentosDoOpp(inicio, fim, forcar) {
+  const chave = inicio + '|' + fim;
+  if (!forcar && cacheExtrato.promessa && cacheExtrato.chave === chave && cacheExtrato.expiraEm > Date.now()) return cacheExtrato.promessa;
+  const promessa = Promise.all([opp.listarReceitas({ data_inicio: inicio, data_fim: fim }), opp.listarDespesas({ data_inicio: inicio, data_fim: fim })]);
+  cacheExtrato = { chave, expiraEm: Date.now() + CACHE_EXTRATO_MS, promessa };
+  promessa.catch(() => { if (cacheExtrato.promessa === promessa) cacheExtrato = { chave: '', expiraEm: 0, promessa: null }; });
+  return promessa;
+}
+
 // GET /api/opp/extrato/:idProjeto — extrato financeiro por projeto (direto do OPP)
 router.get('/extrato/:idProjeto', async (req, res, next) => {
   try {
@@ -527,12 +541,11 @@ router.get('/extrato/:idProjeto', async (req, res, next) => {
     const inicio = new Date(agora); inicio.setMonth(inicio.getMonth() - 18);
     const fmt = (d) => d.toISOString().split('T')[0];
 
-    const [projeto, planejamento, medicoes, receitasOPP, despesasOPP] = await Promise.all([
+    const [projeto, planejamento, medicoes, [receitasOPP, despesasOPP]] = await Promise.all([
       db.findOne('Projetos_Contratos', p => p.ID_Projeto === req.params.idProjeto),
       db.findOne('Planejamentos', p => p.ID_Projeto === req.params.idProjeto),
       db.findRows('Medicoes', m => m.ID_Projeto === req.params.idProjeto),
-      opp.listarReceitas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }).catch(() => []),
-      opp.listarDespesas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }).catch(() => []),
+      lancamentosDoOpp(fmt(inicio), fmt(agora), req.query.atualizar === '1').catch(() => [[], []]),
     ]);
 
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado.' });
@@ -786,15 +799,14 @@ router.get('/extrato-por-projeto', authorize(...PERFIS.GERENCIAL, 'Leitura-Comer
 
     const [
       projetos, planejamentos, terceirizados, ordensCompra, centrosCustoAPI,
-      receitasOPP, despesasOPP
+      [receitasOPP, despesasOPP]
     ] = await Promise.all([
       db.readSheet('Projetos_Contratos'),
       db.readSheet('Planejamentos'),
       db.readSheet('Terceirizados'),
       db.readSheet('OrdensCompra_OPP'),
       opp.oppRequest('GET', '/centros-custo?limit=500').catch(() => []),
-      opp.listarReceitas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }).catch(() => []),
-      opp.listarDespesas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }).catch(() => []),
+      lancamentosDoOpp(fmt(inicio), fmt(agora), req.query.atualizar === '1').catch(() => [[], []]),
     ]);
 
     const listaReceitas = (Array.isArray(receitasOPP) ? receitasOPP : (receitasOPP?.data || []))
