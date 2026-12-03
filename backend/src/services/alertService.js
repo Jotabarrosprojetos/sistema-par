@@ -493,6 +493,21 @@ async function checkAllAlerts() {
     }
 
     // ─────────────────────────────────────────
+    // 2k. FISICO_FINANCEIRO_INCONSISTENTE / _VENCIDO (regra do Beto, 02/12/2026)
+    // Medições do financeiro x tarefas de Medição do ClickUp, só para plano aprovado a partir de 02/12/2026.
+    // Falha aqui (ex.: ClickUp fora do ar) nunca derruba os demais alertas.
+    // ─────────────────────────────────────────
+    try {
+      const { getTasks } = require('./clickupService');
+      const { alertasFisicoFinanceiro } = require('./fisicoFinanceiroAlertas');
+      const ff = await alertasFisicoFinanceiro({ db, lerTarefas: getTasks, projects, activeIndex });
+      toCreate.push(...ff.toCreate);
+      for (const id of ff.toResolveIds) toResolveIds.add(id);
+    } catch (err) {
+      console.error('[Alertas] Físico x financeiro:', err.message);
+    }
+
+    // ─────────────────────────────────────────
     // 3. Escrever em lote (máx 2 chamadas à API)
     // ─────────────────────────────────────────
     if (toResolveIds.size > 0) {

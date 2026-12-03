@@ -35,9 +35,9 @@ function linhaDaMedicao(m) {
   return { id: m.ID_Medicao, idTarefa: m.ID_Tarefa_ClickUp || '', nome: m.Etapa || '', data: m.Data_Previsao || '', comMovimento: medicaoTemMovimento(m) };
 }
 
-/** Data (AAAA-MM-DD) do planejamento mais recente do projeto: a aprovação, ou a criação se ainda não foi aprovado. Vazio se não há plano. */
+/** Data (AAAA-MM-DD) do plano APROVADO mais recente do projeto (aprovação, ou criação se faltar a data). Plano ainda em aprovação não conta: ainda não existem medições no financeiro. Vazio se não há plano aprovado. */
 function dataDoPlanejamento(planos) {
-  const datas = (planos || []).map((p) => String(p.Aprovado_Em || p.Criado_Em || '').slice(0, 10)).filter(Boolean).sort();
+  const datas = (planos || []).filter((p) => p.Status === 'Aprovado').map((p) => String(p.Aprovado_Em || p.Criado_Em || '').slice(0, 10)).filter(Boolean).sort();
   return datas.length ? datas[datas.length - 1] : '';
 }
 
@@ -45,7 +45,8 @@ function dataDoPlanejamento(planos) {
  * @param {{ db: {readSheet: Function}, lerTarefas: (listaId: string) => Promise<object[]>, idProjeto: string }} p
  * Devolve { encontrado, semListaNoClickUp, inconsistente, novas, excluidas, semVinculo, dataMudou, marcadasSemTarefa, leituraEm }.
  */
-async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = new Date() }) {
+// soSeRegraVale: usado pelos alertas, que rodam em todos os projetos; projeto fora da regra não gasta leitura no ClickUp.
+async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = new Date(), soSeRegraVale = false }) {
   const projetos = await db.readSheet('Projetos_Contratos');
   const projeto = projetos.find((p) => p.ID_Projeto === idProjeto);
   if (!projeto) return { encontrado: false };
@@ -53,6 +54,7 @@ async function verificarMedicoesDoProjeto({ db, lerTarefas, idProjeto, agora = n
   // Sem data de plano não se pode provar que é novo: fica de fora da regra (só informação).
   const regraVale = !!planejadoEm && planejadoEm >= LINHA_DE_CORTE;
   const base = { encontrado: true, setor: projeto.Setor || '', leituraEm: agora.toISOString(), planejadoEm, regraVale };
+  if (soSeRegraVale && !regraVale) return { ...base, semListaNoClickUp: false, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [], naoLido: true };
   if (!projeto.ID_ClickUp) return { ...base, semListaNoClickUp: true, inconsistente: false, alertar: false, novas: [], excluidas: [], semVinculo: [], dataMudou: [], marcadasSemTarefa: [] };
 
   const tarefas = (await lerTarefas(projeto.ID_ClickUp)).map(tarefaSimples);

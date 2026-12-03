@@ -7,7 +7,7 @@ const ms = (iso) => String(Date.parse(iso + 'T12:00:00Z'));
 const tarefa = (id, tipo, extra = {}) => ({ id, name: 'T' + id, custom_item_id: tipo, due_date: ms('2026-12-10'), ...extra });
 const banco = (tabelas) => ({ readSheet: async (n) => tabelas[n] || [] });
 const PROJ = { ID_Projeto: 'P1', ID_ClickUp: 'L1', Setor: 'Arquitetura' };
-const PLANO_NOVO = [{ ID_Projeto: 'P1', Criado_Em: '2026-12-03T10:00:00Z' }];
+const PLANO_NOVO = [{ ID_Projeto: 'P1', Status: 'Aprovado', Criado_Em: '2026-12-03T10:00:00Z' }];
 
 test('tarefaSimples converte o formato do ClickUp (data em milissegundos, tipo numérico, tarefa-mãe)', () => {
   const t = S.tarefaSimples({ id: 'a', name: 'X', custom_item_id: 1006, due_date: ms('2026-12-11'), parent: 'm', archived: false, status: { status: 'backlog' } });
@@ -91,18 +91,18 @@ test('projeto inexistente ou sem lista no ClickUp: responde sem ler o ClickUp', 
 test('linha de corte: projeto planejado antes de 02/12/2026 (ou sem plano datado) é só auditoria, não alerta', async () => {
   const dados = (planos) => banco({ Projetos_Contratos: [PROJ], Planejamentos: planos, Medicoes: [] });
   const lerTarefas = async () => [tarefa('b', 1006)];
-  const antigo = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: dados([{ ID_Projeto: 'P1', Criado_Em: '2026-10-05', Aprovado_Em: '2026-12-01T23:00:00Z' }]), lerTarefas });
+  const antigo = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: dados([{ ID_Projeto: 'P1', Status: 'Aprovado', Criado_Em: '2026-10-05', Aprovado_Em: '2026-12-01T23:00:00Z' }]), lerTarefas });
   assert.equal(antigo.inconsistente, true, 'a comparação continua aparecendo para a auditoria');
   assert.equal(antigo.regraVale, false);
   assert.equal(antigo.alertar, false);
   const semPlano = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: dados([]), lerTarefas });
   assert.equal(semPlano.alertar, false);
-  const novo = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: dados([{ ID_Projeto: 'P1', Criado_Em: '2026-12-02T08:00:00Z' }]), lerTarefas });
+  const novo = await S.verificarMedicoesDoProjeto({ idProjeto: 'P1', db: dados([{ ID_Projeto: 'P1', Status: 'Aprovado', Criado_Em: '2026-12-02T08:00:00Z' }]), lerTarefas });
   assert.equal(novo.regraVale, true);
   assert.equal(novo.alertar, true);
 });
 
-test('o plano mais recente decide: replanejamento depois da linha de corte entra na regra', () => {
-  assert.equal(S.dataDoPlanejamento([{ Criado_Em: '2026-09-01', Aprovado_Em: '2026-09-05' }, { Criado_Em: '2026-12-10' }]), '2026-12-10');
+test('o plano aprovado mais recente decide; plano ainda em aprovação não conta', () => {
+  assert.equal(S.dataDoPlanejamento([{ Status: 'Aprovado', Criado_Em: '2026-09-01', Aprovado_Em: '2026-09-05' }, { Status: 'Pendente Aprovação', Criado_Em: '2026-12-10' }]), '2026-09-05', 'plano em aprovação não conta');
   assert.equal(S.dataDoPlanejamento([]), '');
 });

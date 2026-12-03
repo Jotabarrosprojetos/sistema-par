@@ -27,6 +27,21 @@ const MARCA = {
 const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 
+// Faixa do projeto escolhido: vermelha quando a regra vale (plano aprovado a partir de 02/12/2026) e o financeiro não bate com o físico;
+// neutra, só informativa, quando o projeto é anterior à linha de corte (ajuste pela auditoria).
+function FaixaFisicoFinanceiro({ fisico }) {
+  const vermelha = !!fisico.alertar
+  const nomes = (itens, f) => itens.slice(0, 4).map(f).join(', ') + (itens.length > 4 ? ` e mais ${itens.length - 4}` : '')
+  return (
+    <div role="status" style={{ background: vermelha ? '#F8E5E6' : '#F1EFF6', border: `1.5px solid ${vermelha ? '#A4262C' : '#BFBFBF'}`, color: vermelha ? '#A4262C' : '#2A1C47', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 13, lineHeight: 1.5 }}>
+      <strong>{vermelha ? 'O financeiro deste projeto não bate com o planejamento físico.' : 'Este projeto é anterior a 02/12/2026: a conferência com o físico é só informação (auditoria).'}</strong>
+      {fisico.novas.length > 0 && <div>Tarefa(s) de medição nova(s) no ClickUp, sem medição no financeiro: {nomes(fisico.novas, t => t.nome)}.</div>}
+      {fisico.excluidas.length > 0 && <div>Medição(ões) no financeiro sem tarefa de medição no ClickUp: {nomes(fisico.excluidas, l => l.nome || l.id)}.</div>}
+      {vermelha && <div>O PO tem até 3 dias úteis para replanejar. Depois disso o aviso sobe para a Diretoria.</div>}
+    </div>
+  )
+}
+
 export default function Medicoes() {
   // Cores e peças do padrão do Par (identidade da Jota Barros), as mesmas das outras listas.
   const tk = useTokens()
@@ -45,6 +60,8 @@ export default function Medicoes() {
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [incluirRecebidos, setIncluirRecebidos] = useState(false)
+  // Confere as medições do projeto escolhido contra as tarefas de Medição do ClickUp (só lê e avisa).
+  const [fisico, setFisico] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -58,6 +75,13 @@ export default function Medicoes() {
     finally { setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    setFisico(null)
+    if (!filtroProjeto) return undefined
+    let vivo = true
+    api.get(`/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/fisico-financeiro`).then(r => { if (vivo) setFisico(r.data) }).catch(() => {})
+    return () => { vivo = false }
+  }, [filtroProjeto])
 
   const projetoMap = useMemo(() => Object.fromEntries(projetos.map(p => [p.ID_Projeto, p])), [projetos])
   const setorDe = (m) => m.setor || projetoMap[m.ID_Projeto]?.Setor || ''
@@ -191,6 +215,9 @@ export default function Medicoes() {
         <input type="date" value={ate} onChange={e => setAte(e.target.value)} style={inp} />
         {temFiltro && <button onClick={limpar} style={{ ...btn, color: '#DC2626', borderColor: '#FEE2E2', background: '#FFF5F5' }}>Limpar</button>}
       </div>
+      {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.alertar || (fisico.inconsistente && !fisico.regraVale)) && (
+        <FaixaFisicoFinanceiro fisico={fisico} />
+      )}
       {(de || ate) && (
         <div style={{ fontSize: 12, color: T.text2, marginBottom: 10 }}>
           O período vale pelo vencimento da nota nas faturadas e pela data prevista nas demais.{semDataForaDoPeriodo ? ` ${semDataForaDoPeriodo} linhas sem data ficam fora do período.` : ''}
