@@ -1,7 +1,7 @@
 /**
  * Alertas do físico x financeiro (regras do Beto, 02/12/2026). Só avisa, não trava nada:
  *  - projeto com plano aprovado a partir de 02/12/2026 cujas medições não batem com as tarefas de Medição do ClickUp
- *    (tarefa nova ou excluída) gera o alerta FISICO_FINANCEIRO_INCONSISTENTE para PO e Coordenador;
+ *    (tarefa nova ou excluída) gera o alerta FISICO_FINANCEIRO_INCONSISTENTE para o PO do setor e o Financeiro (decisão do Beto, 03/12/2026);
  *  - o dia em que a inconsistência apareceu fica na tabela Configuracoes (chave FISICO_INCONSISTENTE_DESDE|<projeto>);
  *  - passados 3 dias úteis sem resolver, sobe o alerta FISICO_FINANCEIRO_VENCIDO para a Diretoria;
  *  - quando o financeiro volta a bater (ou o plano deixa de valer), os alertas se resolvem sozinhos.
@@ -74,7 +74,7 @@ async function alertasFisicoFinanceiro({ db, lerTarefas, projects, activeIndex, 
       const linha = { Chave: chaveDesde(id), Valor: hoje, Descricao: 'Dia em que o financeiro deixou de bater com o físico (medições). Prazo de 3 dias úteis para o PO.' };
       if (marca) await db.updateRowById('Configuracoes', 'Chave', marca.Chave, linha); else await db.insertRow('Configuracoes', linha);
     }
-    if (!ativoI) toCreate.push({ tipo: T_INCONSISTENTE, idProjeto: id, mensagem: textoDaInconsistencia(proj, r), nivel: 'warning', setorDestino: ['PO', 'Coordenador'] });
+    if (!ativoI) toCreate.push({ tipo: T_INCONSISTENTE, idProjeto: id, mensagem: textoDaInconsistencia(proj, r), nivel: 'warning', setorDestino: ['PO', 'Financeiro'] });
     const prazo = F.prazoDoReplanejamento(detectadaEm, hoje);
     if (prazo.avisaDiretoria && !ativoV) {
       toCreate.push({

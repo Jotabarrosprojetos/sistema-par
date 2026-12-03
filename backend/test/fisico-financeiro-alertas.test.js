@@ -21,12 +21,12 @@ function banco({ planos = [plano()], config = [] } = {}) {
 const rodar = (db, tarefas, extra = {}) => A.alertasFisicoFinanceiro({ db, lerTarefas: async () => tarefas, projects: [PROJ], activeIndex: {}, hoje: '2026-12-04', ...extra });
 const COM_ITEM_A = () => banco({ planos: [plano({ medicoes: [{ etapa: 'Medição a', idTarefa: 'a' }] })] });
 
-test('inconsistência nova: grava o dia da detecção e cria o alerta para PO e Coordenador, sem alerta da Diretoria ainda', async () => {
+test('inconsistência nova: grava o dia da detecção e cria o alerta para o PO do setor e o Financeiro, sem alerta da Diretoria ainda', async () => {
   const db = COM_ITEM_A();
   const r = await rodar(db, [medTarefa('a'), medTarefa('b')]);
   assert.equal(r.toCreate.length, 1);
   assert.equal(r.toCreate[0].tipo, A.T_INCONSISTENTE);
-  assert.deepEqual(r.toCreate[0].setorDestino, ['PO', 'Coordenador']);
+  assert.deepEqual(r.toCreate[0].setorDestino, ['PO', 'Financeiro']);
   assert.match(r.toCreate[0].mensagem, /Medição b/);
   assert.equal(db.gravou.inseriu.length, 1);
   assert.equal(db.gravou.inseriu[0][1].Chave, 'FISICO_INCONSISTENTE_DESDE|P1');

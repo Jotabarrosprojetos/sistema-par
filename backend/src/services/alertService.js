@@ -497,9 +497,9 @@ async function checkAllAlerts() {
     // Medições do financeiro x tarefas de Medição do ClickUp, só para plano aprovado a partir de 02/12/2026.
     // Falha aqui (ex.: ClickUp fora do ar) nunca derruba os demais alertas.
     // ─────────────────────────────────────────
-    // DESLIGADO por padrão (revisão de 02/12/2026): só liga com a variável FISICO_FINANCEIRO_ALERTAS=ligado.
+    // LIGADO por padrão desde 03/12/2026 (decisão do Beto); desliga com a variável FISICO_FINANCEIRO_ALERTAS=desligado.
     try {
-      if (process.env.FISICO_FINANCEIRO_ALERTAS !== 'ligado') throw new Error('desligado');
+      if (process.env.FISICO_FINANCEIRO_ALERTAS === 'desligado') throw new Error('desligado');
       const { getTasks } = require('./clickupService');
       const { alertasFisicoFinanceiro } = require('./fisicoFinanceiroAlertas');
       const ff = await alertasFisicoFinanceiro({ db, lerTarefas: getTasks, projects, activeIndex });
@@ -507,6 +507,21 @@ async function checkAllAlerts() {
       for (const id of ff.toResolveIds) toResolveIds.add(id);
     } catch (err) {
       if (err.message !== 'desligado') console.error('[Alertas] Físico x financeiro:', err.message);
+    }
+
+    // ─────────────────────────────────────────
+    // 2l. MEDICAO_SEM_APROVACAO (regra marco → aprovação → medição, Beto 02/12/2026)
+    // DESLIGADO por padrão: só liga com MARCO_APROVACAO_ALERTAS=ligado (validar com um caso real antes). Só lê o ClickUp.
+    // ─────────────────────────────────────────
+    try {
+      if (process.env.MARCO_APROVACAO_ALERTAS !== 'ligado') throw new Error('desligado');
+      const { getTaskById } = require('./clickupService');
+      const { alertasMedicaoSemAprovacao } = require('./marcoAprovacaoAlertas');
+      const ma = await alertasMedicaoSemAprovacao({ db, lerTarefa: getTaskById, projects, activeIndex });
+      toCreate.push(...ma.toCreate);
+      for (const id of ma.toResolveIds) toResolveIds.add(id);
+    } catch (err) {
+      if (err.message !== 'desligado') console.error('[Alertas] Medição sem aprovação:', err.message);
     }
 
     // ─────────────────────────────────────────
