@@ -77,7 +77,7 @@ function gerarRelatorio(dados) {
       const h = Math.max(2, (item[keyVal]/max)*(H-16))
       const y = H - h - 12
       return '<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="3" fill="'+cor+'"/>'+
-             '<text x="'+(x+bw/2)+'" y="'+H+'" text-anchor="middle" font-size="8" fill="#64748B">'+mL(item[keyLabel])+'</text>'
+             '<text x="'+(x+bw/2)+'" y="'+H+'" text-anchor="middle" font-size="8" fill="#66667A">'+mL(item[keyLabel])+'</text>'
     }).join('')
     return '<svg viewBox="0 0 '+W+' '+(H+4)+'" style="width:100%;overflow:visible">'+bars+'</svg>'
   }
@@ -86,49 +86,49 @@ function gerarRelatorio(dados) {
 
   const agingRows = [
     { label: 'Até 30 dias',      valor: aging.ate30,   cor: '#F59E0B' },
-    { label: '31 a 60 dias',     valor: aging.de31a60, cor: '#EF4444' },
-    { label: '61 a 90 dias',     valor: aging.de61a90, cor: '#DC2626' },
+    { label: '31 a 60 dias',     valor: aging.de31a60, cor: '#A4262C' },
+    { label: '61 a 90 dias',     valor: aging.de61a90, cor: '#A4262C' },
     { label: 'Acima de 90 dias', valor: aging.acima90, cor: '#7F1D1D' },
   ].map(a =>
     '<div style="margin-bottom:10px">'+
     '<div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px">'+
-    '<span style="color:#475569">'+a.label+'</span>'+
-    '<strong style="color:'+(a.valor>0?a.cor:'#94A3B8')+'">'+fV(a.valor)+'</strong></div>'+
+    '<span style="color:#66667A">'+a.label+'</span>'+
+    '<strong style="color:'+(a.valor>0?a.cor:'#66667A')+'">'+fV(a.valor)+'</strong></div>'+
     pBar((a.valor/(aging.total||1))*100, a.cor)+'</div>'
   ).join('')
 
   const setoresHtml = setores.map(s => {
     const ok = s.margemMedia >= 23
-    return '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#F8FAFC;border-radius:8px;border:1px solid #E2E8F0;margin-bottom:8px">'+
-      '<div><div style="font-weight:800;font-size:12px;color:#0F172A">'+s.setor+'</div>'+
-      '<div style="font-size:10px;color:#64748B;margin-top:2px">'+s.qtd+' projeto(s) · '+fV(s.carteira)+'</div></div>'+
-      '<div style="text-align:right"><div style="font-size:18px;font-weight:900;color:'+(ok?'#15803D':'#DC2626')+'">'+fN(s.margemMedia)+'%</div>'+
-      '<div style="font-size:9px;color:#64748B">margem média</div></div></div>'
+    return '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#F1EFF6;border-radius:8px;border:1px solid #E6E3EE;margin-bottom:8px">'+
+      '<div><div style="font-weight:800;font-size:12px;color:#1E1B2B">'+s.setor+'</div>'+
+      '<div style="font-size:10px;color:#66667A;margin-top:2px">'+s.qtd+' projeto(s) · '+fV(s.carteira)+'</div></div>'+
+      '<div style="text-align:right"><div style="font-size:18px;font-weight:900;color:'+(ok?'#2F7D4F':'#A4262C')+'">'+fN(s.margemMedia)+'%</div>'+
+      '<div style="font-size:9px;color:#66667A">margem média</div></div></div>'
   }).join('')
 
   const fluxoCards = fluxoCaixa90.map(f =>
-    '<div style="flex:1;min-width:90px;background:#EFF6FF;border:1.5px solid #DCD7EA;border-radius:10px;padding:12px;text-align:center">'+
-    '<div style="font-size:10px;font-weight:700;color:#1D4ED8;margin-bottom:4px">'+mL(f.mes)+'</div>'+
-    '<div style="font-size:15px;font-weight:900;color:#1E40AF">'+fV(f.valor)+'</div>'+
-    '<div style="font-size:9px;color:#3B82F6;margin-top:2px">'+f.qtd+' medição(ões)</div></div>'
+    '<div style="flex:1;min-width:90px;background:#F1EFF6;border:1.5px solid #DCD7EA;border-radius:10px;padding:12px;text-align:center">'+
+    '<div style="font-size:10px;font-weight:700;color:#4B3B74;margin-bottom:4px">'+mL(f.mes)+'</div>'+
+    '<div style="font-size:15px;font-weight:900;color:#4B3B74">'+fV(f.valor)+'</div>'+
+    '<div style="font-size:9px;color:#5B4B8A;margin-top:2px">'+f.qtd+' medição(ões)</div></div>'
   ).join('')
 
   const tabelaRows = rentabilidade.map((r, i) => {
     const ok = r.margemPerc >= 23
-    return '<tr style="background:'+(i%2===0?'#fff':'#F8FAFC')+'">'+
+    return '<tr style="background:'+(i%2===0?'#fff':'#F1EFF6')+'">'+
       '<td style="padding:7px 10px;font-weight:600;font-size:10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(r.nome)+'</td>'+
-      '<td style="padding:7px 10px"><span style="background:#EDE9FE;color:#7C3AED;padding:2px 8px;border-radius:20px;font-weight:700;font-size:9px">'+esc(r.setor)+'</span></td>'+
+      '<td style="padding:7px 10px"><span style="background:#F1EFF6;color:#5B4B8A;padding:2px 8px;border-radius:20px;font-weight:700;font-size:9px">'+esc(r.setor)+'</span></td>'+
       '<td style="padding:7px 10px;font-size:10px;font-weight:600">'+fV(r.valorContrato)+'</td>'+
       '<td style="padding:7px 10px;font-size:10px">'+fV(r.lucroEstimado)+'</td>'+
-      '<td style="padding:7px 10px;font-size:10px;font-weight:700;color:'+(ok?'#15803D':'#DC2626')+'">'+fN(r.margemPerc)+'%</td>'+
+      '<td style="padding:7px 10px;font-size:10px;font-weight:700;color:'+(ok?'#2F7D4F':'#A4262C')+'">'+fN(r.margemPerc)+'%</td>'+
       '<td style="padding:7px 10px;font-size:10px">'+fV(r.recebido)+'</td>'+
-      '<td style="padding:7px 10px;font-size:10px;color:#64748B">'+fN(r.percRecebido)+'%</td></tr>'
+      '<td style="padding:7px 10px;font-size:10px;color:#66667A">'+fN(r.percRecebido)+'%</td></tr>'
   }).join('')
 
   const origem = window.location.origin
   const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">'+
     '<title>Relatório Financeiro — Jota Barros Projetos</title>'+
-    '<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#0F172A;background:#fff}.page{max-width:900px;margin:0 auto;padding:28px}table{width:100%;border-collapse:collapse}th{background:#1E293B;color:#fff;padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}td{border-bottom:1px solid #F1F5F9}@page{size:A4;margin:10mm}@media print{body{background:#fff}}</style></head>'+
+    '<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:11px;color:#1E1B2B;background:#fff}.page{max-width:900px;margin:0 auto;padding:28px}table{width:100%;border-collapse:collapse}th{background:#1E1B2B;color:#fff;padding:8px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.06em}td{border-bottom:1px solid #F1EFF6}@page{size:A4;margin:10mm}@media print{body{background:#fff}}</style></head>'+
     '<body><div class="page">'+
 
     '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #2A1C47;padding-bottom:10px;margin-bottom:18px">'+
@@ -142,47 +142,47 @@ function gerarRelatorio(dados) {
 
     '<div style="margin-bottom:18px">'+
     '<div style="font-size:17px;font-weight:900;color:#2A1C47">Relatório Financeiro Gerencial</div>'+
-    '<div style="font-size:10px;color:#64748B;margin-top:3px">Emitido em '+emissao+'</div></div>'+
+    '<div style="font-size:10px;color:#66667A;margin-top:3px">Emitido em '+emissao+'</div></div>'+
 
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px">'+
-    kpiCard('Carteira Aprovada', fV(kpis.totalCarteira), '#7C3AED', kpis.qtdAprovados+' projeto(s) aprovado(s)')+
-    kpiCard('Total Recebido', fV(kpis.totalRecebido), '#16A34A', fN(percRecebido)+'% da carteira')+
-    kpiCard('A Receber (previsto)', fV(kpis.totalAReceber), '#2563EB', 'planejamento menos o recebido do OPP')+
-    (dados.lancadoOPP != null ? kpiCard('A Receber lançado no OPP', fV(dados.lancadoOPP), '#0EA5E9', 'títulos em aberto no OPP, por projeto') : '')+
-    kpiCard('Em Atraso', fV(kpis.totalAtrasado), kpis.totalAtrasado>0?'#DC2626':'#16A34A', kpis.totalAtrasado>0?'Medições vencidas':'Sem inadimplência')+
+    kpiCard('Carteira Aprovada', fV(kpis.totalCarteira), '#5B4B8A', kpis.qtdAprovados+' projeto(s) aprovado(s)')+
+    kpiCard('Total Recebido', fV(kpis.totalRecebido), '#2F7D4F', fN(percRecebido)+'% da carteira')+
+    kpiCard('A Receber (previsto)', fV(kpis.totalAReceber), '#5B4B8A', 'planejamento menos o recebido do OPP')+
+    (dados.lancadoOPP != null ? kpiCard('A Receber lançado no OPP', fV(dados.lancadoOPP), '#5B4B8A', 'títulos em aberto no OPP, por projeto') : '')+
+    kpiCard('Em Atraso', fV(kpis.totalAtrasado), kpis.totalAtrasado>0?'#A4262C':'#2F7D4F', kpis.totalAtrasado>0?'Medições vencidas':'Sem inadimplência')+
     '</div>'+
 
-    '<div style="margin-bottom:24px;padding:14px 18px;background:#fff;border-radius:10px;border:1px solid #E2E8F0">'+
+    '<div style="margin-bottom:24px;padding:14px 18px;background:#fff;border-radius:10px;border:1px solid #E6E3EE">'+
     '<div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px">'+
-    '<span style="color:#64748B;font-weight:600">Progresso de Recebimento da Carteira</span>'+
-    '<strong style="color:#7C3AED">'+fN(percRecebido)+'% recebido</strong></div>'+
-    pBar(percRecebido, 'linear-gradient(90deg,#7C3AED,#3B82F6)')+'</div>'+
+    '<span style="color:#66667A;font-weight:600">Progresso de Recebimento da Carteira</span>'+
+    '<strong style="color:#5B4B8A">'+fN(percRecebido)+'% recebido</strong></div>'+
+    pBar(percRecebido, 'linear-gradient(90deg,#5B4B8A,#5B4B8A)')+'</div>'+
 
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">'+
-    section('Projeção de Caixa — Próximos 90 Dias', '#1D4ED8',
+    section('Projeção de Caixa — Próximos 90 Dias', '#4B3B74',
       fluxoCaixa90.length===0
-        ? '<div style="color:#94A3B8;font-size:12px;padding:8px 0">Nenhuma medição prevista nos próximos 90 dias</div>'
-        : '<div style="margin-bottom:12px">'+barSVG(fluxoCaixa90,'valor','mes','#3B82F6')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+fluxoCards+'</div>'
+        ? '<div style="color:#66667A;font-size:12px;padding:8px 0">Nenhuma medição prevista nos próximos 90 dias</div>'
+        : '<div style="margin-bottom:12px">'+barSVG(fluxoCaixa90,'valor','mes','#5B4B8A')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+fluxoCards+'</div>'
     )+
-    section('Rentabilidade por Setor', '#15803D', setoresHtml || '<div style="color:#94A3B8">Nenhum planejamento aprovado</div>')+
+    section('Rentabilidade por Setor', '#2F7D4F', setoresHtml || '<div style="color:#66667A">Nenhum planejamento aprovado</div>')+
     '</div>'+
 
     (aging.total>0
-      ? section('Inadimplência — Valores em Atraso', '#DC2626',
-          agingRows+'<div style="margin-top:12px;padding:10px 14px;background:#FEF2F2;border-radius:8px;border:1px solid #FECACA;display:flex;justify-content:space-between">'+
-          '<span style="font-weight:700;color:#DC2626">Total em atraso</span>'+
-          '<strong style="font-size:14px;color:#DC2626">'+fV(aging.total)+'</strong></div>')
-      : '<div style="margin-bottom:24px;padding:14px 18px;background:#F0FDF4;border-radius:10px;border:1px solid #86EFAC;display:flex;align-items:center;gap:10px">'+
-        '<span style="font-size:18px"></span><span style="font-weight:700;color:#15803D">Nenhum valor em atraso — carteira em dia!</span></div>'
+      ? section('Inadimplência — Valores em Atraso', '#A4262C',
+          agingRows+'<div style="margin-top:12px;padding:10px 14px;background:#F8E5E6;border-radius:8px;border:1px solid #FECACA;display:flex;justify-content:space-between">'+
+          '<span style="font-weight:700;color:#A4262C">Total em atraso</span>'+
+          '<strong style="font-size:14px;color:#A4262C">'+fV(aging.total)+'</strong></div>')
+      : '<div style="margin-bottom:24px;padding:14px 18px;background:#E3F1E8;border-radius:10px;border:1px solid #86EFAC;display:flex;align-items:center;gap:10px">'+
+        '<span style="font-size:18px"></span><span style="font-weight:700;color:#2F7D4F">Nenhum valor em atraso — carteira em dia!</span></div>'
     )+
 
-    section('Rentabilidade por Projeto ('+rentabilidade.length+' projetos)', '#7C3AED',
+    section('Rentabilidade por Projeto ('+rentabilidade.length+' projetos)', '#5B4B8A',
       '<table><thead><tr><th>Projeto</th><th>Setor</th><th>Contrato</th><th>Lucro Est.</th><th>Margem</th><th>Recebido</th><th>% Rec.</th></tr></thead>'+
       '<tbody>'+tabelaRows+'</tbody></table>'
     )+
 
-    '<div style="height:1px;background:linear-gradient(90deg,#7C3AED,#3B82F6,transparent);margin:20px 0"></div>'+
-    '<div style="display:flex;justify-content:space-between;font-size:9px;color:#94A3B8">'+
+    '<div style="height:1px;background:linear-gradient(90deg,#5B4B8A,#5B4B8A,transparent);margin:20px 0"></div>'+
+    '<div style="display:flex;justify-content:space-between;font-size:9px;color:#66667A">'+
     '<span>Sistema PAR · Jota Barros Projetos · Confidencial</span><span>Emitido em '+emissao+'</span></div>'+
     '</div></body></html>'
 

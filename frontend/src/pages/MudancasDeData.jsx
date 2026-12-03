@@ -152,28 +152,28 @@ function gerarPDF({ titulo, subtitulo, cols, linhas, cartoes, regra, emitidoPor,
   const cards = cartoes.map((c) => `<div class="card"><div class="cl">${esc(c.t)}</div><div class="cv">${esc(c.v)}</div>${c.s ? `<div class="cs">${esc(c.s)}</div>` : ""}</div>`).join("")
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} - ${esc(emissao)}</title><style>
 @page { size: A4 landscape; margin: 12mm 10mm 15mm 10mm;
-  @bottom-left { content: "Par · Jota Barros Projetos · emitido em ${esc(emissao)}"; font: 7.5pt Arial, sans-serif; color: #64748B; }
-  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt Arial, sans-serif; color: #64748B; } }
+  @bottom-left { content: "Par · Jota Barros Projetos · emitido em ${esc(emissao)}"; font: 7.5pt Arial, sans-serif; color: #66667A; }
+  @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt Arial, sans-serif; color: #66667A; } }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { font-family: Arial, Helvetica, sans-serif; color: #0F172A; margin: 0; font-size: 9pt; }
-.topo { display: flex; align-items: center; gap: 14px; border-bottom: 2.5px solid #122D57; padding-bottom: 8px; margin-bottom: 10px; }
+body { font-family: Arial, Helvetica, sans-serif; color: #1E1B2B; margin: 0; font-size: 9pt; }
+.topo { display: flex; align-items: center; gap: 14px; border-bottom: 2.5px solid #2A1C47; padding-bottom: 8px; margin-bottom: 10px; }
 .topo img { height: 38px; }
-.topo .tt { flex: 1; } .topo h1 { font-size: 16pt; margin: 0; color: #122D57; } .topo .st { font-size: 9.5pt; color: #475569; margin-top: 2px; }
-.topo .em { text-align: right; font-size: 8.5pt; color: #334155; line-height: 1.5; } .topo .em b { color: #0F172A; }
-.cards { display: flex; gap: 8px; margin-bottom: 9px; } .card { flex: 1; border: 1px solid #CBD5E1; border-top: 3px solid #7C3AED; border-radius: 6px; padding: 6px 9px; }
-.cl { font-size: 7pt; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: .05em; } .cv { font-size: 14pt; font-weight: 800; margin-top: 2px; } .cs { font-size: 7.5pt; color: #64748B; }
-.regra { font-size: 8pt; color: #334155; background: #F1F5F9; border-left: 3px solid #7C3AED; padding: 6px 9px; margin-bottom: 9px; line-height: 1.45; }
+.topo .tt { flex: 1; } .topo h1 { font-size: 16pt; margin: 0; color: #2A1C47; } .topo .st { font-size: 9.5pt; color: #66667A; margin-top: 2px; }
+.topo .em { text-align: right; font-size: 8.5pt; color: #1E1B2B; line-height: 1.5; } .topo .em b { color: #1E1B2B; }
+.cards { display: flex; gap: 8px; margin-bottom: 9px; } .card { flex: 1; border: 1px solid #BFBFBF; border-top: 3px solid #5B4B8A; border-radius: 6px; padding: 6px 9px; }
+.cl { font-size: 7pt; font-weight: 700; color: #66667A; text-transform: uppercase; letter-spacing: .05em; } .cv { font-size: 14pt; font-weight: 800; margin-top: 2px; } .cs { font-size: 7.5pt; color: #66667A; }
+.regra { font-size: 8pt; color: #1E1B2B; background: #F1EFF6; border-left: 3px solid #5B4B8A; padding: 6px 9px; margin-bottom: 9px; line-height: 1.45; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 thead { display: table-header-group; } tr { break-inside: avoid; page-break-inside: avoid; }
-th { background: #122D57; color: #fff; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .03em; padding: 6px 6px; line-height: 1.25; vertical-align: bottom; }
-td { font-size: 8pt; padding: 5px 6px; border-bottom: 1px solid #E2E8F0; vertical-align: top; overflow-wrap: anywhere; line-height: 1.3; }
-tbody tr:nth-child(even) td { background: #F8FAFC; }
-a { color: #1D4ED8; font-weight: 700; text-decoration: none; }
-.selo { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 7pt; font-weight: 700; white-space: nowrap; } .selo.dep { background: #FEF3C7; color: #92400E; } .selo.ant { background: #DBEAFE; color: #1E40AF; }
-.fim { margin-top: 10px; font-size: 7.5pt; color: #64748B; line-height: 1.45; }
-.vazio { padding: 24px; text-align: center; color: #64748B; border: 1px solid #E2E8F0; border-radius: 6px; }
+th { background: #2A1C47; color: #fff; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .03em; padding: 6px 6px; line-height: 1.25; vertical-align: bottom; }
+td { font-size: 8pt; padding: 5px 6px; border-bottom: 1px solid #E6E3EE; vertical-align: top; overflow-wrap: anywhere; line-height: 1.3; }
+tbody tr:nth-child(even) td { background: #F1EFF6; }
+a { color: #4B3B74; font-weight: 700; text-decoration: none; }
+.selo { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 7pt; font-weight: 700; white-space: nowrap; } .selo.dep { background: #FEF3C7; color: #92400E; } .selo.ant { background: #DCD7EA; color: #4B3B74; }
+.fim { margin-top: 10px; font-size: 7.5pt; color: #66667A; line-height: 1.45; }
+.vazio { padding: 24px; text-align: center; color: #66667A; border: 1px solid #E6E3EE; border-radius: 6px; }
 </style></head><body>
-<div class="topo"><img src="${esc(window.location.origin)}/logo.png" alt="" onerror="this.style.display='none'">
+<div class="topo"><img src="${esc(window.location.origin)}/logo-jb.png" alt="" onerror="this.style.display='none'">
 <div class="tt"><h1>${esc(titulo)}</h1><div class="st">${esc(subtitulo)}</div></div>
 <div class="em">Emitido em <b>${esc(emissao)}</b><br>Emitido por <b>${esc(emitidoPor || "-")}</b></div></div>
 <div class="cards">${cards}</div>

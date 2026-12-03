@@ -21,23 +21,23 @@ function htmlBase(titulo, subtitulo, body) {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
-body{font-size:11px;color:#1e293b;background:#fff}
+body{font-size:11px;color:#1E1B2B;background:#fff}
 .page{padding:16px 20px 20px;min-height:100vh}
 .header{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid #2A1C47;padding-bottom:10px;margin-bottom:14px}
 .header img{height:68px;object-fit:contain}
 .hinfo{text-align:right;font-size:9px;color:#2A1C47;line-height:1.6}
 .titulo{font-size:17px;font-weight:900;color:#2A1C47;margin-bottom:3px}
-.sub{font-size:10px;color:#64748b;margin-bottom:14px}
+.sub{font-size:10px;color:#66667A;margin-bottom:14px}
 table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:10px}
 th{background:#2A1C47;color:#fff;padding:6px 8px;font-size:9px;text-transform:uppercase;letter-spacing:.05em;text-align:left}
-td{padding:6px 8px;border-bottom:1px solid #e2e8f0}
-tr:nth-child(even) td{background:#f8fafc}
+td{padding:6px 8px;border-bottom:1px solid #E6E3EE}
+tr:nth-child(even) td{background:#F1EFF6}
 .sec{font-size:10px;font-weight:800;color:#2A1C47;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 7px;border-left:3px solid #2A1C47;padding-left:7px}
 .kpi-g{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .kpi{flex:1;min-width:110px;background:#F1EFF6;border:1px solid #DCD7EA;border-radius:7px;padding:9px 11px;border-top:3px solid #2A1C47}
 .kpi-l{font-size:8px;font-weight:700;color:#66667A;text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
 .kpi-v{font-size:15px;font-weight:900;color:#2A1C47}
-.kpi-s{font-size:9px;color:#64748b;margin-top:2px}
+.kpi-s{font-size:9px;color:#66667A;margin-top:2px}
 .chip{display:inline-block;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px}
 .wave{margin-top:32px;line-height:0;page-break-inside:avoid}
 @page{size:A4;margin:8mm}

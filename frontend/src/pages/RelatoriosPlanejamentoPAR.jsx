@@ -108,7 +108,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
     const despesas = d.despesas || []
 
     const rowsHtml = (headers, rows) => {
-      if (!rows.length) return "<p style='color:#94A3B8;font-size:11px;padding:4px 0'>Nenhum item</p>"
+      if (!rows.length) return "<p style='color:#66667A;font-size:11px;padding:4px 0'>Nenhum item</p>"
       return `<table>
         <thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
         <tbody>${rows.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
@@ -135,37 +135,37 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   <title>Relatório PAR — ${esc(plano.Nome_Projeto || "")}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; font-size: 11px; color: #0F172A; padding: 28px; }
+    body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 28px; }
     h1 { font-size: 17px; font-weight: 900; margin-bottom: 4px; }
-    .sub { font-size: 11px; color: #64748B; margin-bottom: 20px; }
-    h2 { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin: 20px 0 8px; border-bottom: 1.5px solid #CBD5E1; padding-bottom: 4px; }
+    .sub { font-size: 11px; color: #66667A; margin-bottom: 20px; }
+    h2 { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #66667A; margin: 20px 0 8px; border-bottom: 1.5px solid #BFBFBF; padding-bottom: 4px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
-    th { background: #F1F5F9; padding: 7px 10px; text-align: left; font-weight: 700; color: #475569; font-size: 10px; text-transform: uppercase; border: 1px solid #CBD5E1; }
-    td { padding: 7px 10px; border: 1px solid #E2E8F0; vertical-align: middle; }
-    tr:nth-child(even) td { background: #F8FAFC; }
+    th { background: #F1EFF6; padding: 7px 10px; text-align: left; font-weight: 700; color: #66667A; font-size: 10px; text-transform: uppercase; border: 1px solid #BFBFBF; }
+    td { padding: 7px 10px; border: 1px solid #E6E3EE; vertical-align: middle; }
+    tr:nth-child(even) td { background: #F1EFF6; }
     .kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .kpi { border: 1.5px solid #CBD5E1; border-radius: 6px; padding: 8px 12px; min-width: 120px; flex: 1; }
-    .kpi-label { font-size: 9px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+    .kpi { border: 1.5px solid #BFBFBF; border-radius: 6px; padding: 8px 12px; min-width: 120px; flex: 1; }
+    .kpi-label { font-size: 9px; font-weight: 700; color: #66667A; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
     .kpi-val { font-size: 16px; font-weight: 900; }
     .kpi-sub { font-size: 9px; font-weight: 600; margin-top: 2px; }
-    .ok { color: #15803D; } .nok { color: #DC2626; }
+    .ok { color: #2F7D4F; } .nok { color: #A4262C; }
     .fin { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
-    .fin-row { display: flex; justify-content: space-between; padding: 5px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; font-size: 11px; }
-    .fin-row.destaque { background: #F0FDF4; font-weight: 700; }
-    .total-row { padding: 6px 12px; background: #DCFCE7; border-radius: 4px; font-size: 11px; font-weight: 700; color: #15803D; margin-top: 4px; }
+    .fin-row { display: flex; justify-content: space-between; padding: 5px 10px; background: #F1EFF6; border: 1px solid #E6E3EE; border-radius: 4px; font-size: 11px; }
+    .fin-row.destaque { background: #E3F1E8; font-weight: 700; }
+    .total-row { padding: 6px 12px; background: #E3F1E8; border-radius: 4px; font-size: 11px; font-weight: 700; color: #2F7D4F; margin-top: 4px; }
     .obs { padding: 10px 14px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 6px; font-size: 11px; color: #92400E; line-height: 1.6; margin-top: 4px; }
-    .label { color: #64748B; }
+    .label { color: #66667A; }
     @page { size: A4; margin: 12mm; }
     @media print { body { padding: 0; } }
   </style>
 </head>
 <body>
-  <div style="font-size:9px;font-weight:700;color:#7C3AED;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Relatório PAR — Planejamento Aprovado</div>
+  <div style="font-size:9px;font-weight:700;color:#5B4B8A;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Relatório PAR — Planejamento Aprovado</div>
   <h1>${esc(plano.Nome_Projeto || "")}</h1>
   <div class="sub">
     ${plano.Cliente ? `Cliente: <strong>${esc(plano.Cliente)}</strong> &nbsp;·&nbsp; ` : ""}
     ${plano.Setor ? `Setor: <strong>${esc(plano.Setor)}</strong> &nbsp;·&nbsp; ` : ""}
-    Status: <strong style="color:#15803D">Aprovado</strong>
+    Status: <strong style="color:#2F7D4F">Aprovado</strong>
   </div>
 
   <h2>Indicadores PAR</h2>
@@ -196,7 +196,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   <h2>Informações Gerais</h2>
   <table>
     <tbody>
-      ${infoRows.map(([l, v]) => `<tr><td style="width:40%;color:#64748B">${l}</td><td><strong>${esc(v)}</strong></td></tr>`).join("")}
+      ${infoRows.map(([l, v]) => `<tr><td style="width:40%;color:#66667A">${l}</td><td><strong>${esc(v)}</strong></td></tr>`).join("")}
     </tbody>
   </table>
 
@@ -216,9 +216,9 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
         const dataPrev = m.dataPrevisao || real?.Data_Previsao || ''
         const vencida = !recebido && dataPrev && new Date(dataPrev) < new Date()
         const badgeStyle = recebido
-          ? 'background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
+          ? 'background:#E3F1E8;color:#2F7D4F;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
           : vencida
-            ? 'background:#FEE2E2;color:#DC2626;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
+            ? 'background:#F8E5E6;color:#A4262C;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
             : 'background:#FEF3C7;color:#92400E;padding:2px 8px;border-radius:8px;font-weight:700;font-size:10px'
         const badgeLabel = recebido
           ? `Recebido${dataRec ? ' · ' + fD(dataRec) : ''}`
@@ -509,41 +509,41 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
     const linhasMedicoes = medicoes.length > 0
       ? `<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:12px">
           <thead>
-            <tr style="background:#F1F5F9">
-              <th style="padding:6px 10px;text-align:left;font-weight:700;color:#475569;border:1px solid #E2E8F0">Etapa</th>
-              <th style="padding:6px 10px;text-align:center;font-weight:700;color:#475569;border:1px solid #E2E8F0">%</th>
-              <th style="padding:6px 10px;text-align:right;font-weight:700;color:#475569;border:1px solid #E2E8F0">Valor</th>
-              <th style="padding:6px 10px;text-align:center;font-weight:700;color:#475569;border:1px solid #E2E8F0">Data Prevista</th>
+            <tr style="background:#F1EFF6">
+              <th style="padding:6px 10px;text-align:left;font-weight:700;color:#66667A;border:1px solid #E6E3EE">Etapa</th>
+              <th style="padding:6px 10px;text-align:center;font-weight:700;color:#66667A;border:1px solid #E6E3EE">%</th>
+              <th style="padding:6px 10px;text-align:right;font-weight:700;color:#66667A;border:1px solid #E6E3EE">Valor</th>
+              <th style="padding:6px 10px;text-align:center;font-weight:700;color:#66667A;border:1px solid #E6E3EE">Data Prevista</th>
             </tr>
           </thead>
           <tbody>
             ${medicoes.map((m, i) => `
-              <tr style="background:${i % 2 === 0 ? '#fff' : '#F8FAFC'}">
-                <td style="padding:6px 10px;border:1px solid #E2E8F0;color:#0F172A;font-weight:600">${esc(m.etapa || "—")}</td>
-                <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:center;color:#7C3AED;font-weight:700">${m.percentual ? m.percentual + "%" : "—"}</td>
-                <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:right;color:#0F172A;font-weight:700">${m.valor ? fV(pBR(m.valor)) : "—"}</td>
-                <td style="padding:6px 10px;border:1px solid #E2E8F0;text-align:center;color:#475569">${fD(m.dataPrevisao || m.data_previsao)}</td>
+              <tr style="background:${i % 2 === 0 ? '#fff' : '#F1EFF6'}">
+                <td style="padding:6px 10px;border:1px solid #E6E3EE;color:#1E1B2B;font-weight:600">${esc(m.etapa || "—")}</td>
+                <td style="padding:6px 10px;border:1px solid #E6E3EE;text-align:center;color:#5B4B8A;font-weight:700">${m.percentual ? m.percentual + "%" : "—"}</td>
+                <td style="padding:6px 10px;border:1px solid #E6E3EE;text-align:right;color:#1E1B2B;font-weight:700">${m.valor ? fV(pBR(m.valor)) : "—"}</td>
+                <td style="padding:6px 10px;border:1px solid #E6E3EE;text-align:center;color:#66667A">${fD(m.dataPrevisao || m.data_previsao)}</td>
               </tr>`).join("")}
           </tbody>
         </table>`
-      : `<p style="font-size:12px;color:#94A3B8;margin:6px 0">Nenhuma medição cadastrada.</p>`
+      : `<p style="font-size:12px;color:#66667A;margin:6px 0">Nenhuma medição cadastrada.</p>`
 
     return `
-      <div style="break-inside:avoid;margin-bottom:28px;border:1.5px solid #E2E8F0;border-radius:10px;overflow:hidden">
-        <div style="background:#F8FAFC;padding:14px 18px;border-bottom:1px solid #E2E8F0">
-          <div style="font-size:15px;font-weight:800;color:#0F172A">${esc(p.Nome_Projeto || "—")}</div>
-          <div style="font-size:12px;color:#64748B;margin-top:3px">${esc(p.Cliente || "—")}</div>
+      <div style="break-inside:avoid;margin-bottom:28px;border:1.5px solid #E6E3EE;border-radius:10px;overflow:hidden">
+        <div style="background:#F1EFF6;padding:14px 18px;border-bottom:1px solid #E6E3EE">
+          <div style="font-size:15px;font-weight:800;color:#1E1B2B">${esc(p.Nome_Projeto || "—")}</div>
+          <div style="font-size:12px;color:#66667A;margin-top:3px">${esc(p.Cliente || "—")}</div>
         </div>
         <div style="padding:12px 18px">
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <div style="background:#EDE9FE;color:#7C3AED;font-weight:700;font-size:12px;padding:6px 14px;border-radius:6px">
+            <div style="background:#F1EFF6;color:#5B4B8A;font-weight:700;font-size:12px;padding:6px 14px;border-radius:6px">
               Contrato: ${fV(valorContrato)}
             </div>
-            <div style="background:${totalRecebido > 0 ? '#DCFCE7' : '#F1F5F9'};color:${totalRecebido > 0 ? '#15803D' : '#64748B'};font-weight:700;font-size:12px;padding:6px 14px;border-radius:6px">
+            <div style="background:${totalRecebido > 0 ? '#E3F1E8' : '#F1EFF6'};color:${totalRecebido > 0 ? '#2F7D4F' : '#66667A'};font-weight:700;font-size:12px;padding:6px 14px;border-radius:6px">
               Recebido OPP: ${fV(totalRecebido)} ${totalRecebido > 0 ? `(${percRecebido.toFixed(1)}%)` : ''}
             </div>
           </div>
-          <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Cronograma de Medições</div>
+          <div style="font-size:11px;font-weight:700;color:#66667A;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Cronograma de Medições</div>
           ${linhasMedicoes}
         </div>
       </div>`
@@ -556,25 +556,25 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
     <title>Relatório Consolidado — Planejamentos Aprovados</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: Arial, sans-serif; color: #0F172A; background: #fff; padding: 32px; }
+      body { font-family: Arial, sans-serif; color: #1E1B2B; background: #fff; padding: 32px; }
       @media print { body { padding: 16px; } }
     </style>
   </head><body>
     <div style="display:flex;align-items:center;gap:18px;margin-bottom:8px">
       <img src="${origem}/image.png" style="height:54px;object-fit:contain" onerror="this.style.display='none'" />
       <div>
-        <div style="font-size:15px;font-weight:900;color:#1E293B;letter-spacing:0.02em">JB Barros Consultoria e Projetos</div>
-        <div style="font-size:11px;color:#64748B;margin-top:2px">CNPJ: 12.345.678/0001-99</div>
-        <div style="font-size:10px;color:#94A3B8">Rua Exemplo, 123 — Cidade/UF</div>
+        <div style="font-size:15px;font-weight:900;color:#1E1B2B;letter-spacing:0.02em">JB Barros Consultoria e Projetos</div>
+        <div style="font-size:11px;color:#66667A;margin-top:2px">CNPJ: 12.345.678/0001-99</div>
+        <div style="font-size:10px;color:#66667A">Rua Exemplo, 123 — Cidade/UF</div>
       </div>
     </div>
     <div style="border-bottom:3px solid #1746A2;margin-bottom:20px"></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px">
       <div>
-        <div style="font-size:20px;font-weight:900;color:#0F172A;text-transform:uppercase;letter-spacing:0.04em">Relatório Consolidado</div>
-        <div style="font-size:13px;color:#64748B;margin-top:4px">Planejamentos Aprovados — ${new Date().toLocaleDateString("pt-BR")}</div>
+        <div style="font-size:20px;font-weight:900;color:#1E1B2B;text-transform:uppercase;letter-spacing:0.04em">Relatório Consolidado</div>
+        <div style="font-size:13px;color:#66667A;margin-top:4px">Planejamentos Aprovados — ${new Date().toLocaleDateString("pt-BR")}</div>
       </div>
-      <div style="font-size:12px;font-weight:700;color:#7C3AED;background:#EDE9FE;padding:6px 14px;border-radius:8px">${lista.length} projeto(s)</div>
+      <div style="font-size:12px;font-weight:700;color:#5B4B8A;background:#F1EFF6;padding:6px 14px;border-radius:8px">${lista.length} projeto(s)</div>
     </div>
     ${blocos}
   </body></html>`

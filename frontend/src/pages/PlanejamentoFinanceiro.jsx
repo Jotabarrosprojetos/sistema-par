@@ -799,13 +799,13 @@ export default function PlanejamentoFinanceiro() {
       })
       return cols
     })
-    const statusColor = {Recebido:'#15803D',Atrasada:'#DC2626',Pendente:'#92400E'}
-    const statusBg = {Recebido:'#DCFCE7',Atrasada:'#FEE2E2',Pendente:'#FEF9C3'}
-    const thStyle = 'padding:6px 8px;font-size:10px;font-weight:700;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;white-space:nowrap;'
-    const tdStyle = 'padding:6px 8px;font-size:10px;border:1px solid #E2E8F0;white-space:nowrap;'
+    const statusColor = {Recebido:'#2F7D4F',Atrasada:'#A4262C',Pendente:'#92400E'}
+    const statusBg = {Recebido:'#E3F1E8',Atrasada:'#F8E5E6',Pendente:'#FEF9C3'}
+    const thStyle = 'padding:6px 8px;font-size:10px;font-weight:700;color:#66667A;background:#F1EFF6;border:1px solid #E6E3EE;white-space:nowrap;'
+    const tdStyle = 'padding:6px 8px;font-size:10px;border:1px solid #E6E3EE;white-space:nowrap;'
     const headerRow = `<tr>${cabecalho.map(h=>`<th style="${thStyle}">${esc(h)}</th>`).join('')}</tr>`
     const dataRows = linhas.map((cols,ri) => {
-      const bg = ri%2===0?'#fff':'#F8FAFC'
+      const bg = ri%2===0?'#fff':'#F1EFF6'
       return `<tr style="background:${bg}">${cols.map((c,ci)=>{
         const isStatus = ci>=5 && (ci-5)%3===2
         const bc = isStatus && statusBg[c] ? `background:${statusBg[c]};color:${statusColor[c]};font-weight:700;border-radius:4px;padding:2px 6px;` : ''
@@ -816,18 +816,18 @@ export default function PlanejamentoFinanceiro() {
     <style>body{font-family:Arial,sans-serif;margin:20px}table{border-collapse:collapse}@media print{.noprint{display:none}}</style></head><body>
     <div style="margin-bottom:12px">
       <strong style="font-size:14px">Relatório de Medições — ${esc(setor==='Todos'?'Todos os Setores':setor)}</strong><br>
-      <span style="font-size:11px;color:#64748B">Gerado em: ${agora} | ${lista.length} projetos aprovados</span>
+      <span style="font-size:11px;color:#66667A">Gerado em: ${agora} | ${lista.length} projetos aprovados</span>
     </div>
     <table>${headerRow}${dataRows}</table>
     <div style="margin-top:16px;font-size:11px">
       <div style="margin-bottom:6px;display:flex;gap:12px;flex-wrap:wrap">
-        <span style="font-weight:700;color:#0F172A">Total Contratos: ${fmtFn(totContratoPDF)}</span>
-        <span style="color:#15803D;font-weight:700">Rec. OPP: ${fmtFn(totRecOPPPDF)}</span>
+        <span style="font-weight:700;color:#1E1B2B">Total Contratos: ${fmtFn(totContratoPDF)}</span>
+        <span style="color:#2F7D4F;font-weight:700">Rec. OPP: ${fmtFn(totRecOPPPDF)}</span>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <span style="background:#DCFCE7;color:#15803D;padding:4px 10px;border-radius:6px;font-weight:700">Recebido: ${fmtFn(totRecOPPPDF)}</span>
+        <span style="background:#E3F1E8;color:#2F7D4F;padding:4px 10px;border-radius:6px;font-weight:700">Recebido: ${fmtFn(totRecOPPPDF)}</span>
         <span style="background:#FEF9C3;color:#92400E;padding:4px 10px;border-radius:6px;font-weight:700">A Faturar: ${fmtFn(totPendente)}</span>
-        <span style="background:#FEE2E2;color:#DC2626;padding:4px 10px;border-radius:6px;font-weight:700">Atrasada: ${fmtFn(totAtrasada)}</span>
+        <span style="background:#F8E5E6;color:#A4262C;padding:4px 10px;border-radius:6px;font-weight:700">Atrasada: ${fmtFn(totAtrasada)}</span>
         <span style="background:#F1EFF6;color:#4B3B74;padding:4px 10px;border-radius:6px;font-weight:700;border-left:2px solid #5B4B8A">Total Medições: ${fmtFn(totRecOPPPDF+totPendente+totAtrasada)}</span>
       </div>
     </div>
@@ -953,38 +953,38 @@ export default function PlanejamentoFinanceiro() {
 <title>Relatório PAR — ${esc(form.nomeProjeto || "")}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; font-size: 11px; color: #0F172A; padding: 24px; }
-  .tag { font-size: 9px; font-weight: 700; color: #7C3AED; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
+  body { font-family: Arial, sans-serif; font-size: 11px; color: #1E1B2B; padding: 24px; }
+  .tag { font-size: 9px; font-weight: 700; color: #5B4B8A; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
   h1 { font-size: 18px; font-weight: 900; margin-bottom: 2px; }
-  .sub { font-size: 11px; color: #64748B; margin-bottom: 20px; }
-  h2 { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #475569;
-       margin: 20px 0 8px; border-bottom: 1.5px solid #CBD5E1; padding-bottom: 4px; }
+  .sub { font-size: 11px; color: #66667A; margin-bottom: 20px; }
+  h2 { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #66667A;
+       margin: 20px 0 8px; border-bottom: 1.5px solid #BFBFBF; padding-bottom: 4px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-  th { background: #F1F5F9; padding: 7px 10px; text-align: left; font-weight: 700; color: #475569;
-       font-size: 10px; text-transform: uppercase; border: 1px solid #CBD5E1; }
-  td { padding: 7px 10px; border: 1px solid #E2E8F0; vertical-align: middle; }
-  tr.alt td { background: #F8FAFC; }
+  th { background: #F1EFF6; padding: 7px 10px; text-align: left; font-weight: 700; color: #66667A;
+       font-size: 10px; text-transform: uppercase; border: 1px solid #BFBFBF; }
+  td { padding: 7px 10px; border: 1px solid #E6E3EE; vertical-align: middle; }
+  tr.alt td { background: #F1EFF6; }
   .kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .kpi { border: 1.5px solid #CBD5E1; border-radius: 6px; padding: 8px 12px; min-width: 110px; flex: 1; }
-  .kpi-label { font-size: 9px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  .kpi { border: 1.5px solid #BFBFBF; border-radius: 6px; padding: 8px 12px; min-width: 110px; flex: 1; }
+  .kpi-label { font-size: 9px; font-weight: 700; color: #66667A; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
   .kpi-val { font-size: 15px; font-weight: 900; }
   .kpi-sub { font-size: 9px; font-weight: 600; margin-top: 2px; }
-  .kpi.ok .kpi-val, .kpi.ok .kpi-sub { color: #15803D; }
-  .kpi.nok .kpi-val, .kpi.nok .kpi-sub { color: #DC2626; }
+  .kpi.ok .kpi-val, .kpi.ok .kpi-sub { color: #2F7D4F; }
+  .kpi.nok .kpi-val, .kpi.nok .kpi-sub { color: #A4262C; }
   .fin { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
   .fin-row { display: flex; justify-content: space-between; padding: 5px 10px;
-             background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 4px; }
-  .fin-row.destaque { background: #F0FDF4; font-weight: 700; }
-  .label { color: #64748B; }
+             background: #F1EFF6; border: 1px solid #E6E3EE; border-radius: 4px; }
+  .fin-row.destaque { background: #E3F1E8; font-weight: 700; }
+  .label { color: #66667A; }
   .obs { padding: 10px 14px; background: #FFFBEB; border: 1px solid #FDE68A;
          border-radius: 6px; font-size: 11px; color: #92400E; line-height: 1.6; margin-top: 4px; }
   .status { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 10px; font-weight: 700; }
-  .status-aprovado { background: #DCFCE7; color: #15803D; }
+  .status-aprovado { background: #E3F1E8; color: #2F7D4F; }
   .status-pendente { background: #FEF3C7; color: #B45309; }
-  .status-rascunho { background: #F1F5F9; color: #64748B; }
-  .status-rejeitado{ background: #FEE2E2; color: #DC2626; }
-  .footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #E2E8F0;
-            font-size: 9px; color: #94A3B8; display: flex; justify-content: space-between; }
+  .status-rascunho { background: #F1EFF6; color: #66667A; }
+  .status-rejeitado{ background: #F8E5E6; color: #A4262C; }
+  .footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #E6E3EE;
+            font-size: 9px; color: #66667A; display: flex; justify-content: space-between; }
   @page { size: A4; margin: 12mm; }
   @media print { body { padding: 0; } }
 </style>
@@ -1020,7 +1020,7 @@ export default function PlanejamentoFinanceiro() {
     ${finRow("Terceirizados", `- ${fV(par.totalTerceiros)}`)}
     ${finRow("Despesas Internas", `- ${fV(par.totalDespesasInternas)}`)}
     ${finRow("Despesas Gerais", `- ${fV(par.totalDespesas)}`)}
-    ${finRow("Lucro Estimado", fV(par.lucro), true, margemOk ? "#15803D" : "#DC2626")}
+    ${finRow("Lucro Estimado", fV(par.lucro), true, margemOk ? "#2F7D4F" : "#A4262C")}
   </div>
 
   <h2>Informações Gerais</h2>
@@ -1036,7 +1036,7 @@ export default function PlanejamentoFinanceiro() {
       ["Entrega Contrato",       fD(form.dataEntregaContrato)],
       ["Entrega Planejada",      fD(form.dataEntregaPlanejada)],
     ].filter(([,v]) => v && v !== "—").map(([l,v]) =>
-      `<tr><td style="width:40%;color:#64748B">${esc(l)}</td><td><strong>${esc(v)}</strong></td></tr>`
+      `<tr><td style="width:40%;color:#66667A">${esc(l)}</td><td><strong>${esc(v)}</strong></td></tr>`
     ).join("")}
   </tbody></table>
 
@@ -1053,7 +1053,7 @@ export default function PlanejamentoFinanceiro() {
       fD(m.dataRealizacao),
     ])
   )}
-  ${medicoes.length > 0 ? `<p style="font-size:11px;font-weight:700;color:#15803D;margin-top:4px">
+  ${medicoes.length > 0 ? `<p style="font-size:11px;font-weight:700;color:#2F7D4F;margin-top:4px">
     Total medições: ${fV(totalMed)} &nbsp;·&nbsp; Soma %: ${fN(percMed, 2)}%
   </p>` : ""}
 

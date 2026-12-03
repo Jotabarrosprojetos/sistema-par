@@ -19,19 +19,19 @@ function gerarPDFBaseline(b, nomeProjeto) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <title>Baseline ${esc(b.versaoLabel)}</title>
   <style>
-    body { font-family: Arial, sans-serif; font-size: 12px; color: #0F172A; padding: 32px; }
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #1E1B2B; padding: 32px; }
     h1 { font-size: 18px; margin-bottom: 4px; }
-    .sub { color: #64748B; font-size: 11px; margin-bottom: 24px; }
-    h2 { font-size: 11px; font-weight: 700; color: #7C3AED; text-transform: uppercase; letter-spacing: 0.08em; margin: 18px 0 8px; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; }
+    .sub { color: #66667A; font-size: 11px; margin-bottom: 24px; }
+    h2 { font-size: 11px; font-weight: 700; color: #5B4B8A; text-transform: uppercase; letter-spacing: 0.08em; margin: 18px 0 8px; border-bottom: 1px solid #E6E3EE; padding-bottom: 4px; }
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-    .card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px 10px; }
-    .card-label { font-size: 9px; color: #94A3B8; font-weight: 700; text-transform: uppercase; }
+    .card { background: #F1EFF6; border: 1px solid #E6E3EE; border-radius: 6px; padding: 8px 10px; }
+    .card-label { font-size: 9px; color: #66667A; font-weight: 700; text-transform: uppercase; }
     .card-val { font-size: 13px; font-weight: 800; margin-top: 2px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-    th { background: #F1F5F9; font-size: 10px; text-align: left; padding: 6px 8px; font-weight: 700; color: #64748B; }
-    td { padding: 6px 8px; font-size: 11px; border-bottom: 1px solid #F1F5F9; }
+    th { background: #F1EFF6; font-size: 10px; text-align: left; padding: 6px 8px; font-weight: 700; color: #66667A; }
+    td { padding: 6px 8px; font-size: 11px; border-bottom: 1px solid #F1EFF6; }
     .right { text-align: right; }
-    .total { font-weight: 800; background: #F8FAFC; }
+    .total { font-weight: 800; background: #F1EFF6; }
   </style></head><body>
   <h1>${esc(b.versaoLabel || 'Baseline')} — ${esc(nomeProjeto || '')}</h1>
   <div class="sub">Travado em ${b.travadoEm ? new Date(b.travadoEm).toLocaleString('pt-BR') : '—'} por ${esc(b.travadoPor || '—')}</div>
