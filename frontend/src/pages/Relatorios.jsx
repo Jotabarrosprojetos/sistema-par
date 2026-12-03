@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import { useState, useEffect, useMemo } from 'react'
 import { toast } from 'react-hot-toast'
 import { DocumentArrowDownIcon, TableCellsIcon, ClipboardDocumentCheckIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, PresentationChartLineIcon, FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
@@ -72,7 +73,7 @@ export default function Relatorios() {
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Auditoria_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`
+      a.download = `Auditoria_${carimboEmissao().arquivo}.xlsx`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('Excel de auditoria gerado!')
@@ -87,7 +88,7 @@ export default function Relatorios() {
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Auditoria_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.pdf`
+      a.download = `Auditoria_${carimboEmissao().arquivo}.pdf`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('PDF de auditoria gerado!')
@@ -103,7 +104,7 @@ export default function Relatorios() {
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Planejamento_${projetoSel}.xlsx`
+      a.download = `Planejamento_${projetoSel}_${carimboEmissao().arquivo}.xlsx`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('Excel exportado!')
@@ -119,7 +120,7 @@ export default function Relatorios() {
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Planejamento_${projetoSel}.pdf`
+      a.download = `Planejamento_${projetoSel}_${carimboEmissao().arquivo}.pdf`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('PDF exportado!')

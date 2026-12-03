@@ -937,7 +937,7 @@ export default function PlanejamentoFinanceiro() {
     try {
       const res = await api.get(`/relatorios/planejamento/${projetoId}/excel`, { responseType: "blob" })
       const url = URL.createObjectURL(res.data)
-      const a = document.createElement("a"); a.href = url; a.download = `Planejamento_${form.nomeProjeto || projetoId}.xlsx`; a.click()
+      const a = document.createElement("a"); a.href = url; a.download = `Planejamento_${form.nomeProjeto || projetoId}_${carimboEmissao().arquivo}.xlsx`; a.click()
       URL.revokeObjectURL(url)
     } catch { toast.error("Erro ao gerar Excel") }
   }

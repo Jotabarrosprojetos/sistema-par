@@ -1,3 +1,4 @@
+import { carimboEmissao } from '../utils/carimbo'
 import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import { DocumentArrowDownIcon, TableCellsIcon, ClipboardDocumentCheckIcon, ArrowTopRightOnSquareIcon, ExclamationTriangleIcon, FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
@@ -167,7 +168,7 @@ export default function ChecklistIntegridade() {
     try {
       const res = await api.get("/relatorios/auditoria/excel", { responseType: "blob" })
       const a = document.createElement("a"); a.href = URL.createObjectURL(res.data)
-      a.download = `Auditoria_${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.xlsx`; a.click()
+      a.download = `Auditoria_${carimboEmissao().arquivo}.xlsx`; a.click()
     } catch { alert("Erro ao gerar Excel") }
   }
 
@@ -175,7 +176,7 @@ export default function ChecklistIntegridade() {
     try {
       const res = await api.get("/relatorios/auditoria/pdf", { responseType: "blob" })
       const a = document.createElement("a"); a.href = URL.createObjectURL(res.data)
-      a.download = `Auditoria_${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.pdf`; a.click()
+      a.download = `Auditoria_${carimboEmissao().arquivo}.pdf`; a.click()
     } catch { alert("Erro ao gerar PDF") }
   }
 
