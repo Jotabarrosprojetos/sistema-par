@@ -92,3 +92,10 @@ test('a comissão é fixa em 7,5%: dadosSeguros ignora o valor enviado e as rota
     assert.doesNotMatch(txt, /dados\.comissaoPerc|baseline\.comissaoPerc|plan\.Comissao_Perc/, arq);
   }
 });
+
+test('dadosSeguros preserva o idTarefa (ligação com o físico) das medições e dos terceirizados', () => {
+  const corpo = { medicoes: [{ etapa: 'M1', idTarefa: 'm1' }], terceirizados: [{ servico: 'S', idTarefa: 't1' }] };
+  const r = dadosSeguros(corpo, null);
+  assert.equal(r.medicoes[0].idTarefa, 'm1');
+  assert.equal(r.terceirizados[0].idTarefa, 't1');
+});
