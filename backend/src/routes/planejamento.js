@@ -4,6 +4,7 @@ const { parseDinheiro, parseNumero, passaDoLimitePercentual } = require('../util
 const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
 const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir, perfilCadastroDe } = require('../utils/perfis');
 const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
+const { valorGlobalParaGravar } = require('../utils/valorGlobal');
 const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -513,7 +514,7 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
           Status: project.Status, // mantém status do ClickUp, não sobrescreve
           // Mesma correção do Valor_Contrato acima: nunca String() direto.
           // Rascunho com o contrato apagado (ou 0,00) não pode zerar o valor do cadastro: só atualiza com valor maior que zero.
-          Valor_Global: parseBR(dados.valorContrato || 0) > 0 ? formatarBR(parseBR(dados.valorContrato)) : project.Valor_Global,
+          Valor_Global: valorGlobalParaGravar(dados.valorContrato, project.Valor_Global),
           Atualizado_Em: new Date().toISOString(),
         });
       }
