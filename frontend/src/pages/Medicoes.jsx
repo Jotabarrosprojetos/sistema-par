@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx'
 import api from '../utils/api'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
-import { useTheme } from '../contexts/ThemeContext'
+import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui'
 import {
   MOMENTOS, momentoDaMedicao, marcaDeAtraso, dataPrevista, dataParaPeriodo, valoresDaMedicao, somarMedicoes,
   mesRelativo, intervaloDoMes, dentroDoPeriodo,
@@ -27,13 +27,11 @@ const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 
 export default function Medicoes() {
-  const { isDark } = useTheme()
-  const T = {
-    card: isDark ? '#1E293B' : '#ffffff', cardAlt: isDark ? '#0F172A' : '#F8FAFC', border: isDark ? '#334155' : '#E2E8F0',
-    text1: isDark ? '#F1F5F9' : '#0F172A', text2: isDark ? '#94A3B8' : '#64748B', inputBg: isDark ? '#0F172A' : '#F8FAFC',
-  }
+  // Cores e peças do padrão do Par (identidade da Jota Barros), as mesmas das outras listas.
+  const tk = useTokens()
+  const T = { card: tk.card, cardAlt: tk.cabecalho, border: tk.borda, text1: tk.texto, text2: tk.cinza, inputBg: tk.fundo }
   const inp = { padding: '9px 12px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
-  const btn = { padding: '9px 16px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }
+  const btn = { padding: '8px 14px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text1, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }
 
   const [medicoes, setMedicoes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -148,22 +146,14 @@ export default function Medicoes() {
     w.document.close()
   }
 
-  const Chip = ({ ativo, onClick, children }) => (
-    <button onClick={onClick} style={{ padding: '5px 14px', borderRadius: 20, border: `1.5px solid ${ativo ? '#00B5CC' : T.border}`, background: ativo ? 'rgba(0,181,204,0.08)' : T.card, color: ativo ? '#007A8A' : T.text2, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>{children}</button>
-  )
-  const Total = ({ rotulo, valor, cor }) => (
-    <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '10px 16px', minWidth: 150 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: T.text2, textTransform: 'uppercase' }}>{rotulo}</div>
-      <div style={{ fontSize: 19, fontWeight: 900, color: cor || T.text1 }}>{valor}</div>
-    </div>
-  )
+  const Chip = ChipPar
 
   return (
     <div style={{ padding: '28px 32px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <ChartBarIcon style={{ width: 22, height: 22, color: '#00B5CC' }} />
+            <ChartBarIcon style={{ width: 22, height: 22, color: COR.acao }} />
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: T.text1 }}>Medições & Faturamento</h1>
           </div>
           <p style={{ margin: 0, fontSize: 13, color: T.text2 }}>{filtradas.length} de {medicoes.length} registros{recebidasOcultas ? ` · ${recebidasOcultas} recebidas escondidas` : ''}</p>
@@ -211,12 +201,12 @@ export default function Medicoes() {
       {/* Somatórios do que está filtrado */}
       {!loading && (
         <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Total rotulo="Valor total" valor={formatBRL(totais.total)} />
-            <Total rotulo="Recebido" valor={formatBRL(totais.recebido)} cor="#15803D" />
-            <Total rotulo="A receber" valor={formatBRL(totais.saldo)} cor={totais.saldo > 0 ? '#DC2626' : undefined} />
-            <Total rotulo="Linhas" valor={totais.linhas} />
-          </div>
+          <CardsResumo itens={[
+            { rotulo: 'Valor total', valor: formatBRL(totais.total) },
+            { rotulo: 'Recebido', valor: formatBRL(totais.recebido), tom: 'ok' },
+            { rotulo: 'A receber', valor: formatBRL(totais.saldo), tom: totais.saldo > 0 ? 'critico' : undefined },
+            { rotulo: 'Linhas', valor: totais.linhas },
+          ]} />
           <div style={{ fontSize: 11, color: T.text2, marginTop: 4 }}>{temFiltro || recebidasOcultas ? 'Filtrado: ' : 'Tudo: '}{descricaoFiltro}</div>
         </div>
       )}

@@ -5,12 +5,13 @@ import {
   CheckCircleIcon, 
   ExclamationCircleIcon,
   ShieldCheckIcon,
-  BuildingOfficeIcon
 } from '@heroicons/react/24/outline'
 import api from '../utils/api'
 import { toast } from 'react-hot-toast'
+import { useTokens, COR, BotaoPar } from '../components/tabelaPar/ui'
 
 export default function PainelIntegracaoOPP() {
+  const t = useTokens()
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [syncLoading, setSyncLoading] = useState(false)
@@ -47,122 +48,68 @@ export default function PainelIntegracaoOPP() {
     checkStatus()
   }, [])
 
+  const card = { background: t.card, border: `1px solid ${t.borda}`, borderRadius: 14, padding: 22 }
+  const rotulo = { fontSize: 11, fontWeight: 700, color: t.cinza, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }
+  const info = [
+    ['Sync automático', 'Status de faturamento atualizado via Nr_NF.'],
+    ['Segurança de dados', 'Conexão via token seguro HTTPS/TLS.'],
+    ['O.S. automática', 'Criação de O.S. no OPP ao aprovar PAR.'],
+  ]
   return (
-    <div className="max-w-4xl mx-auto space-y-6 fade-in">
-      {/* Header */}
-      <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-5">
-          <BuildingOfficeIcon className="w-32 h-32" />
-        </div>
-        <div className="relative z-10">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Integração OPP (ERP)</h1>
-          <p className="text-slate-500 mt-2 text-sm max-w-lg">
-            Gerencie a conexão em tempo real entre o Sistema PAR e o seu ERP. O sistema sincroniza automaticamente receitas e despesas para reconciliação financeira.
-          </p>
-        </div>
+    <div style={{ maxWidth: 900, margin: '0 auto', padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div style={card}>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: t.texto }}>Importar Opportune (integração com o OPP)</h1>
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: t.cinza, maxWidth: 560 }}>
+          Gerencie a conexão entre o Sistema PAR e o OPP. O sistema sincroniza receitas e despesas para a reconciliação financeira.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Status da Conexão */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">Status da API</h3>
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${status?.ok ? 'bg-emerald-500/10' : 'bg-red-500/10'}`}>
-              {status?.ok ? (
-                <ShieldCheckIcon className="w-7 h-7 text-emerald-600" />
-              ) : (
-                <ExclamationCircleIcon className="w-7 h-7 text-red-600" />
-              )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
+        <div style={card}>
+          <div style={rotulo}>Status da API</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: status?.ok ? COR.verdeFundo : COR.vermelhoFundo }}>
+              {status?.ok ? <ShieldCheckIcon style={{ width: 26, height: 26, color: COR.verde }} /> : <ExclamationCircleIcon style={{ width: 26, height: 26, color: COR.vermelho }} />}
             </div>
             <div>
-              <p className={`font-bold text-lg ${status?.ok ? 'text-emerald-700' : 'text-red-700'}`}>
-                {status?.ok ? 'Conectado' : 'Desconectado'}
-              </p>
-              <p className="text-xs text-slate-500">{status?.message || 'Verificando conexão...'}</p>
+              <div style={{ fontWeight: 800, fontSize: 17, color: status?.ok ? COR.verde : COR.vermelho }}>{status?.ok ? 'Conectado' : 'Desconectado'}</div>
+              <div style={{ fontSize: 12, color: t.cinza }}>{status?.message || 'Verificando conexão...'}</div>
             </div>
           </div>
-          <button className="press-feedback" 
-            onClick={checkStatus}
-            disabled={loading}
-            className="mt-6 w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all flex items-center justify-center gap-2"
-          >
-            <ArrowPathIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Testar Conexão
-          </button>
+          <BotaoPar onClick={checkStatus} disabled={loading} style={{ marginTop: 18, width: '100%', justifyContent: 'center' }}
+            icone={<ArrowPathIcon style={{ width: 16, height: 16 }} className={loading ? 'animate-spin' : ''} />}>Testar conexão</BotaoPar>
         </div>
 
-        {/* Sincronização */}
-        <div className="bg-slate-900 rounded-2xl p-6 shadow-xl relative overflow-hidden">
-          <div className="absolute bottom-0 right-0 p-4 opacity-10">
-            <CloudArrowUpIcon className="w-20 h-20 text-white" />
-          </div>
-          <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">Sincronização Manual</h3>
-          <p className="text-slate-300 text-sm mb-6 leading-relaxed">
-            Clique abaixo para forçar a atualização dos últimos 12 meses e reconciliar as faturas.
+        <div style={card}>
+          <div style={rotulo}>Sincronização manual</div>
+          <p style={{ margin: '0 0 18px', fontSize: 13, color: t.cinza, lineHeight: 1.5 }}>
+            Força a atualização dos últimos 12 meses e reconcilia as faturas.
           </p>
-          <button className="press-feedback" 
-            onClick={handleSync}
-            disabled={syncLoading || !status?.ok}
-            className={`w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-3 ${
-              syncLoading || !status?.ok ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-par-600 text-white hover:bg-par-500 shadow-lg shadow-par-600/20'
-            }`}
-          >
-            {syncLoading ? (
-              <ArrowPathIcon className="w-5 h-5 animate-spin" />
-            ) : (
-              <CloudArrowUpIcon className="w-5 h-5" />
-            )}
+          <BotaoPar variante="primario" onClick={handleSync} disabled={syncLoading || !status?.ok} style={{ width: '100%', justifyContent: 'center' }}
+            icone={syncLoading ? <ArrowPathIcon style={{ width: 16, height: 16 }} className="animate-spin" /> : <CloudArrowUpIcon style={{ width: 16, height: 16 }} />}>
             {syncLoading ? 'Sincronizando...' : 'Sincronizar OPP agora'}
-          </button>
+          </BotaoPar>
         </div>
       </div>
 
-      {/* Histórico da última Sync */}
       {stats.ultimaSync && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="bg-slate-50 px-6 py-3 border-bottom border-slate-200">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Resultado da Última Operação</p>
-          </div>
-          <div className="p-6 grid grid-cols-3 gap-8">
-            <div>
-              <p className="text-xs text-slate-500 font-medium">Data/Hora</p>
-              <p className="font-bold text-slate-800">{stats.ultimaSync}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-medium">Receitas Importadas</p>
-              <p className="font-bold text-emerald-600">{stats.receitas}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-medium">Despesas Importadas</p>
-              <p className="font-bold text-red-600">{stats.despesas}</p>
-            </div>
+        <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+          <div style={{ background: t.cabecalho, padding: '10px 22px', ...rotulo, marginBottom: 0 }}>Resultado da última operação</div>
+          <div style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 20 }}>
+            {[['Data/hora', stats.ultimaSync, t.texto], ['Receitas importadas', stats.receitas, COR.verde], ['Despesas importadas', stats.despesas, COR.vermelho]].map(([r, v, cor]) => (
+              <div key={r}><div style={{ fontSize: 12, color: t.cinza }}>{r}</div><div style={{ fontWeight: 800, color: cor }}>{v}</div></div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Cards de Info */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-100 flex items-start gap-3">
-          <CheckCircleIcon className="w-5 h-5 text-par-600 mt-0.5" />
-          <div>
-            <p className="text-xs font-bold text-slate-900">Sync Automático</p>
-            <p className="text-[10px] text-slate-500 mt-1">Status de faturamento atualizado via Nr_NF.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        {info.map(([titulo, texto]) => (
+          <div key={titulo} style={{ ...card, padding: 16, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <CheckCircleIcon style={{ width: 20, height: 20, color: COR.acao, flexShrink: 0 }} />
+            <div><div style={{ fontSize: 13, fontWeight: 700, color: t.texto }}>{titulo}</div><div style={{ fontSize: 12, color: t.cinza, marginTop: 3 }}>{texto}</div></div>
           </div>
-        </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-100 flex items-start gap-3">
-          <CheckCircleIcon className="w-5 h-5 text-par-600 mt-0.5" />
-          <div>
-            <p className="text-xs font-bold text-slate-900">Segurança de Dados</p>
-            <p className="text-[10px] text-slate-500 mt-1">Conexão via Token seguro HTTPS/TLS.</p>
-          </div>
-        </div>
-        <div className="p-4 rounded-2xl bg-white border border-slate-100 flex items-start gap-3">
-          <CheckCircleIcon className="w-5 h-5 text-par-600 mt-0.5" />
-          <div>
-            <p className="text-xs font-bold text-slate-900">O.S. Automática</p>
-            <p className="text-[10px] text-slate-500 mt-1">Criação de O.S. no OPP ao aprovar PAR.</p>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   )

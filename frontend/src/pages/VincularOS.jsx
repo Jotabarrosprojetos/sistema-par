@@ -223,7 +223,7 @@ export default function VincularOS() {
       <div style={{ maxWidth: 1400, margin: "0 auto" }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-          <Link2 size={24} color="#2563EB" />
+          <Link2 size={24} color="#5B4B8A" />
           <div>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Vincular OPP</h1>
             <p style={{ margin: 0, fontSize: 13, color: sub }}>
@@ -242,12 +242,12 @@ export default function VincularOS() {
                 </button>
                 )}
                 <button className="press-feedback" onClick={aplicarMapeamentos} disabled={salvando}
-                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#7C3AED", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
                   <Database size={14} /> Aplicar mapeamentos
                 </button>
                 {projetos.filter(p => !p.nrOsOpp && p.sugestao).length > 0 && (
                   <button className="press-feedback" onClick={autoVincularTudo} disabled={salvando}
-                    style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#2563EB", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                    style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
                     <Zap size={14} /> Auto-vincular ({projetos.filter(p => !p.nrOsOpp && p.sugestao).length})
                   </button>
                 )}
@@ -260,7 +260,7 @@ export default function VincularOS() {
               <>
                 {projetosCliente.filter(p => !p.idOppCliente && p.sugestao && p.sugestao.score >= 0.75).length > 0 && (
                   <button className="press-feedback" onClick={autoVincularClientesTudo} disabled={salvando}
-                    style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#2563EB", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                    style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
                     <Zap size={14} /> Auto-vincular ({projetosCliente.filter(p => !p.idOppCliente && p.sugestao && p.sugestao.score >= 0.75).length})
                   </button>
                 )}
@@ -276,29 +276,29 @@ export default function VincularOS() {
         {/* Alternância de modo */}
         <div style={{ display: "flex", gap: 6, marginBottom: 20, background: card, border: `1px solid ${brd}`, borderRadius: 10, padding: 4, width: "fit-content" }}>
           <button className="press-feedback" onClick={() => setModo("os")}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: modo === "os" ? "#2563EB" : "transparent", border: "none", borderRadius: 7, color: modo === "os" ? "#fff" : txt, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: modo === "os" ? "#5B4B8A" : "transparent", border: "none", borderRadius: 7, color: modo === "os" ? "#fff" : txt, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
             <Link2 size={14} /> Por O.S.
           </button>
           <button className="press-feedback" onClick={() => setModo("cliente")}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: modo === "cliente" ? "#2563EB" : "transparent", border: "none", borderRadius: 7, color: modo === "cliente" ? "#fff" : txt, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: modo === "cliente" ? "#5B4B8A" : "transparent", border: "none", borderRadius: 7, color: modo === "cliente" ? "#fff" : txt, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
             <Building2 size={14} /> Por Cliente
           </button>
         </div>
 
         {/* Instrução quando projeto selecionado (modo OS) */}
         {modo === "os" && selecionado && (
-          <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
+          <div style={{ background: "#F1EFF6", border: "1px solid #DCD7EA", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <AlertCircle size={16} color="#2563EB" />
-              <span style={{ fontSize: 13, color: "#1D4ED8" }}>
+              <AlertCircle size={16} color="#5B4B8A" />
+              <span style={{ fontSize: 13, color: "#4B3B74" }}>
                 <strong>{projetoSel?.nome}</strong> — clique nas OS à direita para adicionar/remover. OS vinculadas: {osSel.length > 0 ? osSel.map(n => `#${n}`).join(', ') : 'nenhuma'}
               </span>
               {osSel.length > 0 && (
-                <span style={{ fontSize: 13, color: "#16A34A", marginLeft: 8 }}>
+                <span style={{ fontSize: 13, color: "#2F7D4F", marginLeft: 8 }}>
                   Total: {fmtBRL(totalOSSel)}
                 </span>
               )}
-              <button className="press-feedback" onClick={() => setSelecionado(null)} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#2563EB" }}>
+              <button className="press-feedback" onClick={() => setSelecionado(null)} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#5B4B8A" }}>
                 <X size={14} />
               </button>
             </div>
@@ -307,13 +307,13 @@ export default function VincularOS() {
 
         {/* Instrução quando projeto selecionado (modo Cliente) */}
         {modo === "cliente" && selecionadoCliente && (
-          <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
+          <div style={{ background: "#F1EFF6", border: "1px solid #DCD7EA", borderRadius: 10, padding: "10px 16px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <AlertCircle size={16} color="#2563EB" />
-              <span style={{ fontSize: 13, color: "#1D4ED8" }}>
+              <AlertCircle size={16} color="#5B4B8A" />
+              <span style={{ fontSize: 13, color: "#4B3B74" }}>
                 <strong>{projetoClienteSel?.nome}</strong> — clique num cliente à direita para vincular (clique de novo para remover).
               </span>
-              <button className="press-feedback" onClick={() => setSelecionadoCliente(null)} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#2563EB" }}>
+              <button className="press-feedback" onClick={() => setSelecionadoCliente(null)} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#5B4B8A" }}>
                 <X size={14} />
               </button>
             </div>
@@ -344,7 +344,7 @@ export default function VincularOS() {
                   <>
                     {semVinculo.length > 0 && (
                       <>
-                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#DC2626", background: dark ? "#1a1a2e" : "#FEF2F2", borderBottom: `1px solid ${brd}` }}>
+                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#A4262C", background: dark ? "#1a1a2e" : "#F8E5E6", borderBottom: `1px solid ${brd}` }}>
                           SEM VÍNCULO ({semVinculo.length})
                         </div>
                         {semVinculo.map(p => (
@@ -357,7 +357,7 @@ export default function VincularOS() {
                     )}
                     {comVinculo.length > 0 && (
                       <>
-                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#16A34A", background: dark ? "#0f2e1a" : "#F0FDF4", borderBottom: `1px solid ${brd}` }}>
+                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#2F7D4F", background: dark ? "#0f2e1a" : "#E3F1E8", borderBottom: `1px solid ${brd}` }}>
                           VINCULADOS ({comVinculo.length})
                         </div>
                         {comVinculo.map(p => (
@@ -404,11 +404,11 @@ export default function VincularOS() {
                       style={{
                         padding: "11px 16px", borderBottom: `1px solid ${brd}`, display: "flex", alignItems: "center", gap: 12,
                         cursor: selecionado ? "pointer" : "default",
-                        background: estaNoSel ? (dark ? "#0f2e1a" : "#F0FDF4") : vinculadaA ? (dark ? "#1a2e0f" : "#F7FEF4") : "transparent",
-                        outline: estaNoSel ? `2px solid #16A34A` : "none",
+                        background: estaNoSel ? (dark ? "#0f2e1a" : "#E3F1E8") : vinculadaA ? (dark ? "#1a2e0f" : "#F7FEF4") : "transparent",
+                        outline: estaNoSel ? `2px solid #2F7D4F` : "none",
                         transition: "background 0.12s",
                       }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 8, background: estaNoSel ? "#16A34A" : vinculadaA ? "#86EFAC" : "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 8, background: estaNoSel ? "#2F7D4F" : vinculadaA ? "#86EFAC" : "#5B4B8A", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         {estaNoSel
                           ? <Check size={18} color="#fff" />
                           : <span style={{ color: "#fff", fontWeight: 700, fontSize: 12 }}>#{o.os}</span>
@@ -419,18 +419,18 @@ export default function VincularOS() {
                           {o.cliente || "Cliente não informado"}
                         </div>
                         <div style={{ fontSize: 12, color: sub, marginTop: 2 }}>
-                          {o.totalRecebido > 0 && <span style={{ color: "#16A34A" }}>{fmtBRL(o.totalRecebido)} rec. </span>}
+                          {o.totalRecebido > 0 && <span style={{ color: "#2F7D4F" }}>{fmtBRL(o.totalRecebido)} rec. </span>}
                           {o.totalPendente > 0 && <span>{fmtBRL(o.totalPendente)} pend.</span>}
                         </div>
                       </div>
-                      {estaNoSel && <span style={{ fontSize: 11, color: "#16A34A", fontWeight: 700 }}>Vinculada</span>}
+                      {estaNoSel && <span style={{ fontSize: 11, color: "#2F7D4F", fontWeight: 700 }}>Vinculada</span>}
                       {!estaNoSel && vinculadaA && (
                         <span style={{ fontSize: 11, color: "#64748B", maxWidth: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {vinculadaA.nome.split('-').slice(-1)[0]?.trim()}
                         </span>
                       )}
                       {selecionado && !estaNoSel && (
-                        <Plus size={14} color="#2563EB" style={{ flexShrink: 0 }} />
+                        <Plus size={14} color="#5B4B8A" style={{ flexShrink: 0 }} />
                       )}
                     </div>
                   )
@@ -465,7 +465,7 @@ export default function VincularOS() {
                   <>
                     {semVinculoCliente.length > 0 && (
                       <>
-                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#DC2626", background: dark ? "#1a1a2e" : "#FEF2F2", borderBottom: `1px solid ${brd}` }}>
+                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#A4262C", background: dark ? "#1a1a2e" : "#F8E5E6", borderBottom: `1px solid ${brd}` }}>
                           SEM VÍNCULO ({semVinculoCliente.length})
                         </div>
                         {semVinculoCliente.map(p => (
@@ -478,7 +478,7 @@ export default function VincularOS() {
                     )}
                     {comVinculoCliente.length > 0 && (
                       <>
-                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#16A34A", background: dark ? "#0f2e1a" : "#F0FDF4", borderBottom: `1px solid ${brd}` }}>
+                        <div style={{ padding: "8px 16px", fontSize: 11, fontWeight: 700, color: "#2F7D4F", background: dark ? "#0f2e1a" : "#E3F1E8", borderBottom: `1px solid ${brd}` }}>
                           VINCULADOS ({comVinculoCliente.length})
                         </div>
                         {comVinculoCliente.map(p => (
@@ -528,11 +528,11 @@ export default function VincularOS() {
                       style={{
                         padding: "11px 16px", borderBottom: `1px solid ${brd}`, display: "flex", alignItems: "center", gap: 12,
                         cursor: selecionadoCliente ? "pointer" : "default",
-                        background: estaSel ? (dark ? "#0f2e1a" : "#F0FDF4") : vinculadoA ? (dark ? "#1a2e0f" : "#F7FEF4") : "transparent",
-                        outline: estaSel ? `2px solid #16A34A` : "none",
+                        background: estaSel ? (dark ? "#0f2e1a" : "#E3F1E8") : vinculadoA ? (dark ? "#1a2e0f" : "#F7FEF4") : "transparent",
+                        outline: estaSel ? `2px solid #2F7D4F` : "none",
                         transition: "background 0.12s",
                       }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 8, background: estaSel ? "#16A34A" : vinculadoA ? "#86EFAC" : "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 8, background: estaSel ? "#2F7D4F" : vinculadoA ? "#86EFAC" : "#5B4B8A", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         {estaSel
                           ? <Check size={18} color="#fff" />
                           : <Building2 size={16} color="#fff" />
@@ -546,14 +546,14 @@ export default function VincularOS() {
                           {[c.fantasia, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ') || '—'}
                         </div>
                       </div>
-                      {estaSel && <span style={{ fontSize: 11, color: "#16A34A", fontWeight: 700 }}>Vinculado</span>}
+                      {estaSel && <span style={{ fontSize: 11, color: "#2F7D4F", fontWeight: 700 }}>Vinculado</span>}
                       {!estaSel && vinculadoA && (
                         <span style={{ fontSize: 11, color: "#64748B", maxWidth: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {vinculadoA.nome.split('-').slice(-1)[0]?.trim()}
                         </span>
                       )}
                       {selecionadoCliente && !estaSel && (
-                        <Plus size={14} color="#2563EB" style={{ flexShrink: 0 }} />
+                        <Plus size={14} color="#5B4B8A" style={{ flexShrink: 0 }} />
                       )}
                     </div>
                   )
@@ -586,11 +586,11 @@ function ProjetoPAR({ p, selecionado, onClick, onDesvincular, osOpp, dark, brd, 
       aria-selected={selecionado}
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
-      onFocus={e => { e.currentTarget.style.background = dark ? "#1e3a5f" : "#EFF6FF" }}
-      onBlur={e => { e.currentTarget.style.background = selecionado ? (dark ? "#1e3a5f" : "#EFF6FF") : "transparent" }}
+      onFocus={e => { e.currentTarget.style.background = dark ? "#2A1C47" : "#F1EFF6" }}
+      onBlur={e => { e.currentTarget.style.background = selecionado ? (dark ? "#2A1C47" : "#F1EFF6") : "transparent" }}
       style={{
         padding: "12px 16px", borderBottom: `1px solid ${brd}`, cursor: "pointer",
-        background: selecionado ? (dark ? "#1e3a5f" : "#EFF6FF") : "transparent",
+        background: selecionado ? (dark ? "#2A1C47" : "#F1EFF6") : "transparent",
         transition: "background 0.15s", outline: "none",
       }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -603,24 +603,24 @@ function ProjetoPAR({ p, selecionado, onClick, onDesvincular, osOpp, dark, brd, 
             <>
               <div style={{ display: "flex", gap: 3, flexWrap: "wrap", justifyContent: "flex-end", maxWidth: 140 }}>
                 {osNums.map(n => (
-                  <span key={n} style={{ background: "#16A34A", color: "#fff", fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 20 }}>#{n}</span>
+                  <span key={n} style={{ background: "#2F7D4F", color: "#fff", fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 20 }}>#{n}</span>
                 ))}
               </div>
               {onDesvincular && (
                 <button className="press-feedback" onClick={e => { e.stopPropagation(); onDesvincular() }}
-                  style={{ background: "none", border: "none", cursor: "pointer", color: "#DC2626", padding: 2 }} title="Remover vínculos">
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "#A4262C", padding: 2 }} title="Remover vínculos">
                   <X size={13} />
                 </button>
               )}
             </>
           ) : (
-            <span style={{ background: "#FEF2F2", color: "#DC2626", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 20 }}>Sem OS</span>
+            <span style={{ background: "#F8E5E6", color: "#A4262C", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 20 }}>Sem OS</span>
           )}
         </div>
       </div>
       {osNums.length > 0 && (totalRec > 0 || totalPend > 0) && (
         <div style={{ fontSize: 11, color: sub, marginTop: 4, paddingLeft: 2 }}>
-          {totalRec > 0 && <span style={{ color: "#16A34A" }}>Recebido: {fmtBRL(totalRec)} </span>}
+          {totalRec > 0 && <span style={{ color: "#2F7D4F" }}>Recebido: {fmtBRL(totalRec)} </span>}
           {totalPend > 0 && <span>Pendente: {fmtBRL(totalPend)}</span>}
         </div>
       )}
@@ -642,11 +642,11 @@ function ClienteProjetoPAR({ p, selecionado, onClick, onDesvincular, clientesOpp
       aria-selected={selecionado}
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
-      onFocus={e => { e.currentTarget.style.background = dark ? "#1e3a5f" : "#EFF6FF" }}
-      onBlur={e => { e.currentTarget.style.background = selecionado ? (dark ? "#1e3a5f" : "#EFF6FF") : "transparent" }}
+      onFocus={e => { e.currentTarget.style.background = dark ? "#2A1C47" : "#F1EFF6" }}
+      onBlur={e => { e.currentTarget.style.background = selecionado ? (dark ? "#2A1C47" : "#F1EFF6") : "transparent" }}
       style={{
         padding: "12px 16px", borderBottom: `1px solid ${brd}`, cursor: "pointer",
-        background: selecionado ? (dark ? "#1e3a5f" : "#EFF6FF") : "transparent",
+        background: selecionado ? (dark ? "#2A1C47" : "#F1EFF6") : "transparent",
         transition: "background 0.15s", outline: "none",
       }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -657,12 +657,12 @@ function ClienteProjetoPAR({ p, selecionado, onClick, onDesvincular, clientesOpp
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           {p.idOppCliente ? (
             <>
-              <span style={{ background: "#16A34A", color: "#fff", fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <span style={{ background: "#2F7D4F", color: "#fff", fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {clienteVinculado?.nome || `Cliente #${p.idOppCliente}`}
               </span>
               {onDesvincular && (
                 <button className="press-feedback" onClick={e => { e.stopPropagation(); onDesvincular() }}
-                  style={{ background: "none", border: "none", cursor: "pointer", color: "#DC2626", padding: 2 }} title="Remover vínculo">
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "#A4262C", padding: 2 }} title="Remover vínculo">
                   <X size={13} />
                 </button>
               )}
@@ -672,7 +672,7 @@ function ClienteProjetoPAR({ p, selecionado, onClick, onDesvincular, clientesOpp
               Só centro de custo
             </span>
           ) : (
-            <span style={{ background: "#FEF2F2", color: "#DC2626", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 20 }}>Sem vínculo</span>
+            <span style={{ background: "#F8E5E6", color: "#A4262C", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 20 }}>Sem vínculo</span>
           )}
         </div>
       </div>

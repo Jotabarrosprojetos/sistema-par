@@ -828,7 +828,7 @@ export default function PlanejamentoFinanceiro() {
         <span style="background:#DCFCE7;color:#15803D;padding:4px 10px;border-radius:6px;font-weight:700">Recebido: ${fmtFn(totRecOPPPDF)}</span>
         <span style="background:#FEF9C3;color:#92400E;padding:4px 10px;border-radius:6px;font-weight:700">A Faturar: ${fmtFn(totPendente)}</span>
         <span style="background:#FEE2E2;color:#DC2626;padding:4px 10px;border-radius:6px;font-weight:700">Atrasada: ${fmtFn(totAtrasada)}</span>
-        <span style="background:#EFF6FF;color:#1D4ED8;padding:4px 10px;border-radius:6px;font-weight:700;border-left:2px solid #3B82F6">Total Medições: ${fmtFn(totRecOPPPDF+totPendente+totAtrasada)}</span>
+        <span style="background:#F1EFF6;color:#4B3B74;padding:4px 10px;border-radius:6px;font-weight:700;border-left:2px solid #5B4B8A">Total Medições: ${fmtFn(totRecOPPPDF+totPendente+totAtrasada)}</span>
       </div>
     </div>
     <script>window.onload=()=>window.print()</script></body></html>`
@@ -1150,7 +1150,7 @@ export default function PlanejamentoFinanceiro() {
             <FileSpreadsheet size={15} /> Relatórios
           </button>
           <button onClick={abrirRelMed}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: "1.5px solid #0EA5E9", background: "#E0F2FE", color: "#0369A1", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, border: "1.5px solid #5B4B8A", background: "#F1EFF6", color: "#4B3B74", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
             <TrendingUp size={15} /> REL. MED
           </button>
           {planStatus && (
@@ -1331,7 +1331,7 @@ export default function PlanejamentoFinanceiro() {
               { label: "Custo Total",         val: fmt(par.custoTotalDisplay), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
               { label: "Lucro Estimado",      val: fmt(par.lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? "#F0FDF4" : "#FEF2F2", border: margemOk ? "#86EFAC" : "#FECACA", sub: `${fmtN(par.lucroPerc)}% · mín 23%` },
               { label: "Custo de Produção",   val: fmt(par.totalEquipe + par.totalDespesasInternas + par.totalTerceiros), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? "#FFFBEB" : "#FEF2F2", border: prodOk ? "#FDE68A" : "#FECACA", sub: `${fmtN(par.custoProducaoPerc)}% · máx 30%` },
-              { label: "Total Terceirizados", val: fmt(par.totalTerceiros), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? "#EFF6FF" : "#FEF2F2", border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `soma em ${fmtN(par.percTerceiros)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
+              { label: "Total Terceirizados", val: fmt(par.totalTerceiros), color: tercOk ? "#4B3B74" : "#DC2626", bg: tercOk ? "#F1EFF6" : "#FEF2F2", border: tercOk ? "#DCD7EA" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `soma em ${fmtN(par.percTerceiros)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
             ].map(k => (
               <div key={k.label} style={{ background: k.bg, borderRadius: 12, padding: "14px 16px", border: `1.5px solid ${k.border}`, minWidth: 0 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: T.text3, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.label}</div>
@@ -1397,7 +1397,7 @@ export default function PlanejamentoFinanceiro() {
                           {ccSugestoes.map((s, i) => (
                             <div key={s.id ?? i} onMouseDown={() => selecionarCc(s)}
                               style={{ padding: "11px 16px", fontSize: 14, fontWeight: 500, color: "#0F172A", cursor: "pointer", borderBottom: i < ccSugestoes.length - 1 ? "1px solid #F1F5F9" : "none", lineHeight: 1.4 }}
-                              onMouseEnter={e => e.currentTarget.style.background = "#E0F2FE"}
+                              onMouseEnter={e => e.currentTarget.style.background = "#F1EFF6"}
                               onMouseLeave={e => e.currentTarget.style.background = ""}>
                               {s.nome}
                             </div>
@@ -1625,7 +1625,7 @@ export default function PlanejamentoFinanceiro() {
                       <button onClick={() => salvarMedicao(i)} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid #BBF7D0", background: "#F0FDF4", color: "#15803D", cursor: "pointer", fontWeight: 700, fontSize: 12 }}>Salvar</button>
                       <button onClick={() => setEditingMedicao(null)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #E2E8F0", background: "#F8FAFC", color: "#64748B", cursor: "pointer", fontSize: 12 }}>×</button>
                     </>) : (<>
-                      <button onClick={() => setEditingMedicao(i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #BFDBFE", background: "#EFF6FF", color: "#2563EB", cursor: "pointer", fontSize: 12 }}>Editar</button>
+                      <button onClick={() => setEditingMedicao(i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #DCD7EA", background: "#F1EFF6", color: "#5B4B8A", cursor: "pointer", fontSize: 12 }}>Editar</button>
                       <button onClick={() => delRow("medicoes", i)} style={{ padding: "9px 10px", borderRadius: 8, border: "1px solid #FECACA", background: "#FEF2F2", color: "#DC2626", cursor: "pointer" }}><Trash2 size={14} /></button>
                     </>)}
                   </div>
@@ -1760,7 +1760,7 @@ export default function PlanejamentoFinanceiro() {
                     <span>Total Custo: <span style={{ color: "#0F172A" }}>{fmt(par.totalDespesasInternas)}</span></span>
                   </div>
                 )}
-                <button onClick={() => addRow("despesasInternas", { servico: "", vinculo: "", valorRef: "", custo: "" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #BFDBFE", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
+                <button onClick={() => addRow("despesasInternas", { servico: "", vinculo: "", valorRef: "", custo: "" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 8, border: "1.5px dashed #DCD7EA", background: "#F1EFF6", color: "#4B3B74", fontWeight: 700, fontSize: 13, cursor: "pointer", marginTop: 4 }}>
                   <Plus size={14} /> Adicionar Despesa Interna
                 </button>
               </div>
@@ -2376,18 +2376,18 @@ export default function PlanejamentoFinanceiro() {
             <div style={{ background: isDark ? '#0F172A' : '#fff', borderRadius: 14, width: '97vw', maxWidth: 1400, padding: '24px 28px 32px', boxShadow: '0 8px 48px rgba(0,0,0,0.3)', marginBottom: 40 }}>
               {/* header modal */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                <TrendingUp size={20} color="#0EA5E9" />
+                <TrendingUp size={20} color="#5B4B8A" />
                 <span style={{ fontWeight: 900, fontSize: 17, color: T.text1 }}>Relatório de Medições</span>
-                <span style={{ fontSize: 11, color: '#0369A1', background: '#E0F2FE', padding: '3px 8px', borderRadius: 6, fontWeight: 700 }}>Dados ao vivo do OPP</span>
+                <span style={{ fontSize: 11, color: '#4B3B74', background: '#F1EFF6', padding: '3px 8px', borderRadius: 6, fontWeight: 700 }}>Dados ao vivo do OPP</span>
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
                   {setores.map(s => (
                     <button key={s} onClick={() => setRelMedSetor(s)}
-                      style={{ padding: '5px 12px', borderRadius: 7, border: '1.5px solid', borderColor: relMedSetor === s ? '#0EA5E9' : T.border, background: relMedSetor === s ? '#E0F2FE' : T.cardAlt, color: relMedSetor === s ? '#0369A1' : T.text2, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                      style={{ padding: '5px 12px', borderRadius: 7, border: '1.5px solid', borderColor: relMedSetor === s ? '#5B4B8A' : T.border, background: relMedSetor === s ? '#F1EFF6' : T.cardAlt, color: relMedSetor === s ? '#4B3B74' : T.text2, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
                       {s}
                     </button>
                   ))}
                   <button onClick={() => { setRelMedData([]); setRelMedLoading(true); api.get('/baseline-real').then(r => setRelMedData(r.data?.projetos || [])).catch(() => toast.error('Erro ao atualizar')).finally(() => setRelMedLoading(false)) }}
-                    style={{ padding: '5px 12px', borderRadius: 7, border: '1.5px solid #0EA5E9', background: '#E0F2FE', color: '#0369A1', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    style={{ padding: '5px 12px', borderRadius: 7, border: '1.5px solid #5B4B8A', background: '#F1EFF6', color: '#4B3B74', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
                     Atualizar
                   </button>
                   <button onClick={() => exportarRelMed(lista, maxMed)}
@@ -2497,7 +2497,7 @@ export default function PlanejamentoFinanceiro() {
                                 <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#14532D':'#DCFCE7', color: '#4ADE80', fontWeight: 800, fontSize: 12 }}>Recebido: {fmt(totRecOPP)}</span>
                                 <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#78350F':'#FEF9C3', color: '#FCD34D', fontWeight: 800, fontSize: 12 }}>A Faturar: {fmt(totPendente)}</span>
                                 <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#7F1D1D':'#FEE2E2', color: '#F87171', fontWeight: 800, fontSize: 12 }}>Atrasada: {fmt(totAtrasada)}</span>
-                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#1E3A5F':'#EFF6FF', color: '#3B82F6', fontWeight: 800, fontSize: 12, borderLeft: `2px solid #3B82F6` }}>
+                                <span style={{ padding: '3px 10px', borderRadius: 6, background: isDark?'#2A1C47':'#F1EFF6', color: '#5B4B8A', fontWeight: 800, fontSize: 12, borderLeft: `2px solid #5B4B8A` }}>
                                   Total Medições: {fmt(totMedicoes)}
                                 </span>
                               </div>
