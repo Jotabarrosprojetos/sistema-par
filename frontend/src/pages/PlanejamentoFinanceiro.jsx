@@ -451,7 +451,8 @@ export default function PlanejamentoFinanceiro() {
     document.addEventListener('click', aoClicar, true)
     return () => { window.removeEventListener('beforeunload', aoFechar); document.removeEventListener('click', aoClicar, true) }
   }, []) // eslint-disable-line
-  const voltarParaLista = () => { if (sujoRef.current && !window.confirm(MSG_SAIR)) return; navigate('/planejamento') }
+  const irPara = (rota) => { if (sujoRef.current && !window.confirm(MSG_SAIR)) return; navigate(rota) }
+  const voltarParaLista = () => irPara('/planejamento')
   // Terceirizações do planejamento físico (ClickUp, tipo Terceirização) do projeto escolhido: cada terceirizado planejado se liga a uma delas.
   const [fisicoTerc, setFisicoTerc] = useState([])
   useEffect(() => {
@@ -1241,7 +1242,7 @@ export default function PlanejamentoFinanceiro() {
 
         {/* Action buttons */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button onClick={() => navigate("/relatorios-planejamento")}
+          <button onClick={() => irPara("/relatorios-planejamento")}
             style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text2, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
             <FileSpreadsheet size={15} /> Relatórios
           </button>
