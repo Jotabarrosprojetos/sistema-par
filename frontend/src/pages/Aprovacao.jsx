@@ -390,7 +390,9 @@ export default function Aprovacao() {
                         d.respAprovacao && ["Resp. Aprovação", d.respAprovacao],
                         d.nrContratoOS && ["Centro de Custo", d.nrContratoOS],
                         d.nrOsOpp && ["O.S. OPP", d.nrOsOpp],
-                        d.dataInicioOS && ["Início O.S.", new Date(d.dataInicioOS + 'T00:00:00').toLocaleDateString("pt-BR")],
+                        // dataInicioOS guarda, há muito tempo, o Nº da O.S. externa (texto); só vira data se vier no formato AAAA-MM-DD.
+                        d.dataInicioOS && (/^\d{4}-\d{2}-\d{2}/.test(String(d.dataInicioOS)) ? ["Início O.S.", new Date(String(d.dataInicioOS).slice(0, 10) + 'T00:00:00').toLocaleDateString("pt-BR")] : ["Nº O.S. Externa", String(d.dataInicioOS)]),
+                        d.dataOsExterna && /^\d{4}-\d{2}-\d{2}/.test(String(d.dataOsExterna)) && ["Data O.S. Externa", new Date(String(d.dataOsExterna).slice(0, 10) + 'T00:00:00').toLocaleDateString("pt-BR")],
                         d.dataEntregaContrato && ["Entrega Contrato", new Date(d.dataEntregaContrato + 'T00:00:00').toLocaleDateString("pt-BR")],
                         d.dataEntregaPlanejada && ["Entrega Planejada", new Date(d.dataEntregaPlanejada + 'T00:00:00').toLocaleDateString("pt-BR")],
                       ].filter(Boolean)
