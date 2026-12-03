@@ -364,7 +364,7 @@ export default function PlanejamentoFinanceiro() {
         respAprovacao:     p.Resp_Aprovacao     || d.respAprovacao     || "",
         linkClickUp:       p.Link_ClickUp       || d.linkClickUp       || proj.Link_ClickUp || "",
         justificativa:     d.justificativa      || "",
-        valorContrato:     p.Valor_Contrato     || d.valorContrato     || numParaBR(proj.Valor_Global),
+        valorContrato:     (parseBR(p.Valor_Contrato) > 0 ? p.Valor_Contrato : '') || (parseBR(d.valorContrato) > 0 ? d.valorContrato : '') || numParaBR(proj.Valor_Global),
         impostosPerc:      p.Impostos_Perc      || d.impostosPerc      || "16,33",
         taxaAdmPerc:       p.Taxa_Adm_Perc      || d.taxaAdmPerc       || "12",
         dataInicioOS:         p.Data_Inicio_OS         || d.dataInicioOS         || "",
@@ -703,7 +703,7 @@ export default function PlanejamentoFinanceiro() {
       if (diverge.length) {
         toast.error(<div><div style={{ fontWeight: 700, marginBottom: 4 }}>Salvei, mas o que voltou do servidor é diferente do que estava na tela:</div>{diverge.map((c, i) => <div key={i}>• {c}</div>)}<div style={{ marginTop: 4, fontSize: 12 }}>Confira esses campos antes de sair.</div></div>, { duration: 10000 })
       } else {
-        toast.success(status === "Rascunho" ? "Rascunho salvo! Tudo o que está na tela foi gravado e conferido." : "Enviado para aprovação! Baseline criada.")
+        toast.success(status === "Rascunho" ? "Rascunho salvo! Conferi que os campos e o número de linhas de cada tabela voltaram iguais." : "Enviado para aprovação! Baseline criada.")
         if (status === "Rascunho" && faltandoEnvio.length > 0) toast(`Para enviar à aprovação ainda falta: ${faltandoEnvio.join('; ')}`, { duration: 9000 })
       }
     } catch (err) {

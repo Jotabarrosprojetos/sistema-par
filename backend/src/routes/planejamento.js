@@ -512,7 +512,8 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
           ...project,
           Status: project.Status, // mantém status do ClickUp, não sobrescreve
           // Mesma correção do Valor_Contrato acima: nunca String() direto.
-          Valor_Global: formatarBR(parseBR(dados.valorContrato || project.Valor_Global || 0)),
+          // Rascunho com o contrato apagado (ou 0,00) não pode zerar o valor do cadastro: só atualiza com valor maior que zero.
+          Valor_Global: parseBR(dados.valorContrato || 0) > 0 ? formatarBR(parseBR(dados.valorContrato)) : project.Valor_Global,
           Atualizado_Em: new Date().toISOString(),
         });
       }
