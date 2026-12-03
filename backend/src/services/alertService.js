@@ -497,14 +497,16 @@ async function checkAllAlerts() {
     // Medições do financeiro x tarefas de Medição do ClickUp, só para plano aprovado a partir de 02/12/2026.
     // Falha aqui (ex.: ClickUp fora do ar) nunca derruba os demais alertas.
     // ─────────────────────────────────────────
+    // DESLIGADO por padrão (revisão de 02/12/2026): só liga com a variável FISICO_FINANCEIRO_ALERTAS=ligado.
     try {
+      if (process.env.FISICO_FINANCEIRO_ALERTAS !== 'ligado') throw new Error('desligado');
       const { getTasks } = require('./clickupService');
       const { alertasFisicoFinanceiro } = require('./fisicoFinanceiroAlertas');
       const ff = await alertasFisicoFinanceiro({ db, lerTarefas: getTasks, projects, activeIndex });
       toCreate.push(...ff.toCreate);
       for (const id of ff.toResolveIds) toResolveIds.add(id);
     } catch (err) {
-      console.error('[Alertas] Físico x financeiro:', err.message);
+      if (err.message !== 'desligado') console.error('[Alertas] Físico x financeiro:', err.message);
     }
 
     // ─────────────────────────────────────────

@@ -66,9 +66,23 @@ router.get('/projeto/:id/fisico-financeiro', authMiddleware, authorize('PO','Com
   }
 });
 
+// GET /api/medicoes/projeto/:id/trazer-do-fisico/previa — o que o botão faria, sem gravar nada.
+router.get('/projeto/:id/trazer-do-fisico/previa', authMiddleware, authorize('Financeiro'), async (req, res, next) => {
+  try {
+    const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
+    if (!proj) return res.status(404).json({ error: 'Projeto não encontrado.' });
+    const { getTasks } = require('../services/clickupService');
+    const M = require('../services/fisicoFinanceiroMedicoes');
+    res.json({ gravado: false, ...M.resumo(await M.planejarTrazerMedicoes({ db, lerTarefas: getTasks, idProjeto: req.params.id })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/medicoes/projeto/:id/trazer-do-fisico — traz as tarefas de Medição do ClickUp para o financeiro (regra do Beto, 02/12/2026).
-// Sem { confirmar: true } só devolve a prévia (nada é gravado). Só acrescenta: vincula medição existente de mesmo nome e cria as que faltam
-// com valor zerado (só em projeto dentro da regra). Nunca altera valor, NF ou data e nunca apaga.
+// Só grava com { confirmar: true }; a prévia é o GET /projeto/:id/trazer-do-fisico/previa (que não passa pela auditoria).
+// Só LIGA: põe o ID da tarefa do ClickUp na medição existente de mesma Etapa. Não cria medição (valor zerado tiraria a prévia do cronograma)
+// e nunca altera valor, NF ou data nem apaga.
 router.post('/projeto/:id/trazer-do-fisico', authMiddleware, registrarRecusa('Medicoes'), authorize('Financeiro'), audit, async (req, res, next) => {
   try {
     const proj = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === req.params.id);
@@ -76,7 +90,7 @@ router.post('/projeto/:id/trazer-do-fisico', authMiddleware, registrarRecusa('Me
     const { getTasks } = require('../services/clickupService');
     const M = require('../services/fisicoFinanceiroMedicoes');
     const plano = await M.planejarTrazerMedicoes({ db, lerTarefas: getTasks, idProjeto: req.params.id });
-    if (!(req.body && req.body.confirmar === true)) return res.json({ gravado: false, ...M.resumo(plano) });
+    if (!(req.body && req.body.confirmar === true)) return res.status(400).json({ error: 'Confirme para gravar. A prévia está em /trazer-do-fisico/previa.' });
     const r = await M.aplicarTrazerMedicoes({ db, plano });
     require('../services/medicoesService').invalidarCache();
     res.json({ gravado: true, ...r, ...M.resumo(plano) });

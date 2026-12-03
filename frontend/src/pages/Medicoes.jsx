@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast'
 import { ArrowPathIcon, ChartBarIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import * as XLSX from 'xlsx'
 import api from '../utils/api'
+import { useAuth } from '../contexts/AuthContext'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui'
@@ -55,6 +56,8 @@ function textoDaPrevia(p) {
 export default function Medicoes() {
   // Cores e peças do padrão do Par (identidade da Jota Barros), as mesmas das outras listas.
   const tk = useTokens()
+  const { user } = useAuth()
+  const podeLigarAoFisico = ['Financeiro', 'Diretoria'].includes(user?.perfil)
   const T = { card: tk.card, cardAlt: tk.cabecalho, border: tk.borda, text1: tk.texto, text2: tk.cinza, inputBg: tk.fundo }
   const inp = { padding: '9px 12px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.inputBg, color: T.text1, fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }
   const btn = { padding: '8px 14px', borderRadius: 8, border: `1.5px solid ${T.border}`, background: T.card, color: T.text1, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }
@@ -100,11 +103,11 @@ export default function Medicoes() {
     setTrazendo(true)
     try {
       const url = `/medicoes/projeto/${encodeURIComponent(filtroProjeto)}/trazer-do-fisico`
-      const { data: previa } = await api.post(url, {})
-      if (!previa.vincular.length && !previa.criar.length) { toast('Nada para trazer: todas as tarefas de medição do físico já têm medição.'); return }
+      const { data: previa } = await api.get(`${url}/previa`)
+      if (!previa.vincular.length) { toast('Nenhuma medição para ligar: não achei medição de mesmo nome que a tarefa do físico.'); return }
       if (!window.confirm(textoDaPrevia(previa))) return
       const { data } = await api.post(url, { confirmar: true })
-      toast.success(`${data.criadas} medição(ões) criada(s), ${data.vinculadas} ligada(s) ao físico.`)
+      toast.success(`${data.vinculadas} medição(ões) ligada(s) ao físico.`)
       await load()
       setFisicoVersao(v => v + 1)
     } catch (e) { toast.error(e.response?.data?.error || 'Não foi possível trazer as medições do físico.') }
@@ -246,9 +249,9 @@ export default function Medicoes() {
       {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.alertar || (fisico.inconsistente && !fisico.regraVale)) && (
         <FaixaFisicoFinanceiro fisico={fisico} />
       )}
-      {fisico && fisico.encontrado && !fisico.semListaNoClickUp && (fisico.novas.length > 0 || fisico.semVinculo.length > 0) && (
+      {podeLigarAoFisico && fisico && fisico.encontrado && !fisico.semListaNoClickUp && fisico.semVinculo.length > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <button style={btn} onClick={trazerDoFisico} disabled={trazendo} title="Liga as medições ao ClickUp e cria as que faltam (mostra o que vai acontecer antes de gravar)">{trazendo ? 'Conferindo...' : 'Trazer medições do físico'}</button>
+          <button style={btn} onClick={trazerDoFisico} disabled={trazendo} title="Liga as medições que já existem à tarefa de Medição do ClickUp, pelo nome. Mostra o que vai acontecer antes de gravar; não muda valor, NF nem data.">{trazendo ? 'Conferindo...' : 'Ligar medições ao físico'}</button>
         </div>
       )}
       {(de || ate) && (

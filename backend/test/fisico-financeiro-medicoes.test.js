@@ -15,10 +15,18 @@ function banco({ medicoes = [], planos = [PLANO_NOVO] } = {}) {
     insertRow: async (n, l) => { g.inseriu.push([n, l]); },
     updateRowById: async (n, campo, valor, l) => { g.atualizou.push([n, campo, valor, l]); } };
 }
-const planejar = (db, tarefas) => M.planejarTrazerMedicoes({ db, lerTarefas: async () => tarefas, idProjeto: 'P1' });
+const planejar = (db, tarefas, extra = {}) => M.planejarTrazerMedicoes({ db, lerTarefas: async () => tarefas, idProjeto: 'P1', ...extra });
 
-test('projeto novo: tarefa de medição sem linha vira medição com valor zerado, nome, data e ID da tarefa', async () => {
+test('por padrão NÃO cria medição: tarefa sem linha fica só como pendência de vínculo', async () => {
   const p = await planejar(banco(), [tarefa('a', 'MEDIÇÃO 1')]);
+  assert.equal(p.criar.length, 0);
+  const db = banco();
+  assert.deepEqual(await M.aplicarTrazerMedicoes({ db, plano: p }), { criadas: 0, vinculadas: 0 });
+  assert.equal(db.g.inseriu.length, 0);
+});
+
+test('com permitirCriar (desligado por padrão): tarefa sem linha vira medição com valor zerado, nome, data e ID da tarefa', async () => {
+  const p = await planejar(banco(), [tarefa('a', 'MEDIÇÃO 1')], { permitirCriar: true });
   assert.equal(p.criar.length, 1);
   const m = p.criar[0].medicao;
   assert.equal(m.Etapa, 'MEDIÇÃO 1');
@@ -26,6 +34,7 @@ test('projeto novo: tarefa de medição sem linha vira medição com valor zerad
   assert.equal(m.Data_Previsao, '2026-12-20');
   assert.equal(m.Valor, '0,00');
   assert.equal(m.Status_Financeiro, 'Pendente');
+  assert.equal('OC' in m, false, 'não manda coluna que pode não existir');
 });
 
 test('medição que já existe sem ID e tem o mesmo nome (sem acento nem caixa) só recebe o ID: valor, NF e data ficam como estão', async () => {
@@ -36,10 +45,7 @@ test('medição que já existe sem ID e tem o mesmo nome (sem acento nem caixa) 
   assert.equal(p.vincular.length, 1);
   const r = await M.aplicarTrazerMedicoes({ db, plano: p });
   assert.deepEqual(r, { criadas: 0, vinculadas: 1 });
-  const gravado = db.g.atualizou[0][3];
-  assert.equal(gravado.ID_Tarefa_ClickUp, 'a');
-  assert.equal(gravado.Valor, '10.000,00');
-  assert.equal(gravado.Nr_NF, '55');
+  assert.deepEqual(db.g.atualizou[0][3], { ID_Tarefa_ClickUp: 'a' }, 'só o ID é regravado: valor, NF e data nem entram na escrita')
   assert.equal(db.g.inseriu.length, 0);
 });
 
@@ -52,26 +58,26 @@ test('tarefa já ligada a uma medição não duplica; rodar de novo não faz nad
 
 test('duas tarefas com o mesmo nome não disputam a mesma medição: a segunda vira medição nova', async () => {
   const db = banco({ medicoes: [{ ID_Medicao: 'm1', ID_Projeto: 'P1', Etapa: 'Medição', ID_Tarefa_ClickUp: '' }] });
-  const p = await planejar(db, [tarefa('a', 'Medição'), tarefa('b', 'Medição')]);
+  const p = await planejar(db, [tarefa('a', 'Medição'), tarefa('b', 'Medição')], { permitirCriar: true });
   assert.equal(p.vincular.length, 1);
   assert.equal(p.criar.length, 1);
 });
 
 test('projeto anterior à linha de corte: só vincula o que existe, nunca cria medição nova', async () => {
   const db = banco({ planos: [PLANO_VELHO], medicoes: [{ ID_Medicao: 'm1', ID_Projeto: 'P1', Etapa: 'Medição 1', ID_Tarefa_ClickUp: '' }] });
-  const p = await planejar(db, [tarefa('a', 'Medição 1'), tarefa('b', 'Medição 2')]);
+  const p = await planejar(db, [tarefa('a', 'Medição 1'), tarefa('b', 'Medição 2')], { permitirCriar: true });
   assert.equal(p.regraVale, false);
   assert.equal(p.vincular.length, 1);
   assert.equal(p.criar.length, 0);
 });
 
 test('subtarefa, tarefa arquivada e outro tipo de tarefa não viram medição', async () => {
-  const p = await planejar(banco(), [tarefa('a', 'M', { parent: 'x' }), tarefa('b', 'M', { archived: true }), tarefa('c', 'Terc', { custom_item_id: 1017 })]);
+  const p = await planejar(banco(), [tarefa('a', 'M', { parent: 'x' }), tarefa('b', 'M', { archived: true }), tarefa('c', 'Terc', { custom_item_id: 1017 })], { permitirCriar: true });
   assert.equal(p.criar.length, 0);
 });
 
 test('resumo para a tela traz nomes e datas, sem as linhas inteiras; projeto inexistente ou sem lista não grava', async () => {
-  const p = await planejar(banco(), [tarefa('a', 'MEDIÇÃO 1')]);
+  const p = await planejar(banco(), [tarefa('a', 'MEDIÇÃO 1')], { permitirCriar: true });
   const r = M.resumo(p);
   assert.deepEqual(r.criar, [{ id: 'a', nome: 'MEDIÇÃO 1', data: '2026-12-20' }]);
   assert.deepEqual(await M.planejarTrazerMedicoes({ db: banco(), lerTarefas: async () => [], idProjeto: 'X' }), { encontrado: false });
