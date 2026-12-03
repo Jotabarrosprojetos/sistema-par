@@ -1,6 +1,6 @@
 import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { toast } from "react-hot-toast"
 import {
@@ -331,10 +331,14 @@ export default function PlanejamentoFinanceiro() {
   // Sync URL param → state
   useEffect(() => { setProjetoId(paramId || "") }, [paramId])
 
+  // Foto do formulário como está gravado (ou recém-aberto): se a tela difere dela, há alteração sem salvar.
+  const fotoGravada = useRef(null)
+
   const carregar = useCallback(async (id) => {
     if (!id) return
     setLoading(true)
     setPlanErro(null)
+    let lido = null
     const proj = projetos.find(p => p.ID_Projeto === id) || {}
     try {
       const r = await api.get(`/planejamento/${id}`)
@@ -347,7 +351,7 @@ export default function PlanejamentoFinanceiro() {
       setPlanJustificativaReplan(p.Justificativa_Replanejamento || "")
       setBaseline(d._baseline || null)
       setHistoricoBaselines(d._historicoBaselines || [])
-      setForm({
+      const novoForm = {
         nomeProjeto:       p.Nome_Projeto       || d.nomeProjeto       || proj.Nome     || "",
         cliente:           p.Cliente            || d.cliente           || proj.Cliente  || "",
         nrContratoOS:      p.Nr_Contrato_OS     || d.nrContratoOS      || "",
@@ -372,7 +376,8 @@ export default function PlanejamentoFinanceiro() {
         equipe:           Array.isArray(d.equipe)           ? d.equipe           : [],
         despesas:         Array.isArray(d.despesas)         ? d.despesas         : [],
         despesasInternas: Array.isArray(d.despesasInternas) ? d.despesasInternas : [],
-      })
+      }
+      setForm(novoForm); fotoGravada.current = JSON.stringify(novoForm); lido = novoForm
     } catch (err) {
       // Antes qualquer erro (inclusive 403 de perfil sem acesso) caia aqui e a tela
       // mostrava "planejamento ainda nao salvo" com valores do cadastro — parecia bug
@@ -381,9 +386,11 @@ export default function PlanejamentoFinanceiro() {
       if (st === 403) setPlanErro('sem-permissao')
       else if (st && st !== 404) setPlanErro('erro')
       setPlanId(null); setPlanStatus(null); setPlanTravado(false); setPlanComentario(""); setPlanJustificativaReplan(""); setBaseline(null); setHistoricoBaselines([])
-      setForm({ ...FORM0, nomeProjeto: proj.Nome || "", cliente: proj.Cliente || "", setor: proj.Setor || "", linkClickUp: proj.Link_ClickUp || "", valorContrato: numParaBR(proj.Valor_Global) })
+      const vazio = { ...FORM0, nomeProjeto: proj.Nome || "", cliente: proj.Cliente || "", setor: proj.Setor || "", linkClickUp: proj.Link_ClickUp || "", valorContrato: numParaBR(proj.Valor_Global) }
+      setForm(vazio); fotoGravada.current = JSON.stringify(vazio)
     }
     setLoading(false)
+    return lido
   }, [projetos])
 
   useEffect(() => { if (projetoId && projetos.length > 0) carregar(projetoId) }, [projetoId, carregar]) // eslint-disable-line
@@ -422,6 +429,29 @@ export default function PlanejamentoFinanceiro() {
   useEffect(() => { if (tab === "despesas") carregarDespesasOPP() }, [tab, carregarDespesasOPP])
 
   const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
+
+  // Aviso de saída (pedido do Beto, 03/12/2026): quem sai sem salvar o rascunho perde o que preencheu.
+  const MSG_SAIR = 'Você tem alterações que ainda não foram salvas neste planejamento.\n\nSe sair agora sem salvar o rascunho, tudo o que foi preenchido será perdido.\n\nQuer sair mesmo assim?'
+  const sujo = !loading && !!projetoId && fotoGravada.current !== null && JSON.stringify(form) !== fotoGravada.current
+  const sujoRef = useRef(false)
+  sujoRef.current = sujo
+  useEffect(() => {
+    // fechar a aba, atualizar a página ou digitar outro endereço
+    const aoFechar = (e) => { if (sujoRef.current) { e.preventDefault(); e.returnValue = '' } }
+    // clicar em qualquer link do menu ou da tela que leve para outra página
+    const aoClicar = (e) => {
+      if (!sujoRef.current || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = e.target?.closest?.('a[href]')
+      if (!a || a.target === '_blank') return
+      const url = new URL(a.href, window.location.href)
+      if (url.origin !== window.location.origin || url.pathname + url.search === window.location.pathname + window.location.search) return
+      if (!window.confirm(MSG_SAIR)) { e.preventDefault(); e.stopPropagation() }
+    }
+    window.addEventListener('beforeunload', aoFechar)
+    document.addEventListener('click', aoClicar, true)
+    return () => { window.removeEventListener('beforeunload', aoFechar); document.removeEventListener('click', aoClicar, true) }
+  }, []) // eslint-disable-line
+  const voltarParaLista = () => { if (sujoRef.current && !window.confirm(MSG_SAIR)) return; navigate('/planejamento') }
   // Terceirizações do planejamento físico (ClickUp, tipo Terceirização) do projeto escolhido: cada terceirizado planejado se liga a uma delas.
   const [fisicoTerc, setFisicoTerc] = useState([])
   useEffect(() => {
@@ -578,7 +608,10 @@ export default function PlanejamentoFinanceiro() {
 
   async function salvar(status = "Rascunho", extras = {}) {
     if (!projetoId) return toast.error("Selecione um projeto")
-    const faltando = validarCampos()
+    // Rascunho grava tudo o que está na tela, mesmo incompleto (antes a tela recusava e nada era gravado).
+    // Os campos obrigatórios e a soma de 100% só travam o envio para aprovação.
+    const faltandoEnvio = validarCampos()
+    const faltando = status === "Rascunho" ? [] : faltandoEnvio
     if (faltando.length > 0) {
       toast.error(
         <div>
@@ -608,7 +641,7 @@ export default function PlanejamentoFinanceiro() {
     // resincronizados — isso é mais uma rede de segurança do que uma
     // divergência esperada, já que percentual e valor acabaram de ser
     // recalculados um a partir do outro).
-    if (medicoesSincronizadas.length > 0) {
+    if (status !== "Rascunho" && medicoesSincronizadas.length > 0) {
       const vc = vcAtual
       const somaMed = medicoesSincronizadas.reduce((s, m) => {
         const val = parseBR(m.valor)
@@ -652,8 +685,27 @@ export default function PlanejamentoFinanceiro() {
           try { await api.post(`/planejamento/${idPlano}/baseline`) } catch {}
         }
       }
-      toast.success(status === "Rascunho" ? "Rascunho salvo!" : "Enviado para aprovação! Baseline criada.")
-      carregar(projetoId)
+      // Relê do servidor e confere que o que voltou é o que foi salvo
+      const lido = await carregar(projetoId)
+      const nBR = (v) => Math.round(parseBR(v) * 100)
+      const txt = (v) => String(v || '').trim()
+      const diverge = []
+      if (!lido) diverge.push('não consegui reler o plano gravado')
+      else {
+        for (const [k, rot] of [['nomeProjeto', 'Nome do Projeto'], ['cliente', 'Cliente'], ['setor', 'Setor'], ['empresa', 'Empresa'], ['tipologia', 'Tipologia'], ['respPlanejamento', 'Resp. Planejamento'], ['respAprovacao', 'Resp. Aprovação'], ['nrContratoOS', 'Nome do Centro de Custo'], ['dataEntregaContrato', 'Data Entrega Contrato'], ['dataEntregaPlanejada', 'Data Entrega Planejada']]) {
+          if (txt(payload[k]) !== txt(lido[k])) diverge.push(rot)
+        }
+        if (nBR(payload.valorContrato) !== nBR(lido.valorContrato)) diverge.push('Valor do Contrato')
+        for (const [k, rot] of [['medicoes', 'Medições'], ['terceirizados', 'Terceirizados'], ['equipe', 'Equipe'], ['despesas', 'Despesas'], ['despesasInternas', 'Despesas internas']]) {
+          if ((payload[k] || []).length !== (lido[k] || []).length) diverge.push(rot)
+        }
+      }
+      if (diverge.length) {
+        toast.error(<div><div style={{ fontWeight: 700, marginBottom: 4 }}>Salvei, mas o que voltou do servidor é diferente do que estava na tela:</div>{diverge.map((c, i) => <div key={i}>• {c}</div>)}<div style={{ marginTop: 4, fontSize: 12 }}>Confira esses campos antes de sair.</div></div>, { duration: 10000 })
+      } else {
+        toast.success(status === "Rascunho" ? "Rascunho salvo! Tudo o que está na tela foi gravado e conferido." : "Enviado para aprovação! Baseline criada.")
+        if (status === "Rascunho" && faltandoEnvio.length > 0) toast(`Para enviar à aprovação ainda falta: ${faltandoEnvio.join('; ')}`, { duration: 9000 })
+      }
     } catch (err) {
       toast.error(err.response?.data?.error || "Erro ao salvar")
     } finally { setSaving(false) }
@@ -1163,7 +1215,7 @@ export default function PlanejamentoFinanceiro() {
       {/* ── Header ── */}
       {projetoId && (<div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
         {projetoId && (
-          <BotaoPar onClick={() => navigate("/planejamento")} icone={<ArrowLeft size={15} />}>Voltar para a lista</BotaoPar>
+          <BotaoPar onClick={voltarParaLista} icone={<ArrowLeft size={15} />}>Voltar para a lista</BotaoPar>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
