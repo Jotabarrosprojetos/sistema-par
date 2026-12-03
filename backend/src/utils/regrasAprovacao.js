@@ -101,4 +101,19 @@ function aplicarTravaCentroCusto(dados, existente) {
   return saida;
 }
 
-module.exports = { COMISSAO_FIXA_PERC, STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto, nomeDoCentroDeCusto, resolverCentroDeCusto, aplicarTravaCentroCusto };
+/**
+ * Plano (de outro projeto) que já usa este ID de centro de custo do OPP, ou null. Dois planos no mesmo ID contariam o realizado em dobro
+ * em Medições, Baseline x Real e Dashboard (revisão de 03/12/2026). `planos` = lista de planejamentos; ignora o do próprio projeto.
+ */
+function planoQueUsaOCentroDeCusto(planos, id, idProjetoAtual) {
+  const alvo = String(id == null ? '' : id).trim();
+  if (!alvo) return null;
+  for (const p of Array.isArray(planos) ? planos : []) {
+    if (!p || (idProjetoAtual && p.ID_Projeto === idProjetoAtual)) continue;
+    const doPlano = String(p.ID_Centro_Custo_OPP == null ? '' : p.ID_Centro_Custo_OPP).trim() || String(lerJson(p.Dados_JSON).idCentroCustoOpp || '').trim();
+    if (doPlano === alvo) return p;
+  }
+  return null;
+}
+
+module.exports = { COMISSAO_FIXA_PERC, STATUS_PERMITIDOS_NO_CORPO, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto, nomeDoCentroDeCusto, resolverCentroDeCusto, aplicarTravaCentroCusto, planoQueUsaOCentroDeCusto };

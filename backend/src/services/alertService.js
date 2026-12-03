@@ -492,6 +492,13 @@ async function checkAllAlerts() {
       });
     }
 
+    // CENTRO_CUSTO_OPP_PENDENTE nasce na aprovação (planejamento.js) e se resolve aqui quando o plano ganha o ID do OPP ou deixa de estar aprovado.
+    for (const a of activeAlerts) {
+      if (a.Tipo_Alerta !== 'CENTRO_CUSTO_OPP_PENDENTE') continue;
+      const pl = planMap[a.ID_Projeto];
+      if (!pl || pl.Status !== 'Aprovado' || (pl.ID_Centro_Custo_OPP && String(pl.ID_Centro_Custo_OPP).trim())) toResolveIds.add(a.ID);
+    }
+
     // ─────────────────────────────────────────
     // 2k. FISICO_FINANCEIRO_INCONSISTENTE / _VENCIDO (regra do Beto, 02/12/2026)
     // Medições do financeiro x tarefas de Medição do ClickUp, só para plano aprovado a partir de 02/12/2026.

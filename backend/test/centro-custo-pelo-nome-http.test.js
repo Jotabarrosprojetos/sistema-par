@@ -21,8 +21,14 @@ const bancoFalso = new Proxy({
   },
   async updateRowById(tabela, campo, id, dados) { gravacoes.push({ tabela, id, dados }); return true; },
   async readSheet() { return []; },
+  async findRows(tabela, pred) {
+    if (tabela === 'Planejamentos') return Object.values(planos).filter(pred);
+    if (tabela === 'Alertas') return alertasExistentes.filter(pred);
+    return [];
+  },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 const alertasCriados = [];
+let alertasExistentes = [];
 
 function injetar(rel, exportado) {
   const f = require.resolve(path.join(__dirname, '..', rel));
@@ -132,4 +138,61 @@ test('sem nome e sem ID: 409 e o OPP nem é consultado; com ID já gravado tamb�
   const r2 = await chamar('diretoria', 'aprovar', 'n6', { acao: 'aprovar' });
   assert.equal(r2.status, 200, JSON.stringify(r2.corpo));
   assert.equal(chamadasAoOpp, 0);
+});
+
+async function chamarCorrecao(quem, id, corpo) {
+  const token = jwt.sign({ id: 'u-' + quem, nome: quem, email: quem + '@x', ...PESSOAS[quem] }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + '/api/planejamento/' + id + '/corrigir-centro-custo', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(corpo) });
+  let json = {}; try { json = await r.json(); } catch { json = {}; }
+  return { status: r.status, corpo: json };
+}
+
+test('aprovar com nome que liga a um ID já usado por outro plano: 409 CENTRO_DE_CUSTO_EM_USO e nada gravado', async () => {
+  gravacoes.length = 0;
+  centrosDoOpp = [{ id_centro_custos: 888, desc_centro_custos: 'ARQ REPETIDO' }]; oppForaDoAr = false;
+  plano('u1', 'Aprovado', { ID_Centro_Custo_OPP: '888', Nome_Projeto: 'Obra Primeira' });
+  plano('u2', 'Pendente Aprovação', { Nr_Contrato_OS: 'ARQ REPETIDO' });
+  const r = await chamar('diretoria', 'aprovar', 'u2', { acao: 'aprovar' });
+  assert.equal(r.status, 409);
+  assert.equal(r.corpo.codigo, 'CENTRO_DE_CUSTO_EM_USO');
+  assert.match(r.corpo.error, /Obra Primeira/);
+  assert.equal(gravacoes.length, 0);
+});
+
+test('alerta de centro de custo pendente não duplica quando já existe um ativo para o projeto', async () => {
+  gravacoes.length = 0; alertasCriados.length = 0;
+  centrosDoOpp = []; oppForaDoAr = false;
+  plano('d1', 'Pendente Aprovação', { Nr_Contrato_OS: 'ARQ SEM CC' });
+  alertasExistentes = [{ Tipo_Alerta: 'CENTRO_CUSTO_OPP_PENDENTE', ID_Projeto: 'proj-d1', Status: 'ativo' }];
+  const r = await chamar('diretoria', 'aprovar', 'd1', { acao: 'aprovar' });
+  alertasExistentes = [];
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(alertasCriados.filter((a) => a.tipo === 'CENTRO_CUSTO_OPP_PENDENTE').length, 0);
+});
+
+test('corrigir centro de custo: só a Diretoria; exige ID válido, motivo, ID existente no OPP e não usado por outro plano', async () => {
+  gravacoes.length = 0;
+  centrosDoOpp = [{ id_centro_custos: 31, desc_centro_custos: 'ARQ CERTO' }, { id_centro_custos: 32, desc_centro_custos: 'ARQ DO OUTRO' }];
+  oppForaDoAr = false;
+  plano('c1', 'Aprovado', { ID_Centro_Custo_OPP: '99', Nr_Contrato_OS: 'ARQ ERRADO', Nome_Projeto: 'Obra C1' });
+  plano('c2', 'Aprovado', { ID_Centro_Custo_OPP: '32', Nome_Projeto: 'Obra C2' });
+  const motivo = 'ID ligado ao centro de custo errado na criação';
+  assert.equal((await chamarCorrecao('financeiro', 'c1', { idCentroCusto: '31', motivo })).status, 403);
+  assert.equal((await chamarCorrecao('po', 'c1', { idCentroCusto: '31', motivo })).status, 403);
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: 'abc', motivo })).corpo.codigo, 'ID_INVALIDO');
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '0', motivo })).corpo.codigo, 'ID_INVALIDO');
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '31', motivo: 'curto' })).corpo.codigo, 'MOTIVO_CURTO');
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '777', motivo })).corpo.codigo, 'ID_NAO_EXISTE_NO_OPP');
+  assert.equal((await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '32', motivo })).corpo.codigo, 'CENTRO_DE_CUSTO_EM_USO');
+  assert.equal(gravacoes.length, 0, 'nenhuma recusa pode gravar');
+  const ok = await chamarCorrecao('diretoria', 'c1', { idCentroCusto: '31', motivo });
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
+  const g = gravacoes.filter((x) => x.tabela === 'Planejamentos').pop().dados;
+  assert.equal(g.ID_Centro_Custo_OPP, '31');
+  assert.equal(g.Nr_Contrato_OS, 'ARQ CERTO');
+  const dj = JSON.parse(g.Dados_JSON);
+  assert.equal(dj.idCentroCustoOpp, '31');
+  assert.equal(dj._historicoCentroCusto.length, 1);
+  assert.equal(dj._historicoCentroCusto[0].de.id, '99');
+  assert.equal(dj._historicoCentroCusto[0].motivo, motivo);
 });

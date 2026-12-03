@@ -59,3 +59,22 @@ test('trava: plano com centro de custo ligado ignora nome e ID que o cliente man
   aplicarTravaCentroCusto(entrada, ligado);
   assert.equal(entrada.nrContratoOS, 'M', 'não altera o objeto recebido');
 });
+
+test('não liga ao ID que outro plano já usa, nem dois pendentes de nome igual ao mesmo ID na mesma rodada', async () => {
+  const planos = [
+    { ID: 'a', ID_Projeto: 'pa', Status: 'Aprovado', Nr_Contrato_OS: 'ARQ X', ID_Centro_Custo_OPP: '' },
+    { ID: 'b', ID_Projeto: 'pb', Status: 'Aprovado', Nr_Contrato_OS: 'ARQ Y', ID_Centro_Custo_OPP: '' },
+    { ID: 'c', ID_Projeto: 'pc', Status: 'Aprovado', Nr_Contrato_OS: 'ARQ Y', ID_Centro_Custo_OPP: '' },
+    { ID: 'd', ID_Projeto: 'pd', Status: 'Aprovado', Nr_Contrato_OS: 'OUTRO', ID_Centro_Custo_OPP: '1' },
+  ];
+  const gravados = [];
+  const db = { async findRows(t, pred) { return planos.filter(pred); }, async updateRowById(t, c, id, dados) { gravados.push(id); return true; } };
+  const r = await ligarCentrosPendentes(db, async () => [{ id_centro_custos: 1, desc_centro_custos: 'ARQ X' }, { id_centro_custos: 2, desc_centro_custos: 'ARQ Y' }]);
+  assert.deepEqual(gravados, ['b'], 'a: ID 1 é do plano d; c: ID 2 acabou de ir para b');
+  assert.equal(r.ligados, 1);
+  const { planoQueUsaOCentroDeCusto } = require('../src/utils/regrasAprovacao');
+  assert.equal(planoQueUsaOCentroDeCusto(planos, '1', 'pa').ID, 'd');
+  assert.equal(planoQueUsaOCentroDeCusto(planos, '1', 'pd'), null, 'ignora o próprio projeto');
+  assert.equal(planoQueUsaOCentroDeCusto([{ ID_Projeto: 'x', Dados_JSON: '{"idCentroCustoOpp":"7"}' }], '7', 'y').ID_Projeto, 'x');
+  assert.equal(planoQueUsaOCentroDeCusto(planos, '', 'pa'), null);
+});

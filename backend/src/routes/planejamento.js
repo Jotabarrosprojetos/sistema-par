@@ -5,7 +5,7 @@ const { perfilPodeAutorizarTeto } = require('../utils/justificativaTeto');
 const { negarSeNaoDiretoria, podeDecidirPlanejamento, negarSeNaoPodeReabrir, perfilCadastroDe } = require('../utils/perfis');
 const { conferirMedicoesContrato, mensagemMedicoesContrato } = require('../utils/medicoesContrato');
 const { valorGlobalParaGravar } = require('../utils/valorGlobal');
-const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto, nomeDoCentroDeCusto, resolverCentroDeCusto, aplicarTravaCentroCusto } = require('../utils/regrasAprovacao');
+const { COMISSAO_FIXA_PERC, statusPermitidoNoCorpo, dadosSeguros, camposDescartados, bloqueiaAutoAprovacao, temCentroDeCusto, nomeDoCentroDeCusto, resolverCentroDeCusto, aplicarTravaCentroCusto, planoQueUsaOCentroDeCusto } = require('../utils/regrasAprovacao');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { filtrarPorSetor, negarSeOutroSetor, restricaoDeSetor } = require('../utils/setorDoPO');
@@ -719,6 +719,10 @@ async function handleAprovar(req, res, next, acaoForced) {
       }
       const achado = listaCC ? resolverCentroDeCusto(listaCC, nomeCC) : { ok: false, motivo: 'OPP_INDISPONIVEL' };
       if (achado.ok) {
+        const emUso = planoQueUsaOCentroDeCusto(await db.findRows('Planejamentos', (p) => p.ID_Projeto !== plan.ID_Projeto), achado.id, plan.ID_Projeto);
+        if (emUso) {
+          return res.status(409).json({ error: `O centro de custo "${nomeCC}" (ID ${achado.id}) já está ligado ao planejamento "${emUso.Nome_Projeto}". Dois planejamentos não podem usar o mesmo centro de custo: corrija o nome neste planejamento e envie de novo para aprovação. Nada foi aprovado.`, codigo: 'CENTRO_DE_CUSTO_EM_USO' });
+        }
         plan.ID_Centro_Custo_OPP = achado.id;
       } else if (achado.motivo === 'AMBIGUO') {
         return res.status(409).json({ error: `Há mais de um centro de custo com o nome "${nomeCC}" no OPP. Corrija o nome no planejamento, igual ao do OPP, e envie de novo para aprovação. Nada foi aprovado.`, codigo: 'SEM_CENTRO_DE_CUSTO' });
@@ -906,7 +910,8 @@ async function handleAprovar(req, res, next, acaoForced) {
 
     if (vinculoOppPendente) {
       try {
-        await createAlert({
+        const jaTem = (await db.findRows('Alertas', (x) => x.Tipo_Alerta === 'CENTRO_CUSTO_OPP_PENDENTE' && x.ID_Projeto === plan.ID_Projeto && x.Status === 'ativo')).length > 0;
+        if (!jaTem) await createAlert({
           tipo: 'CENTRO_CUSTO_OPP_PENDENTE',
           idProjeto: plan.ID_Projeto,
           mensagem: `"${plan.Nome_Projeto}" foi aprovado. Criar no OPP o centro de custo "${nomeDoCentroDeCusto(plan)}", com este nome exato. O Par liga sozinho na conferência das 06h30 do dia seguinte.`,
@@ -1728,6 +1733,48 @@ router.post('/:id/travar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAME
         ? `Vínculo travado. PAR vai buscar o centro de custo "${plan.Nr_Contrato_OS}" (ID ${plan.ID_Centro_Custo_OPP}) no OPP a partir de agora. Cliente OPP vinculado automaticamente: ${clienteAutoVinculado.nome} (ID ${clienteAutoVinculado.id}).`
         : `Vínculo travado. PAR vai buscar o centro de custo "${plan.Nr_Contrato_OS}" (ID ${plan.ID_Centro_Custo_OPP}) no OPP a partir de agora.`,
     });
+  } catch (err) { next(err); }
+});
+
+// POST /api/planejamento/:id/corrigir-centro-custo — só a Diretoria troca o ID do centro de custo já ligado (a trava do salvar não deixa),
+// com motivo, conferindo no OPP que o ID existe e que nenhum outro planejamento o usa. Fica no histórico do plano e na auditoria.
+router.post('/:id/corrigir-centro-custo', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
+  try {
+    if (negarSeNaoDiretoria(req, res)) return;
+    const plan = await db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
+    if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    const novoId = String(req.body?.idCentroCusto == null ? '' : req.body.idCentroCusto).trim();
+    const motivo = String(req.body?.motivo || '').trim();
+    if (!/^\d+$/.test(novoId) || novoId === '0') return res.status(400).json({ error: 'Informe o ID numérico do centro de custo do OPP.', codigo: 'ID_INVALIDO' });
+    if (motivo.length < 20) return res.status(400).json({ error: 'Motivo obrigatório (mínimo 20 caracteres).', codigo: 'MOTIVO_CURTO' });
+    let lista;
+    try {
+      const { oppRequest } = require('../services/oppService');
+      const r = await oppRequest('GET', '/centros-custo?limit=500');
+      lista = Array.isArray(r) ? r : (r?.data || []);
+    } catch (e) {
+      return res.status(503).json({ error: 'Não consegui consultar o OPP agora. Tente de novo em instantes. Nada foi alterado.', codigo: 'OPP_INDISPONIVEL' });
+    }
+    const item = lista.find((c) => String(c.id_centro_custos) === novoId);
+    if (!item) return res.status(404).json({ error: `O ID ${novoId} não existe no OPP (ou passou do limite de 500 centros de custo lidos). Nada foi alterado.`, codigo: 'ID_NAO_EXISTE_NO_OPP' });
+    const emUso = planoQueUsaOCentroDeCusto(await db.findRows('Planejamentos', (p) => p.ID_Projeto !== plan.ID_Projeto), novoId, plan.ID_Projeto);
+    if (emUso) return res.status(409).json({ error: `O centro de custo ID ${novoId} já está ligado ao planejamento "${emUso.Nome_Projeto}". Nada foi alterado.`, codigo: 'CENTRO_DE_CUSTO_EM_USO' });
+    let dados = {};
+    try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch { dados = {}; }
+    const antes = { id: plan.ID_Centro_Custo_OPP || dados.idCentroCustoOpp || '', nome: plan.Nr_Contrato_OS || dados.nrContratoOS || '' };
+    const nomeNovo = String(item.desc_centro_custos || '').trim();
+    const historico = [...(dados._historicoCentroCusto || []), { data: new Date().toISOString(), usuario: req.user?.nome || req.user?.email || 'Sistema', de: antes, para: { id: novoId, nome: nomeNovo }, motivo }];
+    await db.updateRowById('Planejamentos', 'ID', plan.ID, {
+      ...plan,
+      ID_Centro_Custo_OPP: novoId,
+      Nr_Contrato_OS: nomeNovo || plan.Nr_Contrato_OS,
+      Dados_JSON: JSON.stringify({ ...dados, idCentroCustoOpp: novoId, nrContratoOS: nomeNovo || dados.nrContratoOS, _historicoCentroCusto: historico }),
+    });
+    registrarAuditoria({
+      tabela: 'Planejamentos', acao: 'CORRECAO_CENTRO_CUSTO', idRegistro: plan.ID, nomeRegistro: plan.Nome_Projeto,
+      dadosAntes: antes, dadosDepois: { id: novoId, nome: nomeNovo, motivo }, usuario: req.user,
+    });
+    res.json({ ok: true, message: `Centro de custo trocado para "${nomeNovo}" (ID ${novoId}).` });
   } catch (err) { next(err); }
 });
 
