@@ -55,7 +55,6 @@ const NAV_GROUPS = [
       { to: '/mudancas-de-data',      label: 'Mudanças de data',         icon: CalendarDaysIcon,            perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
       { to: '/pagamentos',            label: 'Pagamentos da semana',     icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
       { to: '/autorizacoes',          label: 'Autorizações de pagamento', icon: BanknotesIcon,              perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
-      { to: '/saldos-reuniao',        label: 'Saldos para a reunião',    icon: BanknotesIcon,               perfis: ['Financeiro', 'Diretoria'] },
     ],
   },
   {

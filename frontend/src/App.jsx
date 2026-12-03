@@ -23,7 +23,6 @@ import RelatoriosPlanejamentoPAR from './pages/RelatoriosPlanejamentoPAR'
 import ChecklistIntegridade from './pages/ChecklistIntegridade'
 import ExtratoProjeto from './pages/ExtratoProjeto'
 import ReuniaoDiretoria from './pages/ReuniaoDiretoria'
-import SaldosReuniaoPagina from './pages/SaldosReuniaoPagina'
 import Pagamentos from './pages/Pagamentos'
 import Autorizacoes from './pages/Autorizacoes'
 import Autorizacao from './pages/Autorizacao'
@@ -84,7 +83,6 @@ export default function App() {
               <Route path="checklist" element={<ChecklistIntegridade />} />
               <Route path="extrato" element={<ExtratoProjeto />} />
               <Route path="diretoria" element={<ReuniaoDiretoria />} />
-              <Route path="saldos-reuniao" element={<SaldosReuniaoPagina />} />
               <Route path="pagamentos" element={<Pagamentos />} />
               <Route path="autorizacoes" element={<Autorizacoes />} />
               <Route path="autorizacoes/:id" element={<Autorizacao />} />

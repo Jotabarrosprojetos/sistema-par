@@ -125,41 +125,6 @@ test('OPP fora do ar: o painel avisa e deixa os blocos vazios, sem inventar núm
   } finally { oppFalha = false; }
 });
 
-test('saldos à mão: Financeiro e Diretoria lançam; PO, Comercial e Admin de TI não; aparecem no painel', async () => {
-  saldosGravados.length = 0; auditorias.length = 0;
-  for (const p of ['PO', 'Comercial', 'Admin', 'Coordenador']) {
-    assert.equal((await chamar(p, 'POST', '/saldos', { data: hoje, contas: [{ conta: 'Itaú', saldo: '1.000,00' }] })).status, 403, p);
-  }
-  assert.equal(saldosGravados.length, 0);
-  const r = await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [{ conta: 'Itaú', saldo: '257.863,50' }, { conta: 'Investimento Itaú', saldo: '626.271,06', observacao: 'extrato de novembro' }] });
-  assert.equal(r.status, 201);
-  assert.equal(saldosGravados.length, 2);
-  assert.equal(saldosGravados[0].Saldo_Centavos, '25786350', 'grava em centavos');
-  assert.equal(auditorias.length, 1);
-  assert.equal(auditorias[0].tabela, 'Reuniao_Saldos');
-  const painel = (await chamar('Diretoria', 'GET', '/reuniao?atualizar=1')).corpo;
-  assert.deepEqual(painel.saldos.map((s) => [s.conta, s.saldoCentavos]), [['Investimento Itaú', 62627106], ['Itaú', 25786350]]);
-});
-
-test('saldos: validação de data, de conta e de valor', async () => {
-  assert.equal((await chamar('Financeiro', 'POST', '/saldos', { contas: [{ conta: 'X', saldo: '1,00' }] })).status, 400);
-  assert.equal((await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [] })).status, 400);
-  assert.equal((await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [{ conta: '', saldo: '1,00' }] })).status, 400);
-  assert.equal((await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [{ conta: 'X', saldo: '' }] })).status, 400);
-  assert.equal((await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [{ conta: 'X', saldo: 'abc' }] })).status, 400);
-});
-
-test('GET /saldos: o Financeiro vê o último saldo de cada conta; PO e Comercial não', async () => {
-  saldosGravados.length = 0;
-  await chamar('Financeiro', 'POST', '/saldos', { data: hoje, contas: [{ conta: 'BNB', saldo: '100,00' }] });
-  const r = await chamar('Financeiro', 'GET', '/saldos');
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.corpo.saldos.map((s) => [s.conta, s.saldoCentavos]), [['BNB', 10000]]);
-  assert.match(r.cache, /no-store/);
-  for (const p of ['PO', 'Comercial', 'Admin']) assert.equal((await chamar(p, 'GET', '/saldos')).status, 403, p);
-  assert.equal((await chamar('Diretoria', 'GET', '/saldos')).status, 200);
-});
-
 test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" (como é hoje em produção) e token sem perfilCadastro não leem', async () => {
   const chamarToken = async (payload, caminho) => {
     const token = jwt.sign({ id: 'x', nome: 'x', email: 'x@x', ...payload }, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -169,9 +134,6 @@ test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" 
   assert.equal(await chamarToken({ perfil: 'Admin' }, '/reuniao'), 403, 'sessão antiga sem perfilCadastro');
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Admin' }, '/reuniao'), 403);
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Diretoria' }, '/reuniao?atualizar=1'), 200);
-  assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Financeiro' }, '/saldos'), 200);
-  assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Admin' }, '/saldos'), 403);
-  assert.equal(await chamarToken({ perfil: 'Admin' }, '/saldos'), 403);
 });
 
 test('saldos das contas vêm do OPP: usa "saldo", vazio vale 0, lixeira fica fora, total em centavos', async () => {
@@ -189,4 +151,14 @@ test('OPP fora do ar: saldosOpp fica nulo e o aviso diz que não estimou', async
     assert.equal(r.corpo.saldosOpp, null);
     assert.ok(r.corpo.avisos.some((a) => /saldos das contas no OPP/.test(a)));
   } finally { oppFalha = false; }
+});
+
+test('ninguém lança saldo no Par: as rotas de saldo à mão não existem mais (regra de 02/12/2026)', async () => {
+  for (const p of ['Diretoria', 'Financeiro']) {
+    assert.equal((await chamar(p, 'POST', '/saldos', { data: hoje, contas: [{ conta: 'Itaú', saldo: '1,00' }] })).status, 404, p);
+    assert.equal((await chamar(p, 'GET', '/saldos')).status, 404, p);
+  }
+  assert.equal(saldosGravados.length, 0);
+  const painel = (await chamar('Diretoria', 'GET', '/reuniao?atualizar=1')).corpo;
+  assert.equal(painel.saldos, undefined);
 });

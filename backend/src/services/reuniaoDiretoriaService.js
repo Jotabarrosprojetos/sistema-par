@@ -1,6 +1,6 @@
 /**
  * Painel da reunião da diretoria (Beto, 01/12/2026). Junta o que o OPP devolve (a pagar e a receber), as medições do Par e os
- * saldos lançados à mão, nos blocos que a diretoria olha toda semana. A lógica está em utils/reuniaoDiretoria.js (pura e testada);
+ * saldos das contas, nos blocos que a diretoria olha toda semana. A lógica está em utils/reuniaoDiretoria.js (pura e testada);
  * aqui só se busca e se junta. Quando uma fonte falha, o painel diz qual (em `avisos`) em vez de mostrar número errado.
  */
 const R = require('../utils/reuniaoDiretoria');
@@ -78,20 +78,6 @@ function medicoesDaSemana(medicoes, { hoje, de, ate }) {
   };
 }
 
-/** Último saldo lançado de cada conta (e a data do lançamento). */
-function ultimosSaldos(linhas) {
-  const porConta = new Map();
-  for (const l of linhas || []) {
-    const conta = String(l.Conta || '').trim();
-    if (!conta) continue;
-    const atual = porConta.get(conta);
-    if (!atual || String(l.Lancado_Em || '') > String(atual.Lancado_Em || '')) porConta.set(conta, l);
-  }
-  return [...porConta.values()]
-    .map((l) => ({ conta: l.Conta, data: l.Data || '', saldoCentavos: Number(l.Saldo_Centavos) || 0, observacao: l.Observacao || '', lancadoPor: l.Lancado_Por || '', lancadoEm: l.Lancado_Em || '' }))
-    .sort((a, b) => a.conta.localeCompare(b.conta));
-}
-
 /**
  * Monta o painel. `deps` existe para teste: { db, opp, medicoes (função), agora }.
  */
@@ -100,7 +86,7 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   const hoje = hojeFortaleza(deps.agora);
   const periodo = { de: de || R.periodoPadrao(hoje).de, ate: ate || R.periodoPadrao(hoje).ate };
   const avisos = [];
-  const painel = { hoje, periodo, geradoEm: new Date().toISOString(), avisos, pagar: null, receber: null, proximoMes: null, entregas: null, saldos: [], saldosOpp: null, fonte: {} };
+  const painel = { hoje, periodo, geradoEm: new Date().toISOString(), avisos, pagar: null, receber: null, proximoMes: null, entregas: null, saldosOpp: null, fonte: {} };
 
   let titulos = null;
   try {
@@ -129,14 +115,9 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
     avisos.push(`Não consegui ler os saldos das contas no OPP (${e.message}). Nada foi estimado: confira no OPP.`);
   }
 
-  try {
-    painel.saldos = ultimosSaldos(await db.readSheet('Reuniao_Saldos'));
-  } catch (e) {
-    avisos.push('Saldos lançados à mão ainda não disponíveis (tabela não criada).');
-  }
   return painel;
 }
 
 function limparCache() { cacheTitulos = { expiraEm: 0, dados: null }; cacheSaldosOpp = { expiraEm: 0, dados: null }; }
 
-module.exports = { LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ultimosSaldos, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };
+module.exports = { LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };

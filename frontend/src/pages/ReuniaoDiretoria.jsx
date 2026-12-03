@@ -2,9 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
-import SaldosReuniao from '../components/SaldosReuniao'
 import { Link } from 'react-router-dom'
-import { reais, dataBR, mesBR, somaCentavos } from '../utils/reuniaoFormat'
+import { reais, dataBR, mesBR } from '../utils/reuniaoFormat'
 
 // Reunião da diretoria (Beto, 01/12/2026): os blocos que a diretoria olha toda semana, lidos do OPP e do Par.
 // Só a Diretoria abre. Nenhum número é estimado: se o OPP falhar, o aviso aparece no topo e o bloco fica vazio.
@@ -139,7 +138,6 @@ export default function ReuniaoDiretoria() {
 export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate, carregar }) {
   const p = painel.pagar
   const rc = painel.receber
-  const totalSaldo = somaCentavos(painel.saldos.map((s) => s.saldoCentavos))
   const so = painel.saldosOpp
   const [filtroCliente, setFiltroCliente] = useState('')
   const [setorEntregas, setSetorEntregas] = useState('')
@@ -154,10 +152,9 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             <Kpi c={c} rotulo="A receber atrasado" valor={rc ? reais(rc.totais.atrasado) : '—'} cor={rc && rc.totais.atrasado > 0 ? c.ruim : undefined} sub={rc ? `${rc.totais.clientesAtrasados} cliente(s), ${rc.totais.qtdAtrasado} título(s)` : ''} />
             <Kpi c={c} rotulo="A receber no período" valor={rc ? reais(rc.totais.noPeriodo) : '—'} cor={c.ok} />
             <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.length} conta(s), lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
-            <Kpi c={c} rotulo="Investimento lançado" valor={painel.saldos.length ? reais(totalSaldo) : '—'} sub={painel.saldos.length ? `${painel.saldos.length} lançamento(s) à mão` : 'nenhum lançado'} />
           </div>
 
-          <Bloco c={c} titulo="1. Saldos" subtitulo="Contas bancárias lidas direto do OPP (saldo = entradas menos saídas lançadas). O investimento é lançado à mão pela Roberta no fim do mês.">
+          <Bloco c={c} titulo="1. Saldos" subtitulo="Contas bancárias lidas direto do OPP (saldo = entradas menos saídas lançadas). A aplicação aparece aqui quando o Financeiro a mantém atualizada no app do OPP (todo dia). Ninguém lança saldo no Par.">
             {so ? (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 14 }}>
                 <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Conta</th><th style={{ textAlign: 'right', padding: 6 }}>Saldo</th></tr></thead>
@@ -167,7 +164,6 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
                 </tbody>
               </table>
             ) : <div style={{ color: c.ruim, fontSize: 13, marginBottom: 12 }}>Sem leitura dos saldos no OPP agora. Confira no OPP; nada foi estimado.</div>}
-            <SaldosReuniao c={c} saldos={painel.saldos} aoSalvar={() => carregar({ de, ate })} />
           </Bloco>
 
           <Bloco c={c} titulo="2. Contas a pagar" subtitulo={`Fora da lista: ${painel.fonte?.opp?.ignorados?.join(', ') || 'nada'}. Valor em aberto (baixa parcial já descontada).`}>
