@@ -31,7 +31,6 @@ import Auditoria from './pages/Auditoria'
 import VincularOS from './pages/VincularOS'
 import DashboardFinanceiro from './pages/DashboardFinanceiro'
 import BaselineReal from './pages/BaselineReal'
-import RelatoriosGerenciais from './pages/RelatoriosGerenciais'
 import MudancasDeData from './pages/MudancasDeData'
 
 function PrivateRoute({ children }) {
@@ -91,7 +90,6 @@ export default function App() {
               <Route path="vincular-os" element={<VincularOS />} />
               <Route path="dashboard-financeiro" element={<DashboardFinanceiro />} />
               <Route path="baseline-real" element={<BaselineReal />} />
-              <Route path="relatorios-gerenciais" element={<RelatoriosGerenciais />} />
               <Route path="mudancas-de-data" element={<MudancasDeData />} />
             </Route>
           </Routes>

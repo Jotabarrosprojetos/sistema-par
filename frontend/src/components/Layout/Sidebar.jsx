@@ -4,7 +4,7 @@ import {
   HomeIcon, FolderIcon, CalculatorIcon, UsersIcon,
   ChartBarIcon, DocumentTextIcon, Cog6ToothIcon,
   ArrowUpTrayIcon, BellAlertIcon, ShieldCheckIcon, BuildingOffice2Icon,
-  BanknotesIcon, KeyIcon, ClipboardDocumentListIcon, ClockIcon, PresentationChartLineIcon, ScaleIcon, DocumentChartBarIcon, CalendarDaysIcon,
+  BanknotesIcon, KeyIcon, ClipboardDocumentListIcon, ClockIcon, PresentationChartLineIcon, ScaleIcon, CalendarDaysIcon,
 } from '@heroicons/react/24/outline'
 import { useAuth } from '../../contexts/AuthContext'
 import { useTheme } from '../../contexts/ThemeContext'
@@ -44,7 +44,6 @@ const NAV_GROUPS = [
     items: [
       { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO', 'Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
       { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
-      { to: '/relatorios-gerenciais', label: 'Relatórios Gerenciais',    icon: DocumentChartBarIcon,        perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
     ],
   },
   {

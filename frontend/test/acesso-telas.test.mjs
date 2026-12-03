@@ -43,7 +43,7 @@ test('a Diretoria abre todas as telas da lista; o Admin de TI abre só Auditoria
 })
 
 test('Comercial vê o dashboard financeiro e o extrato; o PO não (decisão de 01/12)', () => {
-  for (const c of ['/dashboard-financeiro', '/extrato', '/relatorios-gerenciais', '/baseline-real']) {
+  for (const c of ['/dashboard-financeiro', '/extrato', '/baseline-real']) {
     assert.equal(perfilPodeAbrir('Comercial', c), true, c)
     assert.equal(perfilPodeAbrir('PO', c), false, c)
   }
