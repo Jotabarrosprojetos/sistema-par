@@ -1,8 +1,7 @@
 ﻿import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
-import { ArrowPathIcon, ChartBarIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
-import * as XLSX from 'xlsx'
+import { ArrowPathIcon, ChartBarIcon } from '@heroicons/react/24/outline'
 import api from '../utils/api'
 import { formatDate, formatBRL } from '../utils/formatters'
 import LoadingSpinner from '../components/common/LoadingSpinner'
@@ -27,9 +26,9 @@ const MARCA = {
 // Colunas do Excel e do PDF (kit padrão do Par: pergunta se agrupa por cliente ou setor e soma os valores por grupo)
 const COLUNAS_EXPORT = [
   { chave: 'Setor', titulo: 'Setor', valor: (l) => l['Setor'] },
-  { chave: 'Projeto', titulo: 'Projeto', valor: (l) => l['Projeto'] },
-  { chave: 'Cliente', titulo: 'Cliente', valor: (l) => l['Cliente'] },
-  { chave: 'Medição', titulo: 'Medição', valor: (l) => l['Medição'] },
+  { chave: 'Projeto', titulo: 'Projeto', largura: 240, valor: (l) => l['Projeto'] },
+  { chave: 'Cliente', titulo: 'Cliente', largura: 180, valor: (l) => l['Cliente'] },
+  { chave: 'Medição', titulo: 'Medição', largura: 170, valor: (l) => l['Medição'] },
   { chave: 'Data prevista', titulo: 'Data prevista', valor: (l) => l['Data prevista'] },
   { chave: 'Nº OS (OPP)', titulo: 'Nº OS (OPP)', valor: (l) => l['Nº OS (OPP)'] },
   ...['Valor total', 'Valor recebido', 'Saldo a receber'].map(t => ({ chave: t, titulo: t, alinhar: 'right', soma: true, valor: (l) => l[t], exportar: (l) => formatBRL(l[t]) })),
