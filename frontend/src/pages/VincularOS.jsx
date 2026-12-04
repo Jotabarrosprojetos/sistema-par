@@ -145,19 +145,6 @@ export default function VincularOS() {
     setSalvando(false)
   }
 
-  async function aplicarMapeamentos() {
-    if (!window.confirm("Aplicar todos os mapeamentos pré-definidos (OS por nome de projeto)?\n\nIsso sobrescreverá os vínculos atuais dos projetos mapeados.")) return
-    setSalvando(true)
-    try {
-      const { data } = await api.post("/opp/aplicar-mapeamentos")
-      toast.success(`${data.total} vínculo(s) aplicados!`)
-      await carregar()
-    } catch {
-      toast.error("Erro ao aplicar mapeamentos")
-    }
-    setSalvando(false)
-  }
-
   async function autoVincularTudo() {
     const sugestoes = projetos.filter(p => !p.nrOsOpp && p.sugestao)
     if (sugestoes.length === 0) return toast("Nenhuma sugestão automática disponível")
@@ -241,10 +228,6 @@ export default function VincularOS() {
                   <Check size={14} /> Corrigir medições
                 </button>
                 )}
-                <button className="press-feedback" onClick={aplicarMapeamentos} disabled={salvando}
-                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
-                  <Database size={14} /> Aplicar mapeamentos
-                </button>
                 {projetos.filter(p => !p.nrOsOpp && p.sugestao).length > 0 && (
                   <button className="press-feedback" onClick={autoVincularTudo} disabled={salvando}
                     style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
