@@ -499,6 +499,13 @@ async function checkAllAlerts() {
       if (!pl || pl.Status !== 'Aprovado' || (pl.ID_Centro_Custo_OPP && String(pl.ID_Centro_Custo_OPP).trim())) toResolveIds.add(a.ID);
     }
 
+    // OS_OPP_NAO_CRIADA nasce na aprovação (planejamento.js, quando o Par não cria nem liga a O.S.) e se resolve aqui quando o plano ganha O.S. ou deixa de estar aprovado.
+    for (const a of activeAlerts) {
+      if (a.Tipo_Alerta !== 'OS_OPP_NAO_CRIADA') continue;
+      const pl = planMap[a.ID_Projeto];
+      if (!pl || pl.Status !== 'Aprovado' || (pl.Nr_OS_OPP && String(pl.Nr_OS_OPP).trim())) toResolveIds.add(a.ID);
+    }
+
     // ─────────────────────────────────────────
     // 2k. FISICO_FINANCEIRO_INCONSISTENTE / _VENCIDO (regra do Beto, 02/12/2026)
     // Medições do financeiro x tarefas de Medição do ClickUp, só para plano aprovado a partir de 02/12/2026.

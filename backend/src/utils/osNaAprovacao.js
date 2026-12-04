@@ -31,4 +31,25 @@ function decidirOSNaAprovacao(plan, titulos) {
   return { acao: 'nao-criar', motivo: s.semSugestao || 'Títulos do centro de custo sem leitura segura' };
 }
 
-module.exports = { decidirOSNaAprovacao };
+/**
+ * Lê as contas a receber do OPP para decidir a O.S. Devolve a lista, ou null quando não dá para ter certeza
+ * (OPP com erro, demora além do prazo ou mais títulos que o limite de páginas): nesses casos a decisão é 'nao-criar'.
+ */
+async function lerTitulosParaDecidir(oppRequest, { timeoutMs = 25000, tamanhoPagina = 250, maxPaginas = 21 } = {}) {
+  let relogio;
+  const prazo = new Promise((_, rej) => { relogio = setTimeout(() => rej(new Error(`OPP não respondeu em ${Math.round(timeoutMs / 1000)}s`)), timeoutMs); });
+  const ler = (async () => {
+    const todos = [];
+    for (let pagina = 0; pagina < maxPaginas; pagina++) {
+      const r = await oppRequest('GET', `/contas-receber?limit=${tamanhoPagina}&offset=${pagina * tamanhoPagina}&lixeira=Nao`);
+      const lista = Array.isArray(r) ? r : (r?.data || []);
+      todos.push(...lista);
+      if (lista.length < tamanhoPagina) return todos;
+    }
+    throw new Error(`mais de ${maxPaginas * tamanhoPagina} títulos no OPP: leitura incompleta`);
+  })();
+  ler.catch(() => {}); // se o prazo vencer primeiro, o erro tardio da leitura não vira exceção solta
+  try { return await Promise.race([ler, prazo]); } finally { clearTimeout(relogio); }
+}
+
+module.exports = { decidirOSNaAprovacao, lerTitulosParaDecidir };

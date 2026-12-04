@@ -25,7 +25,7 @@ const PRAZO_MAX_PLANEJAMENTO  = 7;     // dias — máximo para sair do status "
 
 const { createAlert } = require('../services/alertService');
 const { idCentroDoPlano } = require('../utils/sugestaoOS');
-const { decidirOSNaAprovacao } = require('../utils/osNaAprovacao');
+const { decidirOSNaAprovacao, lerTitulosParaDecidir } = require('../utils/osNaAprovacao');
 
 // Pessoas por Setor — pra @mencionar no ClickUp quando um planejamento é
 // encaminhado/aprovado/rejeitado. Combinado com o nome aqui, o casamento com
@@ -706,6 +706,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     // Quem criou o plano não o aprova (decisão do Beto, 30/11/2026); Diretoria e Admin cadastrado ficam de fora da regra.
     // Sem o centro de custo do OPP o plano não liga ao financeiro e a conferência diária não casa por vínculo (decisão de 25/11/2026).
     let vinculoOppPendente = false;
+    let osNaoCriadaMotivo = ''; // preenchido na aprovação quando o Par não cria nem liga a O.S. (o Financeiro é avisado)
     if (acao === 'aprovar' && !temCentroDeCusto(plan)) {
       // Regra do Beto (03/12/2026): aprovar exige só o NOME padrão do centro de custo. O Financeiro cria o centro de custo no OPP
       // depois da aprovação; se o nome já existir lá (igual e único), o servidor liga o ID agora, senão fica pendente e o Par avisa o Financeiro.
@@ -852,15 +853,9 @@ async function handleAprovar(req, res, next, acaoForced) {
         let titulosOPP = [];
         if (idCentroDoPlano(plan)) {
           try {
-            titulosOPP = [];
-            for (let offset = 0; offset <= 5000; offset += 250) {
-              const r = await opp.oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
-              const lista = Array.isArray(r) ? r : (r?.data || []);
-              titulosOPP.push(...lista);
-              if (lista.length < 250) break;
-            }
+            titulosOPP = await lerTitulosParaDecidir(opp.oppRequest);
           } catch (errLeitura) {
-            console.error('[Aprovação] OPP indisponível para conferir a O.S. (não cria nem liga):', errLeitura.message);
+            console.error('[Aprovação] Não deu para conferir a O.S. no OPP (não cria nem liga):', errLeitura.message);
             titulosOPP = null;
           }
         }
@@ -869,6 +864,7 @@ async function handleAprovar(req, res, next, acaoForced) {
           await db.updateRowById('Planejamentos', 'ID', plan.ID, { ...updated, Nr_OS_OPP: String(decisao.os) });
           console.log(`[Aprovação] O.S. OPP #${decisao.os} já existia nos títulos do centro de custo de ${plan.Nome_Projeto}: ligada, não criada.`);
         } else if (decisao.acao === 'nao-criar') {
+          osNaoCriadaMotivo = decisao.motivo;
           console.warn(`[Aprovação] O.S. não criada para ${plan.Nome_Projeto}: ${decisao.motivo}. O Financeiro liga na tela Vincular O.S.`);
         } else {
           const projeto = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
@@ -948,6 +944,19 @@ async function handleAprovar(req, res, next, acaoForced) {
           setorDestino: ['Financeiro'],
         });
       } catch (e) { console.error('[Aprovação] Falha ao avisar o Financeiro do centro de custo pendente:', e.message); }
+    }
+
+    if (osNaoCriadaMotivo) {
+      try {
+        const jaTem = (await db.findRows('Alertas', (x) => x.Tipo_Alerta === 'OS_OPP_NAO_CRIADA' && x.ID_Projeto === plan.ID_Projeto && x.Status === 'ativo')).length > 0;
+        if (!jaTem) await createAlert({
+          tipo: 'OS_OPP_NAO_CRIADA',
+          idProjeto: plan.ID_Projeto,
+          mensagem: `"${plan.Nome_Projeto}" foi aprovado sem O.S.: o Par não criou nem ligou nenhuma, para não duplicar no OPP. Motivo: ${osNaoCriadaMotivo}. Ligue a O.S. certa na tela Vincular O.S. (ou crie no OPP, se ainda não existe).`,
+          nivel: 'warning',
+          setorDestino: ['Financeiro'],
+        });
+      } catch (e) { console.error('[Aprovação] Falha ao avisar o Financeiro da O.S. não criada:', e.message); }
     }
 
     console.log(`[Aprovação] Planejamento ${plan.ID} ${novoStatus} por ${req.user.nome}`);
