@@ -4,11 +4,11 @@
  * próprio. Os 7 projetos que já tinham várias O.S. em 04/12/2026 ficam como estão (podem só perder O.S., nunca ganhar).
  */
 
-/** "49, 154" -> ['49','154'] (sem vazios e sem repetição). */
+/** "49, 154", "49;154" ou "49 154" -> ['49','154'] (mesmos separadores de sugestaoOS.js; sem vazios e sem repetição). */
 function listaDeOS(valor) {
   const vistos = new Set();
   return String(valor == null ? '' : valor)
-    .split(',')
+    .split(/[,;\s]+/)
     .map((s) => s.trim())
     .filter((s) => s && !vistos.has(s) && vistos.add(s));
 }

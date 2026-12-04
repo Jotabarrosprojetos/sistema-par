@@ -38,3 +38,14 @@ test('lista de O.S. ocultas tem as 63 da Roberta e não inclui as dos 7 projetos
     assert.strictEqual(OS_OCULTAS.has(o), false, `O.S. ${o} não deveria estar oculta`);
   }
 });
+
+test('as 63 O.S. ocultas são exatamente as da lista A da Roberta (e-mail de 04/12/2026)', () => {
+  const esperado = '1 4 5 10 11 12 13 14 15 17 20 22 24 25 26 29 31 32 34 35 36 41 42 47 48 50 52 53 54 55 60 61 74 76 80 82 85 87 88 96 97 98 99 100 101 102 110 112 118 122 132 133 136 139 141 142 147 153 156 157 165 189 200'.split(' ');
+  assert.deepStrictEqual([...OS_OCULTAS].sort((a, b) => a - b), esperado.sort((a, b) => a - b).map(String));
+});
+
+test('listaDeOS aceita vírgula, ponto e vírgula e espaço, como o sugestaoOS', () => {
+  assert.deepStrictEqual(listaDeOS('49 154'), ['49', '154']);
+  assert.deepStrictEqual(listaDeOS('49;154, 155'), ['49', '154', '155']);
+  assert.strictEqual(avaliarVinculo('78', '78 113').ok, false);
+});

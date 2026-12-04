@@ -1568,7 +1568,11 @@ export default function PlanejamentoFinanceiro() {
                 </div>
               </Field>
               <Field label="O.S. OPP" style={{ gridColumn: "1 / -1" }}>
-                <input value={form.nrOsOpp || ""} onChange={e => f("nrOsOpp", e.target.value)} style={{ ...INPUT, background: "#FFFBEB" }} placeholder="Nº da O.S. criada no OPP (ex: 2026/0142)" />
+                <p style={{ margin: 0, fontSize: 12, color: "#64748B", lineHeight: 1.4 }}>
+                  {form.nrOsOpp
+                    ? <>O.S. {form.nrOsOpp} (ligada na tela Vincular O.S.). Não se digita aqui.</>
+                    : <>A O.S. é criada no OPP quando o planejamento for aprovado. Para ligar uma O.S. que já existe, use a tela Vincular O.S.</>}
+                </p>
               </Field>
               <Field label="Empresa">
                 <select value={form.empresa} onChange={e => f("empresa", e.target.value)} style={INPUT}>

@@ -108,8 +108,10 @@ router.post('/vincular-os', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA),
     const regra = avaliarVinculo(plan.Nr_OS_OPP, nrOsOpp);
     if (!regra.ok) return res.status(409).json({ error: regra.erro, codigo: regra.codigo });
 
-    await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: String(nrOsOpp || '') });
-    res.json({ ok: true, idPlanejamento, nrOsOpp });
+    // Grava a lista já limpa (separador único), para "49 154" não virar uma O.S. só.
+    const gravar = regra.lista.join(',');
+    await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: gravar });
+    res.json({ ok: true, idPlanejamento, nrOsOpp: gravar });
   } catch (err) { next(err); }
 });
 
@@ -135,8 +137,8 @@ router.post('/auto-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA
       // Um centro de custo, uma O.S.: sugestão com várias O.S. não se aplica em lote, o Financeiro escolhe a mão.
       const regra = avaliarVinculo(plan.Nr_OS_OPP, nrOsOpp)
       if (!regra.ok) { resultados.push({ idPlanejamento, ok: false, codigo: regra.codigo, erro: regra.erro }); continue }
-      await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: String(nrOsOpp || '') })
-      resultados.push({ idPlanejamento, nrOsOpp, ok: true })
+      await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: regra.lista.join(',') })
+      resultados.push({ idPlanejamento, nrOsOpp: regra.lista.join(','), ok: true })
     }
     res.json({ ok: true, total: resultados.filter(r => r.ok).length, recusados: resultados.filter(r => !r.ok).length, resultados });
   } catch (err) { next(err); }

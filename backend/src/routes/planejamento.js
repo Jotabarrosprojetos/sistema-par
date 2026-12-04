@@ -459,7 +459,9 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
       Nome_Projeto: dados.nomeProjeto || '',
       Cliente: dados.cliente || '',
       Nr_Contrato_OS: dados.nrContratoOS || '',
-      Nr_OS_OPP: dados.nrOsOpp || '',
+      // A O.S. não se digita no planejamento (Beto, 04/12/2026): nasce na aprovação (criarOSDoPlano) ou se liga na tela Vincular O.S.,
+      // que aplica a regra "um centro de custo, uma O.S.". Aqui só se preserva o que já está gravado, inclusive quando o corpo vem vazio.
+      Nr_OS_OPP: existing?.Nr_OS_OPP || '',
       // Vínculo confirmado com o centro de custo real do OPP (escolhido numa
       // lista, não digitado) — fonte confiável usada no Baseline x Real, nas
       // Medições e no Dashboard Financeiro. Preserva o valor existente quando
