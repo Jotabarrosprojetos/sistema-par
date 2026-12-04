@@ -1571,7 +1571,7 @@ export default function PlanejamentoFinanceiro() {
                 <p style={{ margin: 0, fontSize: 12, color: "#64748B", lineHeight: 1.4 }}>
                   {form.nrOsOpp
                     ? <>O.S. {form.nrOsOpp} (ligada na tela Vincular O.S.). Não se digita aqui.</>
-                    : <>A O.S. é criada no OPP quando o planejamento for aprovado. Para ligar uma O.S. que já existe, use a tela Vincular O.S.</>}
+                    : <>Na aprovação, o Par liga a O.S. que os títulos do centro de custo já mostram no OPP; se não houver, cria uma. Para ligar à mão, use a tela Vincular O.S.</>}
                 </p>
               </Field>
               <Field label="Empresa">

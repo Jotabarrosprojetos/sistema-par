@@ -24,6 +24,8 @@ const MAX_HORAS_TAREFA        = 16;    // horas — acima disso exige particiona
 const PRAZO_MAX_PLANEJAMENTO  = 7;     // dias — máximo para sair do status "A PLANEJAR"
 
 const { createAlert } = require('../services/alertService');
+const { idCentroDoPlano } = require('../utils/sugestaoOS');
+const { decidirOSNaAprovacao } = require('../utils/osNaAprovacao');
 
 // Pessoas por Setor — pra @mencionar no ClickUp quando um planejamento é
 // encaminhado/aprovado/rejeitado. Combinado com o nome aqui, o casamento com
@@ -845,16 +847,41 @@ async function handleAprovar(req, res, next, acaoForced) {
       if (!plan.Nr_OS_OPP) {
       try {
         const opp = require('../services/oppService');
-        const projeto = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
-        const osResult = await opp.criarOSDoPlano(plan, projeto);
-        const osId = osResult?.id_ordem || osResult?.id_os || osResult?.id || osResult?.codigo_os || '';
-        if (osId) {
-          // Salva o ID da O.S. no planejamento
-          await db.updateRowById('Planejamentos', 'ID', plan.ID, {
-            ...updated,
-            Nr_OS_OPP: String(osId),
-          });
-          console.log(`[Aprovação] O.S. OPP #${osId} criada para ${plan.Nome_Projeto}`);
+        // Antes de criar, olha o OPP: se o Financeiro já lançou a O.S. e os títulos no centro de custo do projeto, liga essa O.S.
+        // em vez de criar outra (Beto, 04/12/2026). Só lê o OPP quando o plano já tem centro de custo ligado.
+        let titulosOPP = [];
+        if (idCentroDoPlano(plan)) {
+          try {
+            titulosOPP = [];
+            for (let offset = 0; offset <= 5000; offset += 250) {
+              const r = await opp.oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
+              const lista = Array.isArray(r) ? r : (r?.data || []);
+              titulosOPP.push(...lista);
+              if (lista.length < 250) break;
+            }
+          } catch (errLeitura) {
+            console.error('[Aprovação] OPP indisponível para conferir a O.S. (não cria nem liga):', errLeitura.message);
+            titulosOPP = null;
+          }
+        }
+        const decisao = decidirOSNaAprovacao(plan, titulosOPP);
+        if (decisao.acao === 'ligar') {
+          await db.updateRowById('Planejamentos', 'ID', plan.ID, { ...updated, Nr_OS_OPP: String(decisao.os) });
+          console.log(`[Aprovação] O.S. OPP #${decisao.os} já existia nos títulos do centro de custo de ${plan.Nome_Projeto}: ligada, não criada.`);
+        } else if (decisao.acao === 'nao-criar') {
+          console.warn(`[Aprovação] O.S. não criada para ${plan.Nome_Projeto}: ${decisao.motivo}. O Financeiro liga na tela Vincular O.S.`);
+        } else {
+          const projeto = await db.findOne('Projetos_Contratos', (p) => p.ID_Projeto === plan.ID_Projeto);
+          const osResult = await opp.criarOSDoPlano(plan, projeto);
+          const osId = osResult?.id_ordem || osResult?.id_os || osResult?.id || osResult?.codigo_os || '';
+          if (osId) {
+            // Salva o ID da O.S. no planejamento
+            await db.updateRowById('Planejamentos', 'ID', plan.ID, {
+              ...updated,
+              Nr_OS_OPP: String(osId),
+            });
+            console.log(`[Aprovação] O.S. OPP #${osId} criada para ${plan.Nome_Projeto}`);
+          }
         }
       } catch (errOpp) {
         // Não bloqueia a aprovação se o OPP falhar — só registra

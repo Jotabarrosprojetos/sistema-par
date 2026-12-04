@@ -39,7 +39,11 @@ let centrosDoOpp = [];
 let oppForaDoAr = false;
 let chamadasAoOpp = 0;
 injetar('src/services/oppService.js', {
-  oppRequest: async () => { chamadasAoOpp += 1; if (oppForaDoAr) throw new Error('OPP fora do ar'); return centrosDoOpp; },
+  oppRequest: async (m, url) => {
+    // A aprovação também lê os títulos (contas a receber) para ligar a O.S. já existente; aqui só se conta a busca do centro de custo.
+    if (/contas-receber/.test(String(url))) { if (oppForaDoAr) throw new Error('OPP fora do ar'); return []; }
+    chamadasAoOpp += 1; if (oppForaDoAr) throw new Error('OPP fora do ar'); return centrosDoOpp;
+  },
   criarOSDoPlano: async () => ({}),
 });
 injetar('src/services/alertService.js', { createAlert: async (a) => { alertasCriados.push(a); }, checkAllAlerts: async () => {} });
