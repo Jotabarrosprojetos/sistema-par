@@ -16,6 +16,8 @@ export default function VincularOS() {
   const [modo, setModo]             = useState("os") // "os" | "cliente"
   const [projetos, setProjetos]     = useState([])
   const [osOpp, setOsOpp]           = useState([])
+  const [ocultas, setOcultas]       = useState(0)        // O.S. recebidas que o Financeiro aceitou tirar da lista (04/12/2026)
+  const [verOcultas, setVerOcultas]   = useState(false)
   const [loading, setLoading]       = useState(true)
   const [buscaProjeto, setBuscaProjeto] = useState("")
   const [buscaOS, setBuscaOS]       = useState("")
@@ -31,12 +33,13 @@ export default function VincularOS() {
   const [buscaCliente, setBuscaCliente]         = useState("")
   const [selecionadoCliente, setSelecionadoCliente] = useState(null) // idProjeto selecionado
 
-  async function carregar() {
+  async function carregar(mostrarOcultas = verOcultas) {
     setLoading(true)
     try {
-      const { data } = await api.get("/opp/os-para-vincular")
+      const { data } = await api.get("/opp/os-para-vincular", { params: mostrarOcultas ? { ocultas: 1 } : {} })
       setProjetos(data.projetos || [])
       setOsOpp(data.osOpp || [])
+      setOcultas(data.ocultas || 0)
     } catch {
       toast.error("Erro ao carregar dados")
     }
@@ -122,8 +125,8 @@ export default function VincularOS() {
       toast.success(nova.includes(osNum) ? `OS ${osNum} removida` : `OS ${osNum} adicionada!`)
       // Atualiza localmente sem recarregar tudo
       setProjetos(prev => prev.map(p => p.id === selecionado ? { ...p, nrOsOpp: nova.join(',') } : p))
-    } catch {
-      toast.error("Erro ao salvar")
+    } catch (e) {
+      toast.error(e?.response?.data?.error || "Erro ao salvar")
     }
     setSalvando(false)
   }
@@ -146,7 +149,7 @@ export default function VincularOS() {
   }
 
   async function autoVincularTudo() {
-    const sugestoes = projetos.filter(p => !p.nrOsOpp && p.sugestao)
+    const sugestoes = projetos.filter(p => !p.nrOsOpp && p.sugestao && !String(p.sugestao.os).includes(','))
     if (sugestoes.length === 0) return toast("Nenhuma sugestão automática disponível")
     if (!window.confirm(`Vincular automaticamente ${sugestoes.length} projeto(s) pela cadeia centro de custo e títulos do OPP (número 'OS - parcela')?\n\nSó entram projetos sem O.S. e com sugestão confirmada pelos títulos. Você pode corrigir depois.`)) return
     setSalvando(true)
@@ -154,6 +157,7 @@ export default function VincularOS() {
       const vinculos = sugestoes.map(p => ({ idPlanejamento: p.id, nrOsOpp: p.sugestao.os }))
       const { data } = await api.post("/opp/auto-vincular", { vinculos })
       toast.success(`${data.total} vínculo(s) aplicados!`)
+      if (data.recusados) toast.error(`${data.recusados} não aplicado(s): cada projeto fica com uma só O.S.`)
       await carregar()
     } catch {
       toast.error("Erro no auto-vínculo")
@@ -215,7 +219,7 @@ export default function VincularOS() {
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Vincular OPP</h1>
             <p style={{ margin: 0, fontSize: 13, color: sub }}>
               {modo === "os"
-                ? "Associe cada projeto PAR às OS do OPP (pode ser múltiplas OS por projeto)"
+                ? "Associe cada projeto PAR às OS do OPP (uma O.S. por projeto; casos antigos com várias ficam como estão)"
                 : "Associe cada projeto PAR ao cliente correspondente no OPP (1 cliente por projeto)"}
             </p>
           </div>
@@ -228,13 +232,13 @@ export default function VincularOS() {
                   <Check size={14} /> Corrigir medições
                 </button>
                 )}
-                {projetos.filter(p => !p.nrOsOpp && p.sugestao).length > 0 && (
+                {projetos.filter(p => !p.nrOsOpp && p.sugestao && !String(p.sugestao.os).includes(',')).length > 0 && (
                   <button className="press-feedback" onClick={autoVincularTudo} disabled={salvando}
                     style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "#5B4B8A", border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
-                    <Zap size={14} /> Auto-vincular ({projetos.filter(p => !p.nrOsOpp && p.sugestao).length})
+                    <Zap size={14} /> Auto-vincular ({projetos.filter(p => !p.nrOsOpp && p.sugestao && !String(p.sugestao.os).includes(',')).length})
                   </button>
                 )}
-                <button className="press-feedback" onClick={carregar} disabled={loading}
+                <button className="press-feedback" onClick={() => carregar()} disabled={loading}
                   style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: card, border: `1px solid ${brd}`, borderRadius: 8, color: txt, cursor: "pointer", fontSize: 13 }}>
                   <RefreshCw size={14} /> Atualizar
                 </button>
@@ -364,6 +368,14 @@ export default function VincularOS() {
               <div style={{ padding: "14px 16px", borderBottom: `1px solid ${brd}`, display: "flex", alignItems: "center", gap: 10 }}>
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Ordens de Serviço — OPP</h2>
                 <span style={{ marginLeft: "auto", fontSize: 12, color: sub }}>{osOpp.length} OS</span>
+                {(ocultas > 0 || verOcultas) && (
+                  <label style={{ fontSize: 12, color: sub, display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}
+                    title="O.S. 100% recebidas e sem título em aberto, que o Financeiro aceitou tirar da lista. Nada muda no OPP.">
+                    <input type="checkbox" checked={verOcultas}
+                      onChange={e => { setVerOcultas(e.target.checked); carregar(e.target.checked) }} />
+                    mostrar recebidas{ocultas > 0 ? ` (${ocultas})` : ""}
+                  </label>
+                )}
               </div>
               <div style={{ padding: "10px 12px", borderBottom: `1px solid ${brd}` }}>
                 <div style={{ position: "relative" }}>

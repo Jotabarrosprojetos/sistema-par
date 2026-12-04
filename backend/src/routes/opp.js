@@ -6,6 +6,7 @@ const { parseDinheiro } = require('../utils/dinheiro');
 const { resumoFinanceiro, alertasDoProjeto } = require('../utils/extratoResumo');
 const opp = require('../services/oppService');
 const { sugerirPorCentroDeCusto, DOC_OS } = require('../utils/sugestaoOS');
+const { listaDeOS, avaliarVinculo, OS_OCULTAS } = require('../utils/vinculoOS');
 
 const router = express.Router();
 
@@ -51,7 +52,12 @@ router.get('/os-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEI
       if (r.liquidado_rec === 'Sim') porOS[osNum].totalRecebido += v;
       else porOS[osNum].totalPendente += v;
     }
-    const osLista = Object.values(porOS).sort((a, b) => Number(b.os) - Number(a.os));
+    const todasAsOS = Object.values(porOS).sort((a, b) => Number(b.os) - Number(a.os));
+    // O.S. 100% recebidas que o Financeiro aceitou tirar da lista (04/12/2026). Some só da tela; a O.S. já ligada a um projeto fica.
+    const jaLigadas = new Set(planejamentos.filter(p => p.Status === 'Aprovado').flatMap(p => listaDeOS(p.Nr_OS_OPP)));
+    const mostrarOcultas = req.query.ocultas === '1';
+    const osLista = mostrarOcultas ? todasAsOS : todasAsOS.filter(o => !OS_OCULTAS.has(o.os) || jaLigadas.has(o.os));
+    const qtdOcultas = todasAsOS.length - osLista.length;
 
     // Sugestão só pela cadeia centro de custo -> títulos -> "OS - parcela". Sem palpite por nome ou valor.
     const cadeia = sugerirPorCentroDeCusto(planejamentos.filter(p => p.Status === 'Aprovado'), oppData);
@@ -81,7 +87,7 @@ router.get('/os-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEI
         };
       });
 
-    res.json({ projetos: aprovados, osOpp: osLista });
+    res.json({ projetos: aprovados, osOpp: osLista, ocultas: qtdOcultas, ocultasVisiveis: mostrarOcultas });
   } catch (err) { next(err); }
 });
 
@@ -97,6 +103,10 @@ router.post('/vincular-os', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA),
     const rows = await db.readSheet('Planejamentos');
     const plan = rows.find(p => p.ID === idPlanejamento);
     if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado' });
+
+    // Um centro de custo, uma O.S. (Beto, 04/12/2026): quem já tem várias só pode perder O.S., nunca ganhar.
+    const regra = avaliarVinculo(plan.Nr_OS_OPP, nrOsOpp);
+    if (!regra.ok) return res.status(409).json({ error: regra.erro, codigo: regra.codigo });
 
     await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: String(nrOsOpp || '') });
     res.json({ ok: true, idPlanejamento, nrOsOpp });
@@ -122,10 +132,13 @@ router.post('/auto-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEIRA
     for (const { idPlanejamento, nrOsOpp } of vinculos) {
       const plan = mapa[idPlanejamento]
       if (!plan) { resultados.push({ idPlanejamento, ok: false, erro: 'Não encontrado' }); continue }
+      // Um centro de custo, uma O.S.: sugestão com várias O.S. não se aplica em lote, o Financeiro escolhe a mão.
+      const regra = avaliarVinculo(plan.Nr_OS_OPP, nrOsOpp)
+      if (!regra.ok) { resultados.push({ idPlanejamento, ok: false, codigo: regra.codigo, erro: regra.erro }); continue }
       await db.updateRowById('Planejamentos', 'ID', idPlanejamento, { ...plan, Nr_OS_OPP: String(nrOsOpp || '') })
       resultados.push({ idPlanejamento, nrOsOpp, ok: true })
     }
-    res.json({ ok: true, total: resultados.length, resultados });
+    res.json({ ok: true, total: resultados.filter(r => r.ok).length, recusados: resultados.filter(r => !r.ok).length, resultados });
   } catch (err) { next(err); }
 });
 
