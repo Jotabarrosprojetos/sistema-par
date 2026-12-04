@@ -161,7 +161,7 @@ export default function VincularOS() {
   async function autoVincularTudo() {
     const sugestoes = projetos.filter(p => !p.nrOsOpp && p.sugestao)
     if (sugestoes.length === 0) return toast("Nenhuma sugestão automática disponível")
-    if (!window.confirm(`Vincular automaticamente ${sugestoes.length} projeto(s) com base no nome e valor do contrato?\n\nVocê pode revisar e corrigir depois.`)) return
+    if (!window.confirm(`Vincular automaticamente ${sugestoes.length} projeto(s) pela cadeia centro de custo e títulos do OPP (número 'OS - parcela')?\n\nSó entram projetos sem O.S. e com sugestão confirmada pelos títulos. Você pode corrigir depois.`)) return
     setSalvando(true)
     try {
       const vinculos = sugestoes.map(p => ({ idPlanejamento: p.id, nrOsOpp: p.sugestao.os }))
@@ -626,8 +626,17 @@ function ProjetoPAR({ p, selecionado, onClick, onDesvincular, osOpp, dark, brd, 
       )}
       {p.sugestao && osNums.length === 0 && (
         <div style={{ marginTop: 4, fontSize: 11, color: "#D97706" }}>
-          Sugestão: OS #{p.sugestao.os} — {p.sugestao.cliente}
+          Confirmada pelos títulos do centro de custo: OS {p.sugestao.os.split(',').join(', ')}{p.sugestao.cliente ? ` — ${p.sugestao.cliente}` : ''}
+          {p.sugestao.parcialmenteSemDocumento && ' (há títulos do centro sem número de O.S.)'}
         </div>
+      )}
+      {p.divergencia && (
+        <div style={{ marginTop: 4, fontSize: 11, color: "#A4262C" }}>
+          Conferir: os títulos do centro de custo apontam OS {p.divergencia.osDosTitulos}, mas o projeto está com {p.divergencia.registrada}
+        </div>
+      )}
+      {!p.sugestao && !p.nrOsOpp && p.semSugestao && (
+        <div style={{ marginTop: 4, fontSize: 11, color: sub }}>Sem sugestão: {p.semSugestao}</div>
       )}
     </div>
   )

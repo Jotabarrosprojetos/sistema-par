@@ -5,6 +5,7 @@ const { restricaoDeSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { resumoFinanceiro, alertasDoProjeto } = require('../utils/extratoResumo');
 const opp = require('../services/oppService');
+const { sugerirPorCentroDeCusto, DOC_OS } = require('../utils/sugestaoOS');
 
 const router = express.Router();
 
@@ -36,12 +37,15 @@ router.get('/os-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEI
       })(),
     ]);
 
+    // O.S. de cada título: primeiro o número do documento "OS - parcela" (padrão do Financeiro),
+    // e, se não houver, o texto das observações (títulos antigos).
     const osRegex = /(?:OS\s+nro?\.\s*|ordem de servi[cç]o\s*n[º°]?\s*)(\d+)/i;
     const porOS = {};
     for (const r of oppData) {
-      const match = (r.observacoes_rec || '').match(osRegex);
-      if (!match) continue;
-      const osNum = match[1];
+      const doc = String(r.n_documento_rec || '').match(DOC_OS);
+      const obs = (r.observacoes_rec || '').match(osRegex);
+      const osNum = doc ? String(Number(doc[1])) : (obs ? obs[1] : null);
+      if (!osNum) continue;
       if (!porOS[osNum]) porOS[osNum] = { os: osNum, cliente: r.nome_cliente || '', totalRecebido: 0, totalPendente: 0 };
       const v = parseFloat(r.valor_rec || 0);
       if (r.liquidado_rec === 'Sim') porOS[osNum].totalRecebido += v;
@@ -49,59 +53,33 @@ router.get('/os-para-vincular', authMiddleware, authorize(PERFIS.GESTAO_FINANCEI
     }
     const osLista = Object.values(porOS).sort((a, b) => Number(b.os) - Number(a.os));
 
-    // Normaliza string para comparação: sem acento, maiúsculo, só letras/números
-    const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
-      .replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-
-    const pBRlocal = v => {
-      return parseDinheiro(v);
-    }
-
-    // Tenta casar automaticamente projeto PAR com OS do OPP
-    // Critérios: nome do cliente (palavras em comum) + similaridade de valor total
-    function sugerirOS(parCliente, parNome, parValor) {
-      const cliNorm = norm(parCliente)
-      const val = pBRlocal(parValor)
-
-      let melhor = null, melhorScore = 0
-      for (const os of osLista) {
-        const osCliNorm = norm(os.cliente)
-        if (!osCliNorm || osCliNorm === 'TESTE') continue
-
-        let score = 0
-        // Palavras do cliente PAR presentes no cliente OPP
-        const palavrasPAR = cliNorm.split(' ').filter(w => w.length > 3)
-        const palavrasOPP = osCliNorm.split(' ').filter(w => w.length > 3)
-        for (const w of palavrasPAR) if (osCliNorm.includes(w)) score += 2
-        for (const w of palavrasOPP) if (cliNorm.includes(w)) score += 1
-        if (score < 2) continue
-
-        // Bônus por similaridade de valor (rec + pend vs valorContrato)
-        if (val > 0) {
-          const osTotal = os.totalRecebido + os.totalPendente
-          const diff = Math.abs(osTotal - val) / val
-          if (diff < 0.05) score += 10      // dentro de 5% — match quase certo
-          else if (diff < 0.15) score += 5  // dentro de 15%
-          else if (diff < 0.30) score += 2  // dentro de 30%
-        }
-
-        if (score > melhorScore) { melhorScore = score; melhor = os }
-      }
-      return melhorScore >= 2 ? { os: melhor.os, cliente: melhor.cliente, score: melhorScore } : null
-    }
+    // Sugestão só pela cadeia centro de custo -> títulos -> "OS - parcela". Sem palpite por nome ou valor.
+    const cadeia = sugerirPorCentroDeCusto(planejamentos.filter(p => p.Status === 'Aprovado'), oppData);
 
     const aprovados = planejamentos
       .filter(p => p.Status === 'Aprovado')
-      .map(p => ({
-        id: p.ID,
-        idProjeto: p.ID_Projeto,
-        nome: p.Nome_Projeto,
-        cliente: p.Cliente || '',
-        setor: p.Setor || '',
-        valorContrato: p.Valor_Contrato || '',
-        nrOsOpp: p.Nr_OS_OPP || '',
-        sugestao: p.Nr_OS_OPP ? null : sugerirOS(p.Cliente, p.Nome_Projeto, p.Valor_Contrato),
-      }));
+      .map(p => {
+        const c = cadeia[p.ID] || {};
+        const confirmada = c.os && !p.Nr_OS_OPP;
+        return {
+          id: p.ID,
+          idProjeto: p.ID_Projeto,
+          nome: p.Nome_Projeto,
+          cliente: p.Cliente || '',
+          setor: p.Setor || '',
+          valorContrato: p.Valor_Contrato || '',
+          nrOsOpp: p.Nr_OS_OPP || '',
+          sugestao: confirmada ? {
+            os: c.os.join(','), osLista: c.os, confirmada: true, origem: 'centro-de-custo',
+            cliente: (osLista.find(o => o.os === c.os[0]) || {}).cliente || '',
+            centroNome: c.centroNome, titulos: c.titulos,
+            valorRecebido: c.valorRecebido, valorPendente: c.valorPendente,
+            parcialmenteSemDocumento: c.parcialmenteSemDocumento,
+          } : null,
+          divergencia: c.os && p.Nr_OS_OPP && c.divergeDoRegistrado ? { osDosTitulos: c.os.join(','), registrada: p.Nr_OS_OPP, centroNome: c.centroNome } : null,
+          semSugestao: !c.os && !p.Nr_OS_OPP ? (c.semSugestao || '') : '',
+        };
+      });
 
     res.json({ projetos: aprovados, osOpp: osLista });
   } catch (err) { next(err); }
