@@ -31,8 +31,24 @@ test('nao sugere: sem centro, centro repetido, sem titulo, titulo sem numero de 
   for (const id of ['sem', 'r1', 'r2', 'vazio', 'sdoc']) { assert.ok(r[id].semSugestao, id); assert.strictEqual(r[id].os, undefined); }
 });
 
-test('documento fora do padrao "OS - parcela" nao conta (ex.: 458/2026)', () => {
+test('centro com algum titulo fora do padrao "OS - parcela" nao sugere (lista incompleta)', () => {
   const r = sugerirPorCentroDeCusto([{ ID: 'a', ID_Centro_Custo_OPP: '1' }], [t('1', '458/2026'), t('1', '12 - 1')]);
-  assert.deepStrictEqual(r.a.os, ['12']);
-  assert.strictEqual(r.a.parcialmenteSemDocumento, true);
+  assert.ok(r.a.semSugestao); assert.strictEqual(r.a.os, undefined);
+});
+
+test('centro com titulos de mais de um cliente nao sugere', () => {
+  const r = sugerirPorCentroDeCusto([{ ID: 'a', ID_Centro_Custo_OPP: '1' }], [t('1', '5 - 1', { nome_cliente: 'A' }), t('1', '9 - 1', { nome_cliente: 'B' })]);
+  assert.ok(r.a.semSugestao);
+});
+
+test('O.S. zero nao vale; titulo rateado entra pelo centro_custo[]', () => {
+  const zero = sugerirPorCentroDeCusto([{ ID: 'a', ID_Centro_Custo_OPP: '1' }], [t('1', '0 - 1')]);
+  assert.ok(zero.a.semSugestao);
+  const rat = sugerirPorCentroDeCusto([{ ID: 'a', ID_Centro_Custo_OPP: '1' }], [t('1', '43 - 1'), t('0', '62 - 1', { centro_custo: [{ id_centro_custos: '1' }, { id_centro_custos: '2' }] })]);
+  assert.deepStrictEqual(rat.a.os, ['43', '62']);
+});
+
+test('Nr_OS_OPP com texto nao gera divergencia falsa', () => {
+  const r = sugerirPorCentroDeCusto([{ ID: 'a', ID_Centro_Custo_OPP: '1', Nr_OS_OPP: 'OS 43' }], [t('1', '43 - 1')]);
+  assert.strictEqual(r.a.divergeDoRegistrado, false);
 });

@@ -24,9 +24,13 @@ function listaDeOS(texto) {
 function sugerirPorCentroDeCusto(planejamentos, titulos) {
   const porCentro = {};
   for (const t of titulos || []) {
-    const c = String(t.id_centro_custos == null ? '' : t.id_centro_custos).trim();
-    if (!c) continue;
-    (porCentro[c] = porCentro[c] || []).push(t);
+    // Titulo rateado traz o centro real em centro_custo[] (o cabecalho vem zerado).
+    const ids = new Set([String(t.id_centro_custos == null ? '' : t.id_centro_custos).trim()]);
+    if (Array.isArray(t.centro_custo)) for (const f of t.centro_custo) ids.add(String(f.id_centro_custos == null ? '' : f.id_centro_custos).trim());
+    for (const c of ids) {
+      if (!c || c === '0') continue;
+      (porCentro[c] = porCentro[c] || []).push(t);
+    }
   }
   const usoDoCentro = {};
   for (const p of planejamentos) {
@@ -40,17 +44,20 @@ function sugerirPorCentroDeCusto(planejamentos, titulos) {
     if (usoDoCentro[c] > 1) { saida[p.ID] = { semSugestao: 'Centro de custo repetido em mais de um projeto do Par' }; continue; }
     const doCentro = porCentro[c] || [];
     if (doCentro.length === 0) { saida[p.ID] = { semSugestao: 'Nenhum título no OPP neste centro de custo' }; continue; }
+    const clientes = new Set(doCentro.map(t => String(t.nome_cliente || '').trim().toUpperCase()).filter(Boolean));
+    if (clientes.size > 1) { saida[p.ID] = { semSugestao: 'Títulos do centro de custo são de mais de um cliente' }; continue; }
     const conjunto = new Set();
     let comDoc = 0, rec = 0, pend = 0;
     for (const t of doCentro) {
       const v = parseFloat(t.valor_rec || 0) || 0;
       if (t.liquidado_rec === 'Sim') rec += v; else pend += v;
       const m = String(t.n_documento_rec || '').match(DOC_OS);
-      if (m) { conjunto.add(String(Number(m[1]))); comDoc++; }
+      if (m && Number(m[1]) > 0) { conjunto.add(String(Number(m[1]))); comDoc++; }
     }
     if (conjunto.size === 0) { saida[p.ID] = { semSugestao: 'Títulos do centro sem número "OS - parcela"' }; continue; }
+    if (comDoc < doCentro.length) { saida[p.ID] = { semSugestao: 'Alguns títulos do centro de custo estão sem o número "OS - parcela"' }; continue; }
     const os = [...conjunto].sort((a, b) => Number(a) - Number(b));
-    const registradas = listaDeOS(p.Nr_OS_OPP).map(x => String(Number(x)));
+    const registradas = listaDeOS(p.Nr_OS_OPP).filter(x => /^\d+$/.test(x)).map(x => String(Number(x)));
     const diverge = registradas.length > 0 && (registradas.length !== os.length || registradas.some(x => !os.includes(x)));
     saida[p.ID] = {
       os, titulos: doCentro.length, titulosComDocumento: comDoc, centro: c,
