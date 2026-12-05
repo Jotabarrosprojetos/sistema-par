@@ -228,8 +228,14 @@ function daysUntilDue(task) {
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
 }
 
+// Tarefa em backlog ainda não começou (etapa futura, placeholder de fluxo): não exige responsável.
+// Decisão do Beto em 05/12/2026. Ao sair do backlog sem responsável, o alerta nasce na próxima sincronização.
+function emBacklog(task) {
+  return (task.status?.status || '').trim().toLowerCase() === 'backlog';
+}
+
 function hasNoAssignee(task) {
-  return !isClosed(task) && (!task.assignees || task.assignees.length === 0);
+  return !isClosed(task) && !emBacklog(task) && (!task.assignees || task.assignees.length === 0);
 }
 
 // ── Detecta setor pelo prefixo do nome da lista (PROJETOS 2025) ──────────────
@@ -1677,7 +1683,7 @@ async function processWebhookEvent(event) {
 
     if (eventType === 'taskAssigneeUpdated') {
       // Se ficou sem responsável, gera alerta
-      if (!task.assignees || task.assignees.length === 0) {
+      if (!emBacklog(task) && (!task.assignees || task.assignees.length === 0)) {
         const msg = `Tarefa sem responsável: "${task.name}" (${project.Nome})`;
         await db.insertRow('Alertas', {
           ID: uuidv4(),
@@ -1920,4 +1926,6 @@ module.exports = {
   encontrarClickUpIdPorNome,
   getTeamMembers,
   extrairTaskId,
+  hasNoAssignee,
+  emBacklog,
 };
