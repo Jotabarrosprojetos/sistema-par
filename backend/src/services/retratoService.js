@@ -3,6 +3,7 @@
 // Nunca derruba a sincronização: quem chama trata o erro. Repetir no mesmo dia não regrava nada.
 const { dataFortaleza } = require('../utils/relatorioSemanal');
 const { montarRetrato } = require('../utils/retratoDiario');
+const { reconstruirPassado } = require('../utils/retratoPassado');
 
 const DOIS_DIAS_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -29,4 +30,25 @@ async function gravarRetratoDiario({ db, tarefasAbertas = {}, completa = true, a
   return { gravado: true, data: hoje, marcos: marcoRows.length, linhas: diaRows.length };
 }
 
-module.exports = { gravarRetratoDiario };
+const MARCA_RECONSTRUCAO = 'RECONSTRUCAO';
+
+/**
+ * Uma vez só: reconstrói as segundas-feiras passadas das Aprovações e Medições a partir das tarefas lidas na sincronização
+ * (inclusive as fechadas). Marcada como "reconstruido"; não sobrescreve foto verdadeira. Só roda com a sincronização completa.
+ */
+async function gravarReconstrucao({ db, tarefas, projetos = null, completa = true, agora = new Date(), semanas = 12 }) {
+  const controle = await db.readSheet('Retrato_Controle');
+  if (controle.some((c) => c.Data === MARCA_RECONSTRUCAO)) return { gravado: false, motivo: 'ja_existe' };
+  if (!completa) return { gravado: false, motivo: 'sincronizacao_incompleta' };
+  if (!tarefas || !tarefas.length) return { gravado: false, motivo: 'sem_tarefas' };
+  const hoje = dataFortaleza(agora.getTime());
+  const lista = projetos || await db.readSheet('Projetos_Contratos');
+  const datasComFotoReal = new Set(controle.map((c) => c.Data));
+  const { marcoRows, diaRows, datas } = reconstruirPassado({ hoje, semanas, tarefas, projetos: lista, datasComFotoReal });
+  if (marcoRows.length) await db.insertManyRows('Retrato_Marco', marcoRows);
+  if (diaRows.length) await db.insertManyRows('Retrato_Dia', diaRows);
+  await db.insertRow('Retrato_Controle', { Data: MARCA_RECONSTRUCAO, Gerado_Em: agora.toISOString(), Marcos: String(marcoRows.length), Linhas: String(diaRows.length) });
+  return { gravado: true, datas, marcos: marcoRows.length, linhas: diaRows.length };
+}
+
+module.exports = { gravarRetratoDiario, gravarReconstrucao, MARCA_RECONSTRUCAO };

@@ -1034,6 +1034,7 @@ async function _doSync(opts = {}) {
 
   const tarefasAbertas = {}; // por projeto, para o retrato diário (denominador do cadastro)
   let listasComFalha = 0;
+  const tarefasHistorico = []; // Aprovação e Medição (abertas e fechadas) para reconstruir o passado uma vez
   for (const item of listasAtivas) {
     try {
       const tasks = await getTasks(item.id);
@@ -1051,6 +1052,7 @@ async function _doSync(opts = {}) {
         await syncProjectStatuses(mapped, [projeto], [item]);
         await gerarAlertasProjeto(mapped, projeto, { planejamentos: planejamentosParaAlertas, alertasAtual: alertasParaSync, marcosAtual: marcosParaSync });
         const abertas = mapped.filter((t) => !isClosed(t));
+        tarefasHistorico.push(...require('../utils/retratoPassado').extrairHistorico(mapped, projeto, { estaFechada: isClosed, emBacklog: isBacklog }));
         tarefasAbertas[projeto.ID_Projeto] = { abertas: abertas.length, semBacklog: abertas.filter((t) => !isBacklog(t)).length };
       }
       // Guarda so uma versao ENXUTA de cada task pro resto do sync (OS Interna,
@@ -1081,6 +1083,8 @@ async function _doSync(opts = {}) {
     const r = await require('./retratoService').gravarRetratoDiario({ db, tarefasAbertas, completa: listasComFalha === 0 });
     if (r.gravado) console.log(`[Retrato] ${r.data}: ${r.marcos} tarefas e ${r.linhas} medidas gravadas.`);
     else if (r.motivo !== 'ja_existe') console.warn(`[Retrato] ${r.data}: não gravado (${r.motivo}).`);
+    const p = await require('./retratoService').gravarReconstrucao({ db, tarefas: tarefasHistorico, completa: listasComFalha === 0 });
+    if (p.gravado) console.log(`[Retrato] Passado reconstruído (${p.datas.join(', ')}): ${p.marcos} tarefas e ${p.linhas} medidas.`);
   } catch (err) {
     console.error('[Retrato] Falha ao gravar o retrato diário:', err.message);
   }
