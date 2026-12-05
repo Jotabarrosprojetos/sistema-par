@@ -16,9 +16,10 @@ const tabelas = {
     { ID_Projeto: 'p3', Nome: 'ARQ velho', Cliente: 'C3', Setor: 'Arquitetura', Status: 'Concluído' },
   ],
   Tarefas_Marco: [
-    { ID: 't1', ID_Projeto: 'p1', Tipo: 'Aprovação', Nome: 'A1', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
-    { ID: 't2', ID_Projeto: 'p2', Tipo: 'Aprovação', Nome: 'A2', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
-    { ID: 't3', ID_Projeto: 'p3', Tipo: 'Medição', Nome: 'M3', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
+    { ID: 't1', ID_Projeto: 'p1', Tipo: 'Aprovação', Nome: 'A1', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
+    { ID: 't2', ID_Projeto: 'p2', Tipo: 'Aprovação', Nome: 'A2', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
+    { ID: 't3', ID_Projeto: 'p3', Tipo: 'Medição', Nome: 'M3', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
+    { ID: 't4', ID_Projeto: 'p1', Tipo: 'Medição', Nome: 'M4 velha', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date(Date.now() - 5 * 86400000).toISOString() },
   ],
   Planejamentos: [], Alertas: [],
 };
@@ -62,4 +63,23 @@ test('Diretoria vê todos os setores e pode filtrar por setor', async () => {
 
 test('Admin de TI não tem o relatório', async () => {
   assert.equal((await ler('Admin', 'ti@x')).status, 403);
+});
+
+test('marco que a sincronização não renova há mais de 2 dias não aparece (atraso fantasma)', async () => {
+  const r = await ler('Diretoria', 'd@x');
+  const nomes = JSON.stringify(r.corpo);
+  assert.ok(!nomes.includes('M4 velha'));
+  assert.ok(r.corpo.sincronizadoEm, 'devolve a data da última sincronização');
+});
+
+test('PO de Arquitetura pedindo ?setor=Saneamento não ganha acesso: continua sem ver o outro setor', async () => {
+  const r = await ler('PO', 'arquitetura@jbarrosprojetos.com.br', '?setor=Saneamento');
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.aprovacoes.length, 0);
+});
+
+test('Financeiro lê o relatório e vê todos os setores', async () => {
+  const r = await ler('Financeiro', 'f@x');
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.aprovacoes.length, 2);
 });

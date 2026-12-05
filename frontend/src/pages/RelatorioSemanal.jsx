@@ -98,7 +98,7 @@ export default function RelatorioSemanal() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
         <div style={{ flex: 1 }}>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: t.texto }}>Relatório da semana</h1>
-          <div style={{ fontSize: 12, color: t.cinza }}>Referência: {dataBR(rel.referencia)}. As tarefas vêm da última sincronização com o ClickUp.</div>
+          <div style={{ fontSize: 12, color: t.cinza }}>Referência: {dataBR(rel.referencia)}. As tarefas vêm da última sincronização com o ClickUp{rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''}.</div>
         </div>
         {setores.length > 1 && (
           <select value={setor} onChange={(e) => setSetor(e.target.value)} style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid ${t.borda}`, background: t.card, color: t.texto }}>
@@ -108,6 +108,12 @@ export default function RelatorioSemanal() {
         )}
         <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
       </div>
+
+      {(!rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000) && (
+        <div style={{ background: COR.ambarFundo, color: COR.ambar, border: `1px solid ${COR.ambar}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>
+          As tarefas de Aprovação e Medição ainda não foram sincronizadas do ClickUp (ou a última sincronização foi há mais de 2 dias). Estas duas seções podem aparecer vazias sem que esteja tudo em dia.
+        </div>
+      )}
 
       <Secao titulo={`Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer."
         acoes={<ExportarPar titulo="Aprovações em atraso ou a vencer" nomeArquivo="Aprovacoes_semana" linhas={aprov} colunas={COLUNAS_MARCO} opcoesAgrupar={opcoes} descricaoFiltro={`Referência ${dataBR(rel.referencia)}`} />}>

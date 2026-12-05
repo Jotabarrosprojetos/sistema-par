@@ -56,10 +56,12 @@ function agruparMarcos(marcos, projetoPorId, hoje, tipo) {
 }
 
 /** Alerta ativo que alguém limpou e que continua: semanas = a partir da 1ª limpeza (1ª semana = até 6 dias). */
-function persistentes(alertas, projetoPorId, hoje) {
+function persistentes(alertas, projetoPorId, hoje, perfil) {
   const saida = [];
   for (const a of alertas) {
     if (String(a.Status || '').toLowerCase() !== 'ativo' || !a.Visto_Registro) continue;
+    // Mesma regra da central: só o que é destinado ao perfil de quem lê (a Diretoria vê todos).
+    if (perfil && perfil !== 'Diretoria' && !(a.Setor_Destino || '').split(',').some((s) => s.trim() === perfil || s.trim() === 'Todos')) continue;
     let reg = [];
     try { reg = JSON.parse(a.Visto_Registro) || []; } catch { reg = []; }
     const primeiro = reg.map((r) => r.em).filter(Boolean).sort()[0];
@@ -96,15 +98,15 @@ function planejamentos(plans, projetoPorId) {
 }
 
 /** `projetos` já filtrados pelo que o usuário pode ver. */
-function montarRelatorio({ hoje, projetos, marcos, planejamentos: plans, alertas }) {
+function montarRelatorio({ hoje, projetos, marcos, planejamentos: plans, alertas, perfil, sincronizadoEm = null }) {
   const projetoPorId = new Map(projetos.map((p) => [p.ID_Projeto, p]));
   const visiveis = (lista) => lista.filter((x) => projetoPorId.has(x.ID_Projeto));
   return {
-    geradoEm: new Date().toISOString(), referencia: hoje, janelaDias: JANELA_DIAS,
+    geradoEm: new Date().toISOString(), referencia: hoje, janelaDias: JANELA_DIAS, sincronizadoEm,
     aprovacoes: agruparMarcos(visiveis(marcos), projetoPorId, hoje, 'Aprovação'),
     medicoes: agruparMarcos(visiveis(marcos), projetoPorId, hoje, 'Medição'),
     planejamentos: planejamentos(plans, projetoPorId),
-    persistentes: persistentes(visiveis(alertas), projetoPorId, hoje),
+    persistentes: persistentes(visiveis(alertas), projetoPorId, hoje, perfil),
     cadastro: cadastro(alertas, projetoPorId),
   };
 }

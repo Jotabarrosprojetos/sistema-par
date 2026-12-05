@@ -83,3 +83,14 @@ test('cadastro: conta só higiene de cadastro ativa por projeto; planejamentos p
   assert.equal(rel.planejamentos.pendentes.length, 1);
   assert.equal(rel.planejamentos.rejeitados.length, 1);
 });
+
+test('persistentes: perfil que não é Diretoria só vê o que é destinado a ele', () => {
+  const reg = JSON.stringify([{ id: 'u1', nome: 'X', em: '2026-11-10T12:00:00Z' }]);
+  const alertas = [
+    { ID_Projeto: 'p1', Status: 'ativo', Tipo_Alerta: 'SEM_FASE', Mensagem: 'doPO', Setor_Destino: 'PO', Visto_Registro: reg },
+    { ID_Projeto: 'p1', Status: 'ativo', Tipo_Alerta: 'PRAZO_ALTERADO', Mensagem: 'doFinanceiro', Setor_Destino: 'Financeiro', Visto_Registro: reg },
+  ];
+  const como = (perfil) => R.montarRelatorio({ hoje: HOJE, projetos, marcos: [], planejamentos: [], alertas, perfil }).persistentes.map((p) => p.mensagem);
+  assert.deepEqual(como('PO'), ['doPO']);
+  assert.deepEqual(como('Diretoria').sort(), ['doFinanceiro', 'doPO']);
+});

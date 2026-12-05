@@ -23,7 +23,11 @@ router.get('/', async (req, res, next) => {
     if (req.query.setor) projetos = projetos.filter((p) => normaliza(p.Setor) === normaliza(req.query.setor));
     // Projeto concluído ou arquivado não entra (mesma regra do filtro de 03/12).
     projetos = projetos.filter((p) => !/conclu|arquiv/i.test(p.Status || ''));
-    res.json(montarRelatorio({ hoje: dataFortaleza(Date.now()), projetos, marcos, planejamentos: plans, alertas }));
+    // Marco que a sincronização não renova há mais de 2 dias (lista que saiu da sincronização) não vale: evita atraso fantasma.
+    const limite = new Date(Date.now() - 2 * 86400000).toISOString();
+    const sincronizadoEm = marcos.reduce((m, r) => (r.Atualizado_Em && r.Atualizado_Em > m ? r.Atualizado_Em : m), '') || null;
+    const marcosValidos = marcos.filter((r) => r.Atualizado_Em && r.Atualizado_Em >= limite);
+    res.json(montarRelatorio({ hoje: dataFortaleza(Date.now()), projetos, marcos: marcosValidos, planejamentos: plans, alertas, perfil: perfilCadastroDe(req.user), sincronizadoEm }));
   } catch (err) {
     next(err);
   }
