@@ -206,8 +206,10 @@ test('mudar a marca de aprovador de alguém avisa a Diretoria na central de aler
   assert.match(alertasCriados[0].mensagem, /desligou/);
 });
 
-test('Limpar e Reprocessar os alertas: só a Diretoria (o Admin de TI apagaria o aviso da excepcional antes do outro diretor ler)', async () => {
-  assert.equal((await chamar('ti', 'POST', '/api/alertas/limpar')).status, 403);
-  assert.equal((await chamar('roberta', 'POST', '/api/alertas/limpar')).status, 403);
+// Desde 05/12/2026 o "limpar" é por pessoa: tira só da lista de quem pediu e não apaga nem resolve nada,
+// então o Admin de TI ou o Financeiro limparem a própria lista não escondem o aviso da excepcional do outro diretor.
+test('Limpar tudo da minha lista: qualquer perfil pode, porque só mexe na lista de quem pediu', async () => {
+  assert.equal((await chamar('ti', 'POST', '/api/alertas/limpar')).status, 200);
+  assert.equal((await chamar('roberta', 'POST', '/api/alertas/limpar')).status, 200);
   assert.equal((await chamar('beto', 'POST', '/api/alertas/limpar')).status, 200);
 });

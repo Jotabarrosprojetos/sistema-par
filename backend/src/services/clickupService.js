@@ -652,7 +652,13 @@ async function gerarAlertasProjeto(tasks, projeto, ctx = {}) {
     await db.deleteRowById('Alertas', 'ID', a.ID);
   }
 
-  const desiredNormalized = [...desired.values()].map(a => ({ ...a, Status: 'ativo' }));
+  // O que as pessoas já limparam (Visto_Por, Visto_Registro) passa para o alerta recriado com o mesmo ID,
+  // para o alerta limpado não voltar a cada sincronização (decisão do Beto, 05/12/2026).
+  const limpadosAntes = new Map(existentes.filter(a => a.Visto_Por).map(a => [a.ID, a]));
+  const desiredNormalized = [...desired.values()].map(a => {
+    const antes = limpadosAntes.get(a.ID);
+    return { ...a, Status: 'ativo', ...(antes ? { Visto_Por: antes.Visto_Por, Visto_Registro: antes.Visto_Registro || '' } : {}) };
+  });
   if (desiredNormalized.length > 0) {
     await db.insertManyRows('Alertas', desiredNormalized);
   }

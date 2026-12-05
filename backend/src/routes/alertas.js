@@ -1,10 +1,24 @@
 const express = require('express');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
-const { checkAllAlerts } = require('../services/alertService');
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis } = require('../utils/setorDoPO');
 const { naCentral } = require('../utils/alertasCentral');
+const { registrarAuditoria } = require('../middleware/audit');
+
+// Limpar = visto = a pessoa viu e marcou; some só para ela (decisão do Beto, 05/12/2026).
+const limpadoPor = (alerta, userId) => (alerta.Visto_Por ? String(alerta.Visto_Por).split(',') : []).includes(userId);
+
+async function limparParaUsuario(alerta, user) {
+  if (limpadoPor(alerta, user.id)) return false;
+  const ids = alerta.Visto_Por ? String(alerta.Visto_Por).split(',').filter(Boolean) : [];
+  ids.push(user.id);
+  let registro = [];
+  try { registro = alerta.Visto_Registro ? JSON.parse(alerta.Visto_Registro) : []; } catch { registro = []; }
+  registro.push({ id: user.id, nome: user.nome || '', email: user.email || '', em: new Date().toISOString() });
+  await db.updateRowById('Alertas', 'ID', alerta.ID, { ...alerta, Visto_Por: ids.join(','), Visto_Registro: JSON.stringify(registro) });
+  return true;
+}
 
 
 const router = express.Router();
@@ -31,6 +45,7 @@ router.get('/', async (req, res, next) => {
     }
 
     if (!incluirTodos) alertas = alertas.filter(naCentral);
+    if (req.query.limpados !== '1') alertas = alertas.filter((a) => !limpadoPor(a, req.user.id));
     if (status) alertas = alertas.filter((a) => a.Status?.toLowerCase() === status.toLowerCase());
     else alertas = alertas.filter((a) => a.Status?.toLowerCase() === 'ativo');
     if (nivel) alertas = alertas.filter((a) => a.Nivel === nivel);
@@ -52,38 +67,22 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// PUT /api/alertas/:id/visto — marca alerta como visto
-router.put('/:id/visto', async (req, res, next) => {
+// PUT /api/alertas/:id/limpar — a pessoa viu e limpou: some só para ela e fica registrado quem e quando.
+// /visto e /resolver continuam respondendo (telas antigas em cache) e fazem o mesmo.
+async function limparUm(req, res, next) {
   try {
     const alerta = await db.findOne('Alertas', (a) => a.ID === req.params.id);
     if (!alerta) return res.status(404).json({ error: 'Alerta não encontrado.' });
-
-    const vistosPor = alerta.Visto_Por ? alerta.Visto_Por.split(',') : [];
-    if (!vistosPor.includes(req.user.id)) vistosPor.push(req.user.id);
-
-    await db.updateRowById('Alertas', 'ID', req.params.id, {
-      ...alerta,
-      Visto_Por: vistosPor.join(','),
-    });
-
-    res.json({ message: 'Alerta marcado como visto.' });
+    const novo = await limparParaUsuario(alerta, req.user);
+    if (novo) await registrarAuditoria({ tabela: 'Alertas', acao: 'LIMPAR', idRegistro: alerta.ID, nomeRegistro: alerta.Tipo_Alerta, dadosDepois: { projeto: alerta.ID_Projeto, mensagem: alerta.Mensagem }, usuario: req.user });
+    res.json({ message: 'Alerta limpado.' });
   } catch (err) {
     next(err);
   }
-});
-
-// PUT /api/alertas/:id/resolver — resolve alerta manualmente (ignorado = não recria automaticamente)
-router.put('/:id/resolver', async (req, res, next) => {
-  try {
-    const alerta = await db.findOne('Alertas', (a) => a.ID === req.params.id);
-    if (!alerta) return res.status(404).json({ error: 'Alerta não encontrado.' });
-
-    await db.updateRowById('Alertas', 'ID', req.params.id, { ...alerta, Status: 'ignorado' });
-    res.json({ message: 'Alerta resolvido.' });
-  } catch (err) {
-    next(err);
-  }
-});
+}
+router.put('/:id/limpar', limparUm);
+router.put('/:id/visto', limparUm);
+router.put('/:id/resolver', limparUm);
 
 // GET /api/alertas/count — contagem de alertas não vistos por perfil
 router.get('/count', async (req, res, next) => {
@@ -95,6 +94,7 @@ router.get('/count', async (req, res, next) => {
     const relevantes = alertas.filter((a) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
       if (req.query.todos !== '1' && !naCentral(a)) return false;
+      if (limpadoPor(a, req.user.id)) return false;
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
       if (perfil === 'Diretoria') return true;
       const setores = a.Setor_Destino?.split(',') || [];
@@ -112,23 +112,25 @@ router.get('/count', async (req, res, next) => {
   }
 });
 
-// POST /api/alertas/limpar — resolve todos ativos em lote e reprocessa (Admin only)
+// POST /api/alertas/limpar — limpa para quem pediu tudo o que a central mostra a ele. Não resolve o problema,
+// não apaga nada e não reprocessa: cada pessoa limpa só a própria lista.
 router.post('/limpar', async (req, res, next) => {
   try {
-    if (perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Apenas a Diretoria pode executar a limpeza.' });
-
-    // 1 leitura + 1 escrita em lote para todos os alertas ativos (normaliza case)
-    const resolvidos = await db.updateManyRowsWhere(
-      'Alertas',
-      a => a.Status === 'ativo' || a.Status === 'Ativo',
-      { Status: 'Resolvido' }
-    );
-
-    // Reprocessa para criar apenas alertas válidos agora
-    await checkAllAlerts();
-
-    const novos = await db.findRows('Alertas', a => a.Status === 'ativo');
-    res.json({ resolvidos, novosAlertas: novos.length });
+    const perfil = perfilCadastroDe(req.user);
+    const projects = await db.readSheet('Projetos_Contratos');
+    const idsVis = idsProjetosVisiveis(req.user, projects);
+    const todos = await db.readSheet('Alertas');
+    const meus = todos.filter((a) => {
+      if (a.Status?.toLowerCase() !== 'ativo') return false;
+      if (!naCentral(a) || limpadoPor(a, req.user.id)) return false;
+      if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
+      if (perfil === 'Diretoria') return true;
+      return (a.Setor_Destino?.split(',') || []).some((s) => s.trim() === perfil || s.trim() === 'Todos');
+    }).slice(0, 2000);
+    let limpados = 0;
+    for (const a of meus) { if (await limparParaUsuario(a, req.user)) limpados++; }
+    if (limpados) await registrarAuditoria({ tabela: 'Alertas', acao: 'LIMPAR_TUDO', nomeRegistro: `${limpados} alertas`, usuario: req.user });
+    res.json({ limpados });
   } catch (err) {
     next(err);
   }

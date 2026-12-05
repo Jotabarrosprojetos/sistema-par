@@ -67,13 +67,13 @@ export function AlertProvider({ children }) {
   }, [fetchAlerts])
 
   async function markAsSeen(id) {
-    await api.put(`/alertas/${id}/visto`)
-    setAlerts((prev) => prev.map((a) => a.ID === id ? { ...a, visto: true } : a))
+    await api.put(`/alertas/${id}/limpar`)
+    setAlerts((prev) => prev.filter((a) => a.ID !== id))
     setUnreadCount((c) => Math.max(0, c - 1))
   }
 
   async function resolveAlert(id) {
-    await api.put(`/alertas/${id}/resolver`)
+    await api.put(`/alertas/${id}/limpar`)
     setAlerts((prev) => prev.filter((a) => a.ID !== id))
     setUnreadCount((c) => Math.max(0, c - 1))
   }

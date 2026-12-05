@@ -79,11 +79,11 @@ export default function Alertas() {
   )].sort()
 
   async function handleLimpar() {
-    if (!window.confirm(`Isso vai resolver todos os ${alerts.length} alertas ativos e reprocessar apenas os válidos agora. Continuar?`)) return
+    if (!window.confirm(`Isso tira da SUA lista os ${alerts.length} alertas que aparecem agora. Não resolve o problema nem muda a lista dos outros usuários; fica registrado que você viu. Continuar?`)) return
     setLimpando(true)
     try {
       const res = await api.post('/alertas/limpar')
-      toast.success(`${res.data.resolvidos} alertas resolvidos. ${res.data.novosAlertas} alertas válidos encontrados.`)
+      toast.success(`${res.data.limpados} alertas limpados da sua lista.`)
       refreshAlerts()
     } catch {
       toast.error('Erro ao limpar alertas')
@@ -146,7 +146,7 @@ export default function Alertas() {
             <h1 className="text-2xl font-black text-slate-900 tracking-widest uppercase">Central de Alertas</h1>
           </div>
           <p className="text-sm text-slate-500 max-w-2xl">
-            Alertas gerados automaticamente pelo ClickUp e pelas regras PAR. Corrigindo a causa, o alerta some sozinho — "Ignorar 30d" só o esconde temporariamente, sem confirmar que foi corrigido.
+            Alertas gerados automaticamente pelo ClickUp e pelas regras PAR. Corrigindo a causa, o alerta some sozinho. "Limpar" tira da sua lista e registra que você viu; não resolve o problema, e o que continuar vai para o relatório semanal.
           </p>
         </div>
 
@@ -163,13 +163,13 @@ export default function Alertas() {
             <span className="w-2 h-2 rounded-full bg-blue-500" />
             <span className="text-sm font-bold text-blue-700">{infoCount} Info</span>
           </div>
-          {(user?.perfilCadastro || user?.perfil) === 'Diretoria' && alerts.length > 0 && (
+          {alerts.length > 0 && (
             <button className="press-feedback" onClick={handleLimpar} disabled={limpando}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all"
               style={{ background: limpando ? '#F1F5F9' : '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', cursor: limpando ? 'not-allowed' : 'pointer' }}
             >
               {limpando ? <ArrowPathIcon className="w-4 h-4 animate-spin" /> : <TrashIcon className="w-4 h-4" />}
-              {limpando ? 'Limpando...' : 'Limpar e Reprocessar'}
+              {limpando ? 'Limpando...' : 'Limpar tudo da minha lista'}
             </button>
           )}
         </div>
@@ -327,10 +327,10 @@ export default function Alertas() {
                             </button>
                           )}
                           <button className="press-feedback" onClick={() => resolveAlert(alerta.ID)}
-                            title="Esconde esse alerta por 30 dias. Não confirma que o problema foi corrigido — se a causa continuar valendo, o alerta volta sozinho depois desse prazo. Alertas com causa realmente corrigida já somem sozinhos, sem precisar disso."
+                            title="Tira o alerta da sua lista e registra que você viu. Não resolve o problema e não muda a lista dos outros. O alerta não volta; se o problema continuar, ele aparece no relatório semanal."
                             style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
                             <BellSlashIcon className="w-4 h-4" />
-                            Ignorar 30d
+                            Limpar
                           </button>
                         </div>
                       </div>

@@ -138,6 +138,7 @@ async function ensureSheetsExist() {
     // texto) — sem isso não dá pra casar com confiança as O.S./receitas do
     // OPP com o projeto certo.
     `ALTER TABLE "Projetos_Contratos" ADD COLUMN IF NOT EXISTS "ID_OPP_Cliente" TEXT`,
+    `ALTER TABLE "Alertas" ADD COLUMN IF NOT EXISTS "Visto_Registro" TEXT`,
     // ── Índices úteis ────────────────────────────────────────────────────────
     `CREATE INDEX IF NOT EXISTS "idx_plan_projeto" ON "Planejamentos" ("ID_Projeto")`,
     `CREATE INDEX IF NOT EXISTS "idx_med_projeto" ON "Medicoes" ("ID_Projeto")`,
