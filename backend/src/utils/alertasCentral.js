@@ -21,3 +21,16 @@ function naCentral(alerta) {
 }
 
 module.exports = { HIGIENE_DE_CADASTRO, INFORMATIVOS, FORA_DA_CENTRAL, naCentral };
+
+// Ao recriar os alertas do ClickUp (apagar e reinserir por projeto), o que as pessoas já limparam passa para o
+// alerta de mesmo ID. Todas as linhas levam as duas colunas (vazias se ninguém limpou): o insert em lote monta as
+// colunas pela primeira linha, e uma linha sem a chave perderia o registro de quem limpou e quando.
+function preservarLimpados(desejados, existentes) {
+  const antes = new Map((existentes || []).filter((a) => a.Visto_Por).map((a) => [a.ID, a]));
+  return desejados.map((a) => {
+    const ant = antes.get(a.ID);
+    return { ...a, Status: 'ativo', Visto_Por: ant ? ant.Visto_Por : '', Visto_Registro: ant ? (ant.Visto_Registro || '') : '' };
+  });
+}
+
+module.exports.preservarLimpados = preservarLimpados;

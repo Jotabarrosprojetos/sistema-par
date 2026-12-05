@@ -23,7 +23,7 @@ const alertas = tipos.map(([t, n], i) => ({
 const bancoFalso = new Proxy({
   async readSheet(t) { return t === 'Alertas' ? alertas : t === 'Projetos_Contratos' ? [{ ID_Projeto: 'p1', Nome: 'Obra', Setor: 'Arquitetura' }] : []; },
   async findOne(t, f) { return (t === 'Alertas' ? alertas : []).find(f); },
-  async updateRowById(t, campo, id, novo) { const i = alertas.findIndex((a) => a.ID === id); if (i >= 0) alertas[i] = { ...novo }; },
+  async updateRowById(t, campo, id, novo) { const i = alertas.findIndex((a) => a.ID === id); if (i >= 0) alertas[i] = { ...alertas[i], ...novo }; },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 function injetar(rel, exportado) {
   const f = require.resolve(path.join(__dirname, '..', rel));
@@ -88,4 +88,28 @@ test('"limpar tudo" limpa só o que a central mostra a quem pediu; o escondido (
 
 test('?limpados=1 devolve também o que a própria pessoa já limpou', async () => {
   assert.ok((await ler('?limpados=1', 'u4')).corpo.length > 0);
+});
+
+test('o ClickUp recria os alertas mas leva o limpado junto, em todas as linhas (o insert em lote usa as chaves da primeira)', () => {
+  const { preservarLimpados } = require('../src/utils/alertasCentral');
+  const existentes = [
+    { ID: 'B', Visto_Por: 'u1', Visto_Registro: '[{"id":"u1"}]' },
+    { ID: 'C', Visto_Por: '' },
+  ];
+  const novos = preservarLimpados([{ ID: 'A', Mensagem: 'a' }, { ID: 'B', Mensagem: 'b' }, { ID: 'C', Mensagem: 'c' }], existentes);
+  assert.deepEqual(novos.map((a) => Object.keys(a).includes('Visto_Registro') && Object.keys(a).includes('Visto_Por')), [true, true, true]);
+  assert.equal(novos[0].Visto_Por, '');
+  assert.equal(novos[1].Visto_Por, 'u1');
+  assert.equal(novos[1].Visto_Registro, '[{"id":"u1"}]');
+  assert.equal(novos[2].Visto_Registro, '');
+  assert.ok(novos.every((a) => a.Status === 'ativo'));
+});
+
+test('limpar duas pessoas o mesmo alerta mantém os dois registros e não mexe no Status', async () => {
+  const alvo = (await ler('', 'u8')).corpo[0];
+  await ler('/' + alvo.ID + '/limpar', 'u8', 'PUT');
+  await ler('/' + alvo.ID + '/limpar', 'u9', 'PUT');
+  const linha = alertas.find((a) => a.ID === alvo.ID);
+  assert.ok(linha.Visto_Por.includes('u8') && linha.Visto_Por.includes('u9'));
+  assert.equal(linha.Status, 'ativo');
 });

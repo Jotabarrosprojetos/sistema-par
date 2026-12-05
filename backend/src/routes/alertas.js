@@ -16,7 +16,8 @@ async function limparParaUsuario(alerta, user) {
   let registro = [];
   try { registro = alerta.Visto_Registro ? JSON.parse(alerta.Visto_Registro) : []; } catch { registro = []; }
   registro.push({ id: user.id, nome: user.nome || '', email: user.email || '', em: new Date().toISOString() });
-  await db.updateRowById('Alertas', 'ID', alerta.ID, { ...alerta, Visto_Por: ids.join(','), Visto_Registro: JSON.stringify(registro) });
+  // Só as duas colunas: gravar a linha inteira sobrescreveria uma resolução do motor ou o limpar de outra pessoa.
+  await db.updateRowById('Alertas', 'ID', alerta.ID, { Visto_Por: ids.join(','), Visto_Registro: JSON.stringify(registro) });
   return true;
 }
 
@@ -126,11 +127,13 @@ router.post('/limpar', async (req, res, next) => {
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
       if (perfil === 'Diretoria') return true;
       return (a.Setor_Destino?.split(',') || []).some((s) => s.trim() === perfil || s.trim() === 'Todos');
-    }).slice(0, 2000);
+    });
+    // No máximo 500 por pedido (um UPDATE por alerta); quem tem mais clica de novo.
+    const lote = meus.slice(0, 500);
     let limpados = 0;
-    for (const a of meus) { if (await limparParaUsuario(a, req.user)) limpados++; }
+    for (const a of lote) { if (await limparParaUsuario(a, req.user)) limpados++; }
     if (limpados) await registrarAuditoria({ tabela: 'Alertas', acao: 'LIMPAR_TUDO', nomeRegistro: `${limpados} alertas`, usuario: req.user });
-    res.json({ limpados });
+    res.json({ limpados, restantes: meus.length - lote.length });
   } catch (err) {
     next(err);
   }
