@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { DocumentChartBarIcon } from '@heroicons/react/24/outline'
 import ExportarRelatorioSemanal from '../components/relatorioSemanal/ExportarRelatorioSemanal'
-import { BotaoPar, ChipPar, useTokens, COR } from '../components/tabelaPar/ui'
+import { BotaoPar, ChipPar, CardsResumo, BlocoPar, useTokens, COR } from '../components/tabelaPar/ui'
 
 const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v || ''))
 const textoDias = (d) => (d < 0 ? `${-d} dia(s) de atraso` : d === 0 ? 'vence hoje' : `vence em ${d} dia(s)`)
@@ -42,19 +42,9 @@ const COLUNAS_CADASTRO = [
 const semSetor = 'Sem setor'
 const doSetor = (setor) => (x) => !setor || (x.setor || semSetor) === setor
 
-function Secao({ titulo, subtitulo, children, acoes }) {
-  const t = useTokens()
-  return (
-    <section style={{ background: t.card, border: `1px solid ${t.borda}`, borderRadius: 14, padding: '16px 20px', marginBottom: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: t.texto, flex: 1 }}>{titulo}</h2>
-        {acoes}
-      </div>
-      {subtitulo && <div style={{ fontSize: 12, color: t.cinza, marginBottom: 12 }}>{subtitulo}</div>}
-      {children}
-    </section>
-  )
-}
+// Quantas tarefas há nos grupos (setor > cliente > itens) e quantas estão atrasadas.
+const contar = (grupos) => grupos.reduce((r, s) => s.clientes.reduce((r2, c) => c.itens.reduce((r3, i) => ({ total: r3.total + 1, atrasadas: r3.atrasadas + (i.dias < 0 ? 1 : 0) }), r2), r), { total: 0, atrasadas: 0 })
+const itens = (n) => `${n} ${n === 1 ? 'item' : 'itens'}`
 
 function Vazio({ texto }) {
   const t = useTokens()
@@ -93,6 +83,7 @@ export default function RelatorioSemanal() {
   const t = useTokens()
   const [rel, setRel] = useState(null)
   const [carregando, setCarregando] = useState(true)
+  const [abertos, setAbertos] = useState({ aprovacoes: true, medicoes: true, planejamentos: true, persistentes: true, cadastro: true })
   const [setor, setSetor] = useState('') // filtro de setor feito na tela: não recarrega e não apaga as outras opções
 
   const carregar = async () => {
@@ -131,6 +122,22 @@ export default function RelatorioSemanal() {
     { chave: 'cadastro', titulo: 'Cadastro incompleto', colunas: COLUNAS_CADASTRO, linhas: v.cadastro },
   ]
 
+  const nAprov = contar(v.aprovacoes)
+  const nMed = contar(v.medicoes)
+  const todosAbertos = Object.values(abertos).every(Boolean)
+  const alternar = (k) => setAbertos((a) => ({ ...a, [k]: !a[k] }))
+  const irPara = (k) => {
+    setAbertos((a) => ({ ...a, [k]: true }))
+    setTimeout(() => document.getElementById(`bloco-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
+  const tom = (n, quando) => (n === 0 ? 'ok' : quando)
+  const cartoes = [
+    { rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico'), sub: `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
+    { rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico'), sub: `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
+    { rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'atencao'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s)`, onClick: () => irPara('planejamentos') },
+    { rotulo: 'Limpado, mas continua', valor: v.persistentes.length, tom: tom(v.persistentes.length, 'critico'), sub: 'a partir da 2ª semana', onClick: () => irPara('persistentes') },
+    { rotulo: 'Cadastro incompleto', valor: v.cadastro.length, tom: tom(v.cadastro.length, 'atencao'), sub: v.cadastro.length === 1 ? 'projeto' : 'projetos', onClick: () => irPara('cadastro') },
+  ]
   const quando = rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''
   const mostrando = setor ? ` · setor ${setor}` : ''
   const tabelaSimples = { width: '100%', borderCollapse: 'collapse', fontSize: 13 }
@@ -147,6 +154,7 @@ export default function RelatorioSemanal() {
           <p style={{ margin: 0, fontSize: 13, color: t.cinza }}>Referência: {dataBR(rel.referencia)}{mostrando}. As tarefas vêm da última sincronização com o ClickUp{quando}.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>
           <ExportarRelatorioSemanal secoes={secoesExport} referencia={dataBR(rel.referencia)} setor={setor} />
           <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
         </div>
@@ -159,21 +167,23 @@ export default function RelatorioSemanal() {
         </div>
       )}
 
+      <div style={{ marginBottom: 18 }}><CardsResumo itens={cartoes} /></div>
+
       {(!rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000) && (
         <div style={{ background: COR.ambarFundo, color: COR.ambar, border: `1px solid ${COR.ambar}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>
           As tarefas de Aprovação e Medição ainda não foram sincronizadas do ClickUp (ou a última sincronização foi há mais de 2 dias). Estas duas seções podem aparecer vazias sem que esteja tudo em dia.
         </div>
       )}
 
-      <Secao titulo={`Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer.">
+      <BlocoPar id="bloco-aprovacoes" titulo={`1. Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer." resumo={itens(nAprov.total)} aberto={abertos.aprovacoes} onAlternar={() => alternar('aprovacoes')}>
         <Marcos grupos={v.aprovacoes} vazio="Nenhuma aprovação em atraso nem a vencer nesse prazo." />
-      </Secao>
+      </BlocoPar>
 
-      <Secao titulo={`Medições em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer.">
+      <BlocoPar id="bloco-medicoes" titulo={`2. Medições em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer." resumo={itens(nMed.total)} aberto={abertos.medicoes} onAlternar={() => alternar('medicoes')}>
         <Marcos grupos={v.medicoes} vazio="Nenhuma medição em atraso nem a vencer nesse prazo." />
-      </Secao>
+      </BlocoPar>
 
-      <Secao titulo="Planejamentos parados" subtitulo="Aguardando aprovação da Diretoria ou rejeitados e esperando ajuste.">
+      <BlocoPar id="bloco-planejamentos" titulo="3. Planejamentos parados" subtitulo="Aguardando aprovação da Diretoria ou rejeitados e esperando ajuste." resumo={itens(v.planej.length)} aberto={abertos.planejamentos} onAlternar={() => alternar('planejamentos')}>
         {!v.planej.length ? <Vazio texto="Nenhum planejamento parado." /> : (
           <table style={tabelaSimples}>
             <tbody>
@@ -187,9 +197,9 @@ export default function RelatorioSemanal() {
             </tbody>
           </table>
         )}
-      </Secao>
+      </BlocoPar>
 
-      <Secao titulo="Limpado, mas continua" subtitulo="Alertas que alguém limpou e o problema persiste, a partir da 2ª semana. Vão também para o relatório da Diretoria.">
+      <BlocoPar id="bloco-persistentes" titulo="4. Limpado, mas continua" resumo={itens(v.persistentes.length)} aberto={abertos.persistentes} onAlternar={() => alternar('persistentes')} subtitulo="Alertas que alguém limpou e o problema persiste, a partir da 2ª semana. Vão também para o relatório da Diretoria.">
         {!v.persistentes.length ? <Vazio texto="Nada persistindo desde a semana passada." /> : (
           <table style={tabelaSimples}>
             <tbody>
@@ -204,9 +214,9 @@ export default function RelatorioSemanal() {
             </tbody>
           </table>
         )}
-      </Secao>
+      </BlocoPar>
 
-      <Secao titulo="Cadastro incompleto" subtitulo="Quantidade de pendências de cadastro por projeto. Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
+      <BlocoPar id="bloco-cadastro" titulo="5. Cadastro incompleto" resumo={`${v.cadastro.length} ${v.cadastro.length === 1 ? 'projeto' : 'projetos'}`} aberto={abertos.cadastro} onAlternar={() => alternar('cadastro')} subtitulo="Quantidade de pendências de cadastro por projeto. Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
         {!v.cadastro.length ? <Vazio texto="Nenhuma pendência de cadastro." /> : (
           <table style={tabelaSimples}>
             <tbody>
@@ -220,7 +230,7 @@ export default function RelatorioSemanal() {
             </tbody>
           </table>
         )}
-      </Secao>
+      </BlocoPar>
     </div>
   )
 }

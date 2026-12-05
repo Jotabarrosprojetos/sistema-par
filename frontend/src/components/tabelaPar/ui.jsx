@@ -77,3 +77,26 @@ export function CardsResumo({ itens }) {
     </div>
   )
 }
+
+/**
+ * Bloco numerado que recolhe e expande com um clique (padrão dos relatórios do Par, igual à Reunião da Diretoria: "1. Título",
+ * seta ▾ aberto, ▸ recolhido). O estado fica na tela (aberto/onAlternar) para ela poder recolher ou expandir tudo.
+ * resumo: texto curto que aparece no cabeçalho quando recolhido (ex.: "12 itens").
+ */
+export function BlocoPar({ id, titulo, subtitulo, resumo, aberto, onAlternar, children }) {
+  const t = useTokens()
+  return (
+    <section id={id} style={{ background: t.card, border: `1px solid ${t.borda}`, borderRadius: 14, marginBottom: 18, overflow: 'hidden', scrollMarginTop: 12 }}>
+      <div role="button" tabIndex={0} aria-expanded={aberto} onClick={onAlternar}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAlternar() } }}
+        style={{ padding: '14px 20px', borderBottom: aberto ? `1px solid ${t.borda}` : 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 800, fontSize: 15, color: t.texto }}><span style={{ color: t.cinza, marginRight: 8 }}>{aberto ? '▾' : '▸'}</span>{titulo}</div>
+          {subtitulo && <div style={{ fontSize: 12, color: t.cinza, marginTop: 2 }}>{subtitulo}</div>}
+        </div>
+        {!aberto && resumo && <div style={{ fontSize: 12, fontWeight: 700, color: t.cinza, whiteSpace: 'nowrap' }}>{resumo}</div>}
+      </div>
+      {aberto && <div style={{ padding: '14px 20px' }}>{children}</div>}
+    </section>
+  )
+}
