@@ -2,7 +2,7 @@
 // primeira reunião. Usa o que o ClickUp guarda de cada tarefa: criação, prazo atual e fechamento. Só vale para estas duas
 // medidas (abertas, atrasadas, a vencer) e sai marcada como "reconstruido".
 // LIMITES, que a tela deve dizer: só se conhece o PRAZO ATUAL (tarefa com prazo empurrado parece nunca ter atrasado, então
-// o passado aparece melhor do que foi); tarefa apagada ou arquivada não aparece; tarefa hoje em backlog fica de fora.
+// o passado aparece melhor do que foi); tarefa apagada ou arquivada não aparece; tarefa hoje em backlog conta como as demais (decisão do Beto, 05/12/2026).
 const { dataFortaleza, TIPO_APROVACAO, TIPO_MEDICAO } = require('./relatorioSemanal');
 const { montarRetrato } = require('./retratoDiario');
 
@@ -50,7 +50,7 @@ function reconstruirPassado({ hoje, semanas = 12, tarefas, projetos, datasComFot
   for (const D of segundasRecentes(hoje, semanas)) {
     if (datasComFotoReal.has(D)) continue;
     const limite = Date.parse(D + 'T00:00:00Z') + FORTALEZA_UTC_MS;
-    const abertas = tarefas.filter((t) => !t.backlog && t.criada < limite && (t.fechada === null || t.fechada >= limite));
+    const abertas = tarefas.filter((t) => t.criada < limite && (t.fechada === null || t.fechada >= limite));
     const r = montarRetrato({ hoje: D, projetos, marcos: abertas, planejamentos: [], alertas: [], origem: 'reconstruido' });
     marcoRows.push(...r.marcoRows);
     // Só as medidas que o ClickUp permite reconstruir; cadastro, planejamento e tarefas ficam sem dado (não viram zero falso).

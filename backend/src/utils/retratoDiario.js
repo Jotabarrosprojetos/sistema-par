@@ -41,10 +41,10 @@ function montarRetrato({ hoje, projetos, marcos, planejamentos: plans, alertas, 
     marcoRows.push({
       ID: `${hoje}|${m.ID}`, Data: hoje, ID_Tarefa: String(m.ID), ID_Projeto: p.ID_Projeto, Setor: setorDe(p), Cliente: p.Cliente || '',
       Tipo: m.Tipo, Nome: m.Nome || '', Vencimento: m.Vencimento, Status: m.Status || '', Dias: String(dias),
-      Atrasada: dias < 0 && !backlog ? '1' : '0', Backlog: backlog ? '1' : '0', Origem: origem,
+      Atrasada: dias < 0 ? '1' : '0', Backlog: backlog ? '1' : '0', Origem: origem,
     });
     const c = conta[chave(setorDe(p), bloco)];
-    if (backlog) { c.backlog++; continue; } // backlog fica fora dos percentuais; a linha da tarefa guarda o resto
+    if (backlog) c.backlog++; // decisão do Beto (05/12/2026): backlog com prazo vencido continua atrasada; a contagem só informa quantas são
     c.abertas++;
     if (dias < 0) c.atrasadas++;
     else if (dias <= JANELA_A_VENCER) c.a_vencer_15++;

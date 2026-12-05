@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { DocumentChartBarIcon } from '@heroicons/react/24/outline'
 import ExportarRelatorioSemanal from '../components/relatorioSemanal/ExportarRelatorioSemanal'
+import EvolucaoSemanal from '../components/relatorioSemanal/EvolucaoSemanal'
 import { BotaoPar, ChipPar, CardsResumo, BlocoPar, useTokens, COR } from '../components/tabelaPar/ui'
 
 const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v || ''))
@@ -84,6 +85,8 @@ export default function RelatorioSemanal() {
   const [rel, setRel] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [abertos, setAbertos] = useState({ aprovacoes: true, medicoes: true, planejamentos: true, persistentes: true, cadastro: true, execucao: true })
+  const [aba, setAba] = useState('semana') // 'semana' | 'evolucao'
+  const [versao, setVersao] = useState(0) // Atualizar também recarrega a evolução
   const [setor, setSetor] = useState('') // filtro de setor feito na tela: não recarrega e não apaga as outras opções
 
   const carregar = async () => {
@@ -174,9 +177,9 @@ export default function RelatorioSemanal() {
           <p style={{ margin: 0, fontSize: 13, color: t.cinza }}>Referência: {dataBR(rel.referencia)}{mostrando}. As tarefas vêm da última sincronização com o ClickUp{quando}.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos, execucao: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>
-          <ExportarRelatorioSemanal secoes={secoesExport} cartoes={cartoes} referencia={dataBR(rel.referencia)} setor={setor} />
-          <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
+          {aba === 'semana' && <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos, execucao: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>}
+          {aba === 'semana' && <ExportarRelatorioSemanal secoes={secoesExport} cartoes={cartoes} referencia={dataBR(rel.referencia)} setor={setor} />}
+          <BotaoPar onClick={() => { carregar(); setVersao((n) => n + 1) }} disabled={carregando}>Atualizar</BotaoPar>
         </div>
       </div>
 
@@ -187,9 +190,19 @@ export default function RelatorioSemanal() {
         </div>
       )}
 
+      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${t.borda}`, marginBottom: 14 }}>
+        {[['semana', 'Semana atual'], ['evolucao', 'Evolução']].map(([k, rotulo]) => (
+          <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} style={{
+            padding: '8px 16px', fontSize: 13, fontWeight: aba === k ? 800 : 600, cursor: 'pointer', fontFamily: 'inherit', background: 'transparent',
+            color: aba === k ? COR.acao : t.cinza, border: 'none', borderBottom: `2px solid ${aba === k ? COR.acao : 'transparent'}`, marginBottom: -1,
+          }}>{rotulo}</button>
+        ))}
+      </div>
+
+      {aba === 'evolucao' ? <EvolucaoSemanal setor={setor} recarregar={versao} /> : (<>
       <div style={{ marginBottom: 6 }}><CardsResumo itens={cartoes} /></div>
       <div style={{ fontSize: 11, color: t.cinza, marginBottom: 18 }}>
-        Atrasadas: percentual sobre as tarefas abertas do tipo no setor, sem backlog. Cadastro: tarefas com pendência sobre as tarefas abertas{rel.denominadoresEm ? ` na foto de ${dataBR(rel.denominadoresEm)}` : ' (o total vem da foto diária, que começa a valer na primeira sincronização)'}.
+        Atrasadas: percentual sobre as tarefas abertas do tipo no setor (backlog com prazo vencido conta como atrasada). Cadastro: tarefas com pendência sobre as tarefas abertas{rel.denominadoresEm ? ` na foto de ${dataBR(rel.denominadoresEm)}` : ' (o total vem da foto diária, que começa a valer na primeira sincronização)'}.
       </div>
 
       {semSync && (
@@ -270,6 +283,7 @@ export default function RelatorioSemanal() {
           </table>
         )}
       </BlocoPar>
+      </>)}
     </div>
   )
 }

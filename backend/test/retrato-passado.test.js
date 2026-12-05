@@ -34,7 +34,7 @@ test('extrairHistorico guarda Aprovação e Medição, abertas e fechadas; ignor
   assert.equal(r[0].Vencimento, '2026-11-10');
 });
 
-test('estoque de cada segunda: aberta antes e fechada depois conta; criada depois ou fechada antes não conta; backlog fica de fora', () => {
+test('estoque de cada segunda: aberta antes e fechada depois conta; criada depois ou fechada antes não conta; tarefa hoje em backlog conta como as outras', () => {
   const tasks = extrairHistorico([
     tk('aberta-atrasada', 1018, '2026-10-01T12:00:00Z', '2026-11-10T12:00:00Z'),                       // sempre aberta, venceu 10/11
     tk('fechou-dia-25', 1018, '2026-10-01T12:00:00Z', '2026-11-10T12:00:00Z', '2026-11-25T12:00:00Z'), // aberta em 16/11 e 23/11; fechada em 30/11
@@ -44,11 +44,11 @@ test('estoque de cada segunda: aberta antes e fechada depois conta; criada depoi
   const { diaRows, datas } = reconstruirPassado({ hoje: '2026-12-05', semanas: 3, tarefas: tasks, projetos: [projeto] });
   assert.deepEqual(datas, ['2026-11-16', '2026-11-23', '2026-11-30']);
   const v = (d, m) => Number(diaRows.find((x) => x.Data === d && x.Setor === 'Arquitetura' && x.Bloco === 'aprovacao' && x.Medida === m).Valor);
-  assert.equal(v('2026-11-16', 'abertas'), 2);
-  assert.equal(v('2026-11-16', 'atrasadas'), 2);
-  assert.equal(v('2026-11-23', 'abertas'), 2);
-  assert.equal(v('2026-11-30', 'abertas'), 2); // aberta-atrasada + nasceu-dia-27
-  assert.equal(v('2026-11-30', 'atrasadas'), 1);
+  assert.equal(v('2026-11-16', 'abertas'), 3);
+  assert.equal(v('2026-11-16', 'atrasadas'), 3);
+  assert.equal(v('2026-11-23', 'abertas'), 3);
+  assert.equal(v('2026-11-30', 'abertas'), 3); // aberta-atrasada + backlog + nasceu-dia-27
+  assert.equal(v('2026-11-30', 'atrasadas'), 2);
   assert.equal(v('2026-11-30', 'a_vencer_15'), 1);
 });
 

@@ -27,7 +27,8 @@ const tabelas = {
   ],
   Planejamentos: [], Alertas: [],
 };
-const bancoFalso = new Proxy({ async readSheet(t) { return tabelas[t] || []; } }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
+const retrato = { Retrato_Dia: [], Retrato_Marco: [] };
+const bancoFalso = new Proxy({ async readSheet(t) { return tabelas[t] || []; }, async readWhereData(t, d) { return (retrato[t] || []).filter((r) => r.Data === d); } }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 function injetar(rel, exportado) {
   const f = require.resolve(path.join(__dirname, '..', rel));
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
@@ -143,4 +144,21 @@ test('o relatório traz indicadores em percentual e o bloco de execução separa
 test('exportar o grupo execução é aceito', async () => {
   const r = await exportar('Diretoria', { formato: 'pdf', grupos: ['execucao'] });
   assert.equal(r.status, 200);
+});
+
+test('evolução: PO só recebe o setor dele; sem fotos devolve vazio sem erro', async () => {
+  const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const { segundasRecentes } = require('../src/utils/retratoPassado');
+  const seg = segundasRecentes(hoje, 2)[0];
+  retrato.Retrato_Dia.push(
+    { Data: seg, Setor: 'Arquitetura', Bloco: 'aprovacao', Medida: 'abertas', Valor: '10', Origem: 'real' }, { Data: seg, Setor: 'Arquitetura', Bloco: 'aprovacao', Medida: 'atrasadas', Valor: '2', Origem: 'real' },
+    { Data: seg, Setor: 'Saneamento', Bloco: 'aprovacao', Medida: 'abertas', Valor: '5', Origem: 'real' }, { Data: seg, Setor: 'Saneamento', Bloco: 'aprovacao', Medida: 'atrasadas', Valor: '5', Origem: 'real' });
+  const po = await ler('PO', 'arquitetura@jbarrosprojetos.com.br', '/evolucao?semanas=2');
+  assert.equal(po.status, 200);
+  assert.equal(po.corpo.pontos.length, 1);
+  assert.equal(po.corpo.pontos[0].aprovacao.abertas, 10);
+  const dir = await ler('Diretoria', 'beto@jbarrosprojetos.com.br', '/evolucao?semanas=2');
+  assert.equal(dir.corpo.pontos[0].aprovacao.abertas, 15);
+  const ad = await ler('Admin', 'ti@x.com', '/evolucao');
+  assert.equal(ad.status, 403);
 });

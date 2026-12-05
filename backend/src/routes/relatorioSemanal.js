@@ -5,6 +5,8 @@ const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis, normaliza } = require('../utils/setorDoPO');
 const { registrarAuditoria } = require('../middleware/audit');
 const { montarRetrato, indicadoresDe } = require('../utils/retratoDiario');
+const { montarEvolucao } = require('../utils/evolucao');
+const { segundasRecentes } = require('../utils/retratoPassado');
 const { montarRelatorio, dataFortaleza, ehProjetoDoPar, ehProjetoDeTeste } = require('../utils/relatorioSemanal');
 
 // Grupos que o relatório da semana pode exportar (a tela escolhe quais entram no documento).
@@ -54,6 +56,47 @@ router.get('/', async (req, res, next) => {
     const { denominadores, denominadoresEm } = await ultimoDenominador();
     const { diaRows } = montarRetrato({ hoje, projetos, marcos: marcosValidos, planejamentos: plans, alertas });
     res.json({ ...relatorio, indicadores: indicadoresDe(diaRows, denominadores), denominadoresEm });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Foto de um dia, lida por data. As de dias passados não mudam: ficam em memória por 6 horas (poupa leitura no Neon).
+const cacheFotos = new Map();
+async function fotoDoDia(data, hoje) {
+  const guardada = cacheFotos.get(data);
+  if (guardada && Date.now() - guardada.em < 6 * 3600000) return guardada.foto;
+  const ler = async (t) => (db.readWhereData ? db.readWhereData(t, data) : (await db.readSheet(t)).filter((r) => r.Data === data));
+  const [dia, marcos] = await Promise.all([ler('Retrato_Dia'), ler('Retrato_Marco')]);
+  const foto = { data, dia, marcos };
+  if (data < hoje && (dia.length || marcos.length)) cacheFotos.set(data, { foto, em: Date.now() });
+  return foto;
+}
+
+// GET /api/relatorio-semanal/evolucao[?semanas=8&setor=Arquitetura] — a foto de cada segunda de manhã (e a mais recente),
+// com percentuais, resolvidas/novas/adiadas, idade das atrasadas e o que mudou. O PO só recebe o setor dele.
+router.get('/evolucao', async (req, res, next) => {
+  try {
+    if (!PERFIS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Seu perfil não tem o relatório semanal.' });
+    const semanas = Math.min(Math.max(parseInt(req.query.semanas, 10) || 8, 1), 12);
+    const projetosTodos = await db.readSheet('Projetos_Contratos');
+    const ids = idsProjetosVisiveis(req.user, projetosTodos);
+    let visiveis = ids ? projetosTodos.filter((p) => ids.has(p.ID_Projeto)) : projetosTodos;
+    if (req.query.setor) visiveis = visiveis.filter((p) => normaliza(p.Setor) === normaliza(req.query.setor));
+    const setores = (ids || req.query.setor) ? new Set(visiveis.map((p) => p.Setor || 'Sem setor')) : null;
+    const nomes = Object.fromEntries(projetosTodos.map((p) => [p.ID_Projeto, p.Nome]));
+    const hoje = dataFortaleza(Date.now());
+    const controle = (await db.readSheet('Retrato_Controle')).map((c) => c.Data).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ''));
+    const maisRecente = controle.sort()[controle.length - 1];
+    // As segundas reconstruídas não ficam no controle: lê todas e descarta as que vieram vazias.
+    const datas = new Set(segundasRecentes(hoje, semanas));
+    if (maisRecente) datas.add(maisRecente);
+    const fotos = [];
+    for (const data of [...datas].sort()) {
+      const foto = await fotoDoDia(data, hoje);
+      if (foto.dia.length || foto.marcos.length) fotos.push(foto);
+    }
+    res.json({ ...montarEvolucao({ fotos, setores, nomeDoProjeto: (id) => nomes[id] || '' }), semanasPedidas: semanas, hoje });
   } catch (err) {
     next(err);
   }

@@ -17,7 +17,7 @@ const marcos = [
   m('a1', 'p1', 'Aprovação', '2026-12-01'),            // atrasada
   m('a2', 'p1', 'Aprovação', '2026-12-10'),            // a vencer
   m('a3', 'p1', 'Aprovação', '2027-02-01'),            // aberta, fora dos 15 dias
-  m('a4', 'p1', 'Aprovação', '2026-11-01', 'backlog'), // backlog: não entra nos percentuais
+  m('a4', 'p1', 'Aprovação', '2026-11-01', 'backlog'), // backlog vencido: continua atrasada (decisão do Beto, 05/12/2026)
   m('m1', 'p1', 'Medição', '2026-12-05'),              // atrasada
   m('s1', 'p2', 'Aprovação', '2026-12-20'),            // 13 dias: a vencer
   m('x3', 'p3', 'Medição', '2026-12-10'),              // projeto concluído: fora
@@ -34,10 +34,10 @@ const plans = [{ Status: 'Pendente Aprovação', ID_Projeto: 'p1', Setor: 'Arqui
 const tarefasAbertas = { p1: { abertas: 40, semBacklog: 30 }, p2: { abertas: 10, semBacklog: 10 } };
 const valor = (rows, setor, bloco, medida) => { const r = rows.find((x) => x.Setor === setor && x.Bloco === bloco && x.Medida === medida); return r ? Number(r.Valor) : undefined; };
 
-test('contagem por setor: backlog fica fora dos percentuais, projeto concluído e lista que não é projeto não entram', () => {
+test('contagem por setor: backlog vencido conta como atrasada, projeto concluído e lista que não é projeto não entram', () => {
   const { diaRows, marcoRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas, tarefasAbertas });
-  assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'abertas'), 3);
-  assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'atrasadas'), 1);
+  assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'abertas'), 4);
+  assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'atrasadas'), 2);
   assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'a_vencer_15'), 1);
   assert.equal(valor(diaRows, 'Arquitetura', 'aprovacao', 'backlog'), 1);
   assert.equal(valor(diaRows, 'Arquitetura', 'medicao', 'atrasadas'), 1);
@@ -139,12 +139,12 @@ test('sincronização incompleta (lista do ClickUp falhou) não grava foto nem m
   assert.equal(db.gravados.Retrato_Dia.length, 0);
 });
 
-test('tarefa em backlog nunca sai marcada como atrasada (não se soma backlog por engano)', () => {
+test('tarefa em backlog com prazo vencido sai marcada como atrasada e como backlog', () => {
   const { marcoRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas, tarefasAbertas });
   const bl = marcoRows.find((r) => r.ID_Tarefa === 'a4');
   assert.equal(bl.Backlog, '1');
-  assert.equal(bl.Atrasada, '0');
-  assert.equal(bl.Dias, '-36', 'o prazo continua guardado para recalcular se o Beto decidir diferente');
+  assert.equal(bl.Atrasada, '1');
+  assert.equal(bl.Dias, '-36');
 });
 
 test('projeto de teste não entra no retrato', () => {
@@ -170,15 +170,15 @@ test('cadastro e execução são blocos separados: tarefa atrasada/não iniciada
   assert.equal(valor(diaRows, 'Arquitetura', 'cadastro_tipo', 'TAREFA_ATRASADA'), undefined);
 });
 
-test('indicadores em percentual do total do setor: 1 atrasada de 3 abertas, e o cadastro sobre as tarefas abertas', () => {
+test('indicadores em percentual do total do setor: 2 atrasadas de 4 abertas, e o cadastro sobre as tarefas abertas', () => {
   const { diaRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas, tarefasAbertas });
   const i = indicadoresDe(diaRows);
-  assert.equal(i.porSetor.Arquitetura.aprovacao.abertas, 3);
-  assert.equal(i.porSetor.Arquitetura.aprovacao.atrasadas, 1);
-  assert.equal(i.porSetor.Arquitetura.aprovacao.pct, 33.3);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.abertas, 4);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.atrasadas, 2);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.pct, 50);
   assert.equal(i.porSetor.Arquitetura.cadastro.tarefasComPendencia, 2);
   assert.equal(i.porSetor.Arquitetura.cadastro.pct, 6.7); // 2 de 30 tarefas sem backlog
-  assert.equal(i.total.aprovacao.abertas, 4); // 3 de Arquitetura + 1 de Saneamento
+  assert.equal(i.total.aprovacao.abertas, 5); // 4 de Arquitetura + 1 de Saneamento
   assert.equal(i.total.planejamento.parados, 2);
   assert.deepEqual(i.meta, META);
   assert.equal(META.atrasadas_pct_max, 5);
