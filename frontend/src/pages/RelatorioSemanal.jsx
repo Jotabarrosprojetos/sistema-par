@@ -130,10 +130,12 @@ export default function RelatorioSemanal() {
     setAbertos((a) => ({ ...a, [k]: true }))
     setTimeout(() => document.getElementById(`bloco-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
-  const tom = (n, quando) => (n === 0 ? 'ok' : quando)
+  const semSync = !rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000
+  // Sem sincronização recente, "0" não quer dizer "em dia": o cartão fica neutro nas duas seções que vêm do ClickUp.
+  const tom = (n, quando, doClickUp = false) => (doClickUp && semSync ? undefined : n === 0 ? 'ok' : quando)
   const cartoes = [
-    { rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico'), sub: `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
-    { rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico'), sub: `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
+    { rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
+    { rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
     { rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'atencao'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s)`, onClick: () => irPara('planejamentos') },
     { rotulo: 'Limpado, mas continua', valor: v.persistentes.length, tom: tom(v.persistentes.length, 'critico'), sub: 'a partir da 2ª semana', onClick: () => irPara('persistentes') },
     { rotulo: 'Cadastro incompleto', valor: v.cadastro.length, tom: tom(v.cadastro.length, 'atencao'), sub: v.cadastro.length === 1 ? 'projeto' : 'projetos', onClick: () => irPara('cadastro') },
@@ -169,7 +171,7 @@ export default function RelatorioSemanal() {
 
       <div style={{ marginBottom: 18 }}><CardsResumo itens={cartoes} /></div>
 
-      {(!rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000) && (
+      {semSync && (
         <div style={{ background: COR.ambarFundo, color: COR.ambar, border: `1px solid ${COR.ambar}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>
           As tarefas de Aprovação e Medição ainda não foram sincronizadas do ClickUp (ou a última sincronização foi há mais de 2 dias). Estas duas seções podem aparecer vazias sem que esteja tudo em dia.
         </div>

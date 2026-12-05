@@ -91,7 +91,7 @@ export function BlocoPar({ id, titulo, subtitulo, resumo, aberto, onAlternar, ch
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAlternar() } }}
         style={{ padding: '14px 20px', borderBottom: aberto ? `1px solid ${t.borda}` : 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 800, fontSize: 15, color: t.texto }}><span style={{ color: t.cinza, marginRight: 8 }}>{aberto ? '▾' : '▸'}</span>{titulo}</div>
+          <h2 style={{ margin: 0, fontWeight: 800, fontSize: 15, color: t.texto }}><span style={{ color: t.cinza, marginRight: 8 }}>{aberto ? '▾' : '▸'}</span>{titulo}</h2>
           {subtitulo && <div style={{ fontSize: 12, color: t.cinza, marginTop: 2 }}>{subtitulo}</div>}
         </div>
         {!aberto && resumo && <div style={{ fontSize: 12, fontWeight: 700, color: t.cinza, whiteSpace: 'nowrap' }}>{resumo}</div>}
