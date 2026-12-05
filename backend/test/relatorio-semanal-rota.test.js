@@ -15,12 +15,14 @@ const tabelas = {
     { ID_Projeto: 'p2', Nome: 'SAN-30 B', Cliente: 'C2', Setor: 'Saneamento', Status: 'Em Andamento' },
     { ID_Projeto: 'p3', Nome: 'ARQ-2025-9 velho', Cliente: 'C3', Setor: 'Arquitetura', Status: 'Concluído' },
     { ID_Projeto: 'p9', Nome: 'PROPOSTAS DE LICITAÇÃO', Cliente: '', Setor: 'Arquitetura', Status: 'Em Andamento' },
+    { ID_Projeto: 'p8', Nome: 'ARQ-TESTE NOTIFICACAO', Cliente: '0_PADRONIZAÇÕES', Setor: 'Arquitetura', Status: 'Em Andamento' },
   ],
   Tarefas_Marco: [
     { ID: 't1', ID_Projeto: 'p1', Tipo: 'Aprovação', Nome: 'A1', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't2', ID_Projeto: 'p2', Tipo: 'Aprovação', Nome: 'A2', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't3', ID_Projeto: 'p3', Tipo: 'Medição', Nome: 'M3', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't9', ID_Projeto: 'p9', Tipo: 'Aprovação', Nome: 'LISTA QUE NAO E PROJETO', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
+    { ID: 't8', ID_Projeto: 'p8', Tipo: 'Medição', Nome: 'Tarefa teste medição', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't4', ID_Projeto: 'p1', Tipo: 'Medição', Nome: 'M4 velha', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date(Date.now() - 5 * 86400000).toISOString() },
   ],
   Planejamentos: [], Alertas: [],
@@ -122,4 +124,10 @@ test('exportação: perfil sem o relatório (Admin de TI) recebe 403 e não regi
   auditorias.length = 0;
   assert.equal((await exportar('Admin', { formato: 'excel', grupos: ['cadastro'] })).status, 403);
   assert.equal(auditorias.length, 0);
+});
+
+test('projeto de teste (ARQ-TESTE NOTIFICACAO) não entra no relatório', async () => {
+  const r = await ler('Diretoria', 'd@x');
+  assert.ok(!JSON.stringify(r.corpo).includes('Tarefa teste medição'));
+  assert.ok(!JSON.stringify(r.corpo).includes('ARQ-TESTE'));
 });

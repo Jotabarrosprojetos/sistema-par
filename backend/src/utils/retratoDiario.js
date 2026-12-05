@@ -1,7 +1,7 @@
 // Retrato diário do relatório da semana (decisão do Beto, 05/12/2026): uma foto por dia do que está atrasado e a vencer,
 // para medir a evolução semana a semana (resolvidas, novas, adiadas, persistentes). Funções puras; a gravação fica em
 // services/retratoService.js. Não guarda nome de pessoa: a medição é por setor, cliente e projeto.
-const { ehProjetoDoPar, diasEntre, cadastro, planejamentos, persistentes } = require('./relatorioSemanal');
+const { ehProjetoDoPar, ehProjetoDeTeste, diasEntre, cadastro, planejamentos, persistentes } = require('./relatorioSemanal');
 const { HIGIENE_DE_CADASTRO } = require('./alertasCentral');
 
 const SEM_SETOR = 'Sem setor';
@@ -10,7 +10,7 @@ const BLOCO_DO_TIPO = { 'Aprovação': 'aprovacao', 'Medição': 'medicao' };
 
 // Mesma regra de isBacklog do sincronizador: tarefa ainda na fila de planejamento.
 const statusEmBacklog = (status) => ['backlog', 'a planejar'].includes(String(status || '').trim().toLowerCase());
-const ativo = (p) => ehProjetoDoPar(p) && !/conclu|arquiv/i.test(p.Status || '');
+const ativo = (p) => ehProjetoDoPar(p) && !ehProjetoDeTeste(p) && !/conclu|arquiv/i.test(p.Status || '');
 
 /**
  * Monta as duas listas que vão para o banco.

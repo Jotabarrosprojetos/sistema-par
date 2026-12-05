@@ -94,3 +94,12 @@ test('persistentes: perfil que não é Diretoria só vê o que é destinado a el
   assert.deepEqual(como('PO'), ['doPO']);
   assert.deepEqual(como('Diretoria').sort(), ['doFinanceiro', 'doPO']);
 });
+
+test('ehProjetoDeTeste: pega ARQ-TESTE, não pega nome que só contém as letras', () => {
+  const { ehProjetoDeTeste } = require('../src/utils/relatorioSemanal');
+  assert.ok(ehProjetoDeTeste({ Nome: 'ARQ-TESTE NOTIFICACAO' }));
+  assert.ok(ehProjetoDeTeste({ Nome: 'SAN-99 teste' }));
+  assert.ok(!ehProjetoDeTeste({ Nome: 'ARQ-2026-1 TESTEMUNHO DO RIO' }));
+  assert.ok(!ehProjetoDeTeste({ Nome: 'ARQ-2026-2 AGÊNCIA DE CORREIOS DE MARABÁ' }));
+  assert.ok(!ehProjetoDeTeste({}));
+});

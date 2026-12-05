@@ -146,3 +146,9 @@ test('tarefa em backlog nunca sai marcada como atrasada (não se soma backlog po
   assert.equal(bl.Atrasada, '0');
   assert.equal(bl.Dias, '-36', 'o prazo continua guardado para recalcular se o Beto decidir diferente');
 });
+
+test('projeto de teste não entra no retrato', () => {
+  const comTeste = [...projetos, { ID_Projeto: 'p8', Nome: 'ARQ-TESTE NOTIFICACAO', Cliente: 'X', Setor: 'Arquitetura', Status: 'Em Andamento' }];
+  const { marcoRows } = montarRetrato({ hoje: HOJE, projetos: comTeste, marcos: [...marcos, m('t8', 'p8', 'Medição', '2026-10-30')], planejamentos: plans, alertas, tarefasAbertas });
+  assert.ok(!marcoRows.some((r) => r.ID_Tarefa === 't8'));
+});

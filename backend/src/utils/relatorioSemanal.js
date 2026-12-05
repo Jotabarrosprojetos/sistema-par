@@ -32,6 +32,9 @@ function extrairMarcos(tasks, projeto, { estaFechada = () => false, agora = new 
 /** Só projeto do Par: nome começa com ARQ-, INF- ou SAN- (mesma regra da tela de Projetos). Listas do ClickUp que não são projeto ficam de fora. */
 const ehProjetoDoPar = (p) => /^(ARQ|INF|SAN)-/i.test(p.Nome || '') || /CENTRO ESPECIALIZADO DE REABILITA/i.test(p.Nome || '');
 
+/** Projeto criado só para testar o sistema (ex.: ARQ-TESTE NOTIFICACAO): não entra em relatório nem em retrato. Decisão do Beto, 05/12/2026. */
+const ehProjetoDeTeste = (p) => /(^|[^A-Za-zÀ-ÿ])TESTE([^A-Za-zÀ-ÿ]|$)/i.test(p.Nome || '');
+
 const porNome = (a, b) => String(a).localeCompare(String(b), 'pt-BR');
 
 /** Agrupa por setor e, dentro, por cliente. Cada item traz dias (negativo = atrasado). */
@@ -114,4 +117,4 @@ function montarRelatorio({ hoje, projetos, marcos, planejamentos: plans, alertas
   };
 }
 
-module.exports = { ehProjetoDoPar, TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, planejamentos, montarRelatorio };
+module.exports = { ehProjetoDoPar, ehProjetoDeTeste, TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, planejamentos, montarRelatorio };
