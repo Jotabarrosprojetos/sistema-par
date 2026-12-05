@@ -8,7 +8,6 @@ import api from '../../utils/api'
 import { neutralizarFormula, htmlRelatorioSecoes } from '../../utils/tabelaPar'
 import { AGRUPAMENTOS, prepararSecoes } from '../../utils/relatorioSemanalExport'
 import { carimboEmissao } from '../../utils/carimbo'
-import { comEmissor } from '../../utils/emissor'
 import { BotaoPar, useTokens, COR } from '../tabelaPar/ui'
 
 const nomeAba = (titulo, usados) => {
@@ -63,7 +62,7 @@ export default function ExportarRelatorioSemanal({ secoes, referencia, setor }) 
       // A janela abre dentro do clique, antes de qualquer chamada ao servidor, para o navegador não bloquear.
       const w = window.open('', '_blank')
       if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-      w.document.write(comEmissor(htmlRelatorioSecoes({ titulo: 'Relatório da semana', subtitulo, secoes: prontas, emitidoEm: carimbo.legivel, carimbo: carimbo.titulo })))
+      w.document.write(htmlRelatorioSecoes({ titulo: 'Relatório da semana', subtitulo, secoes: prontas, emitidoEm: carimbo.legivel, carimbo: carimbo.titulo }))
       w.document.close()
     } else {
       XLSX.writeFile(montarExcel(prontas), `Relatorio_da_semana_${carimbo.arquivo}.xlsx`)
