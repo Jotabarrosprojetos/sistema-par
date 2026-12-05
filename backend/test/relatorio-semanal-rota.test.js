@@ -31,7 +31,10 @@ function injetar(rel, exportado) {
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
 }
 injetar('src/services/googleSheetsService.js', bancoFalso);
+const auditorias = [];
+injetar('src/middleware/audit.js', { registrarAuditoria: async (a) => { auditorias.push(a); } });
 const app = express();
+app.use(express.json());
 app.use('/api/relatorio-semanal', require('../src/routes/relatorioSemanal'));
 app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
 let servidor; let base;
@@ -89,4 +92,34 @@ test('Financeiro lê o relatório e vê todos os setores', async () => {
 test('lista do ClickUp que não é projeto do Par (sem ARQ-, INF- ou SAN-) não entra no relatório', async () => {
   const r = await ler('Diretoria', 'd@x');
   assert.ok(!JSON.stringify(r.corpo).includes('LISTA QUE NAO E PROJETO'));
+});
+
+async function exportar(perfilCadastro, corpo) {
+  const token = jwt.sign({ id: 'u1', nome: 'Beto', email: 'b@x', perfil: 'Admin', perfilCadastro }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + '/api/relatorio-semanal/exportacao', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  return { status: r.status, corpo: await r.json() };
+}
+
+test('exportar o relatório fica registrado na auditoria: quem, formato e grupos', async () => {
+  auditorias.length = 0;
+  const r = await exportar('Diretoria', { formato: 'pdf', grupos: ['aprovacoes', 'medicoes', 'aprovacoes'], setor: 'Arquitetura' });
+  assert.equal(r.status, 200);
+  assert.equal(auditorias.length, 1);
+  assert.equal(auditorias[0].acao, 'EXPORTAR');
+  assert.equal(auditorias[0].usuario.nome, 'Beto');
+  assert.deepEqual(auditorias[0].dadosDepois, { formato: 'pdf', grupos: ['aprovacoes', 'medicoes'], setor: 'Arquitetura' });
+});
+
+test('exportação: formato ou grupo inventado é recusado e não registra', async () => {
+  auditorias.length = 0;
+  assert.equal((await exportar('Diretoria', { formato: 'doc', grupos: ['aprovacoes'] })).status, 400);
+  assert.equal((await exportar('Diretoria', { formato: 'pdf', grupos: ['aprovacoes', 'qualquer'] })).status, 400);
+  assert.equal((await exportar('Diretoria', { formato: 'pdf', grupos: [] })).status, 400);
+  assert.equal(auditorias.length, 0);
+});
+
+test('exportação: perfil sem o relatório (Admin de TI) recebe 403 e não registra', async () => {
+  auditorias.length = 0;
+  assert.equal((await exportar('Admin', { formato: 'excel', grupos: ['cadastro'] })).status, 403);
+  assert.equal(auditorias.length, 0);
 });

@@ -3,7 +3,12 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis, normaliza } = require('../utils/setorDoPO');
+const { registrarAuditoria } = require('../middleware/audit');
 const { montarRelatorio, dataFortaleza, ehProjetoDoPar } = require('../utils/relatorioSemanal');
+
+// Grupos que o relatório da semana pode exportar (a tela escolhe quais entram no documento).
+const GRUPOS = ['aprovacoes', 'medicoes', 'planejamentos', 'persistentes', 'cadastro'];
+const FORMATOS = ['excel', 'pdf'];
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -28,6 +33,23 @@ router.get('/', async (req, res, next) => {
     const sincronizadoEm = marcos.reduce((m, r) => (r.Atualizado_Em && r.Atualizado_Em > m ? r.Atualizado_Em : m), '') || null;
     const marcosValidos = marcos.filter((r) => r.Atualizado_Em && r.Atualizado_Em >= limite);
     res.json(montarRelatorio({ hoje: dataFortaleza(Date.now()), projetos, marcos: marcosValidos, planejamentos: plans, alertas, perfil: perfilCadastroDe(req.user), sincronizadoEm }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/relatorio-semanal/exportacao — a tela avisa quando alguém exporta: fica registrado quem, o quê (formato e grupos) e quando.
+// A exportação em si sai no navegador; aqui só o registro (decisão do Beto, 05/12/2026).
+router.post('/exportacao', async (req, res, next) => {
+  try {
+    if (!PERFIS.includes(perfilCadastroDe(req.user))) return res.status(403).json({ error: 'Seu perfil não tem o relatório semanal.' });
+    const formato = String(req.body?.formato || '').toLowerCase();
+    const grupos = Array.isArray(req.body?.grupos) ? [...new Set(req.body.grupos.map(String))] : [];
+    if (!FORMATOS.includes(formato)) return res.status(400).json({ error: 'Formato inválido.' });
+    if (!grupos.length || grupos.some((g) => !GRUPOS.includes(g))) return res.status(400).json({ error: 'Grupos inválidos.' });
+    const setor = req.body?.setor ? String(req.body.setor).slice(0, 40) : '';
+    await registrarAuditoria({ tabela: 'Relatorio_Semanal', acao: 'EXPORTAR', nomeRegistro: `${formato.toUpperCase()}: ${grupos.join(', ')}`, dadosDepois: { formato, grupos, setor: setor || 'todos' }, usuario: req.user });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

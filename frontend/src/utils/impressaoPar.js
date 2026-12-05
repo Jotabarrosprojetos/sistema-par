@@ -28,6 +28,6 @@ export function faixaImpressao(titulo, subtitulo = '') {
 }
 
 /** Rodapé do documento impresso. */
-export function rodapeImpressao(documento, emitidoEm) {
-  return `<div class="rodape"><b>JOTA BARROS PROJETOS E ASSESSORIA</b> · ${esc(documento)} · emitido em ${esc(emitidoEm || '')}</div>`
+export function rodapeImpressao(documento, emitidoEm, emitidoPor = '') {
+  return `<div class="rodape"><b>JOTA BARROS PROJETOS E ASSESSORIA</b> · ${esc(documento)} · emitido em ${esc(emitidoEm || '')}${emitidoPor ? ` · ${esc(emitidoPor)}` : ''}</div>`
 }

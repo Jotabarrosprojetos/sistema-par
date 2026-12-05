@@ -1,3 +1,4 @@
+import { comEmissor } from '../utils/emissor'
 import { carimboEmissao } from '../utils/carimbo'
 import { esc } from "../utils/escapeHtml"
 import ListaPadrao from "../components/tabelaPar/ListaPadrao"
@@ -194,7 +195,7 @@ function gerarRelatorio(dados) {
     '</div></body></html>'
 
   const janela = window.open('', '_blank')
-  janela.document.write(html)
+  janela.document.write(comEmissor(html))
   janela.document.close()
   janela.focus()
   setTimeout(() => janela.print(), 700)

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import api from '../utils/api'
-import ExportarPar from '../components/tabelaPar/ExportarPar'
-import { BotaoPar, useTokens, COR } from '../components/tabelaPar/ui'
+import { DocumentChartBarIcon } from '@heroicons/react/24/outline'
+import ExportarRelatorioSemanal from '../components/relatorioSemanal/ExportarRelatorioSemanal'
+import { BotaoPar, ChipPar, useTokens, COR } from '../components/tabelaPar/ui'
 
 const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v || ''))
 const textoDias = (d) => (d < 0 ? `${-d} dia(s) de atraso` : d === 0 ? 'vence hoje' : `vence em ${d} dia(s)`)
@@ -24,12 +25,29 @@ const COLUNAS_MARCO = [
   { chave: 'responsavel', titulo: 'Responsável', largura: 130 },
 ]
 
+const COLUNAS_PLANEJAMENTO = [
+  { chave: 'projeto', titulo: 'Projeto', largura: 260 }, { chave: 'setor', titulo: 'Setor', largura: 100 },
+  { chave: 'cliente', titulo: 'Cliente', largura: 160 }, { chave: 'situacao', titulo: 'Situação', largura: 140 },
+]
+const COLUNAS_PERSISTENTE = [
+  { chave: 'projeto', titulo: 'Projeto', largura: 240 }, { chave: 'mensagem', titulo: 'Alerta', largura: 320 },
+  { chave: 'limpado', titulo: 'Limpado', largura: 200, valor: (l) => `em ${dataBR(l.limpadoDesde)}${l.limpadoPor ? ` por ${l.limpadoPor}` : ''}` },
+  { chave: 'semanas', titulo: 'Há quanto tempo', largura: 110, valor: (l) => `${l.semanas}ª semana` },
+]
+const COLUNAS_CADASTRO = [
+  { chave: 'projeto', titulo: 'Projeto', largura: 260 }, { chave: 'setor', titulo: 'Setor', largura: 100 },
+  { chave: 'pendencias', titulo: 'Pendências', largura: 300, valor: (l) => Object.entries(l.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ') },
+  { chave: 'total', titulo: 'Total', largura: 60, alinhar: 'right' },
+]
+const semSetor = 'Sem setor'
+const doSetor = (setor) => (x) => !setor || (x.setor || semSetor) === setor
+
 function Secao({ titulo, subtitulo, children, acoes }) {
   const t = useTokens()
   return (
     <section style={{ background: t.card, border: `1px solid ${t.borda}`, borderRadius: 14, padding: '16px 20px', marginBottom: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: t.texto, flex: 1 }}>{titulo}</h2>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: t.texto, flex: 1 }}>{titulo}</h2>
         {acoes}
       </div>
       {subtitulo && <div style={{ fontSize: 12, color: t.cinza, marginBottom: 12 }}>{subtitulo}</div>}
@@ -75,39 +93,71 @@ export default function RelatorioSemanal() {
   const t = useTokens()
   const [rel, setRel] = useState(null)
   const [carregando, setCarregando] = useState(true)
-  const [setor, setSetor] = useState('')
+  const [setor, setSetor] = useState('') // filtro de setor feito na tela: não recarrega e não apaga as outras opções
 
   const carregar = async () => {
     setCarregando(true)
-    try { setRel((await api.get('/relatorio-semanal', { params: setor ? { setor } : {} })).data) }
+    try { setRel((await api.get('/relatorio-semanal')).data) }
     catch (e) { toast.error(e.response?.data?.error || 'Não foi possível carregar o relatório.') }
     finally { setCarregando(false) }
   }
-  useEffect(() => { carregar() }, [setor]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { carregar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const aprov = useMemo(() => (rel ? achatar(rel.aprovacoes) : []), [rel])
-  const med = useMemo(() => (rel ? achatar(rel.medicoes) : []), [rel])
-  const setores = useMemo(() => (rel ? [...new Set([...rel.aprovacoes, ...rel.medicoes].map((s) => s.setor))] : []), [rel])
-  const opcoes = [{ rotulo: 'Setor', get: (l) => l.setor }, { rotulo: 'Cliente', get: (l) => l.cliente }]
+  // Os setores vêm do relatório inteiro: escolher um não esconde os outros.
+  const setores = useMemo(() => {
+    if (!rel) return []
+    const todos = [...rel.aprovacoes, ...rel.medicoes].map((s) => s.setor)
+      .concat(rel.planejamentos.pendentes.concat(rel.planejamentos.rejeitados).map((p) => p.setor || semSetor), rel.persistentes.map((p) => p.setor || semSetor), rel.cadastro.map((c) => c.setor || semSetor))
+    return [...new Set(todos)].sort((a, b) => (a === semSetor) - (b === semSetor) || a.localeCompare(b, 'pt-BR'))
+  }, [rel])
+  const v = useMemo(() => {
+    if (!rel) return null
+    const f = doSetor(setor)
+    const planej = [...rel.planejamentos.pendentes.map((p) => ({ ...p, situacao: 'Aguardando aprovação' })), ...rel.planejamentos.rejeitados.map((p) => ({ ...p, situacao: 'Rejeitado' }))]
+    return {
+      aprovacoes: rel.aprovacoes.filter(f), medicoes: rel.medicoes.filter(f),
+      planej: planej.filter(f), persistentes: rel.persistentes.filter(f), cadastro: rel.cadastro.filter(f),
+    }
+  }, [rel, setor])
 
   if (carregando && !rel) return <div style={{ padding: 24, color: t.cinza }}>Carregando o relatório...</div>
-  if (!rel) return <div style={{ padding: 24, color: t.cinza }}>Sem dados.</div>
+  if (!rel || !v) return <div style={{ padding: 24, color: t.cinza }}>Sem dados.</div>
+
+  const secoesExport = [
+    { chave: 'aprovacoes', titulo: 'Aprovações em atraso ou a vencer', colunas: COLUNAS_MARCO, linhas: achatar(v.aprovacoes), agrupavel: true },
+    { chave: 'medicoes', titulo: 'Medições em atraso ou a vencer', colunas: COLUNAS_MARCO, linhas: achatar(v.medicoes), agrupavel: true },
+    { chave: 'planejamentos', titulo: 'Planejamentos parados', colunas: COLUNAS_PLANEJAMENTO, linhas: v.planej },
+    { chave: 'persistentes', titulo: 'Limpado, mas continua', colunas: COLUNAS_PERSISTENTE, linhas: v.persistentes },
+    { chave: 'cadastro', titulo: 'Cadastro incompleto', colunas: COLUNAS_CADASTRO, linhas: v.cadastro },
+  ]
+
+  const quando = rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''
+  const mostrando = setor ? ` · setor ${setor}` : ''
+  const tabelaSimples = { width: '100%', borderCollapse: 'collapse', fontSize: 13 }
+  const cel = { padding: '6px 8px' }
 
   return (
-    <div style={{ padding: '20px 24px', maxWidth: 1200, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-        <div style={{ flex: 1 }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: t.texto }}>Relatório da semana</h1>
-          <div style={{ fontSize: 12, color: t.cinza }}>Referência: {dataBR(rel.referencia)}. As tarefas vêm da última sincronização com o ClickUp{rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''}.</div>
+    <div style={{ padding: '28px 32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+            <DocumentChartBarIcon style={{ width: 22, height: 22, color: COR.acao }} />
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: t.texto }}>Relatório da semana</h1>
+          </div>
+          <p style={{ margin: 0, fontSize: 13, color: t.cinza }}>Referência: {dataBR(rel.referencia)}{mostrando}. As tarefas vêm da última sincronização com o ClickUp{quando}.</p>
         </div>
-        {setores.length > 1 && (
-          <select value={setor} onChange={(e) => setSetor(e.target.value)} style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid ${t.borda}`, background: t.card, color: t.texto }}>
-            <option value="">Todos os setores</option>
-            {setores.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        )}
-        <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ExportarRelatorioSemanal secoes={secoesExport} referencia={dataBR(rel.referencia)} setor={setor} />
+          <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
+        </div>
       </div>
+
+      {setores.length > 1 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+          <ChipPar ativo={!setor} onClick={() => setSetor('')}>Todos os setores</ChipPar>
+          {setores.map((s) => <ChipPar key={s} ativo={setor === s} onClick={() => setSetor(setor === s ? '' : s)}>{s}</ChipPar>)}
+        </div>
+      )}
 
       {(!rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000) && (
         <div style={{ background: COR.ambarFundo, color: COR.ambar, border: `1px solid ${COR.ambar}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>
@@ -115,25 +165,23 @@ export default function RelatorioSemanal() {
         </div>
       )}
 
-      <Secao titulo={`Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer."
-        acoes={<ExportarPar titulo="Aprovações em atraso ou a vencer" nomeArquivo="Aprovacoes_semana" linhas={aprov} colunas={COLUNAS_MARCO} opcoesAgrupar={opcoes} descricaoFiltro={`Referência ${dataBR(rel.referencia)}`} />}>
-        <Marcos grupos={rel.aprovacoes} vazio="Nenhuma aprovação em atraso nem a vencer nesse prazo." />
+      <Secao titulo={`Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer.">
+        <Marcos grupos={v.aprovacoes} vazio="Nenhuma aprovação em atraso nem a vencer nesse prazo." />
       </Secao>
 
-      <Secao titulo={`Medições em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer."
-        acoes={<ExportarPar titulo="Medições em atraso ou a vencer" nomeArquivo="Medicoes_semana" linhas={med} colunas={COLUNAS_MARCO} opcoesAgrupar={opcoes} descricaoFiltro={`Referência ${dataBR(rel.referencia)}`} />}>
-        <Marcos grupos={rel.medicoes} vazio="Nenhuma medição em atraso nem a vencer nesse prazo." />
+      <Secao titulo={`Medições em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer.">
+        <Marcos grupos={v.medicoes} vazio="Nenhuma medição em atraso nem a vencer nesse prazo." />
       </Secao>
 
       <Secao titulo="Planejamentos parados" subtitulo="Aguardando aprovação da Diretoria ou rejeitados e esperando ajuste.">
-        {rel.planejamentos.pendentes.length + rel.planejamentos.rejeitados.length === 0 ? <Vazio texto="Nenhum planejamento parado." /> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        {!v.planej.length ? <Vazio texto="Nenhum planejamento parado." /> : (
+          <table style={tabelaSimples}>
             <tbody>
-              {[...rel.planejamentos.pendentes.map((p) => ({ ...p, situacao: 'Aguardando aprovação' })), ...rel.planejamentos.rejeitados.map((p) => ({ ...p, situacao: 'Rejeitado' }))].map((p, k) => (
+              {v.planej.map((p, k) => (
                 <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
-                  <td style={{ padding: '5px 8px', color: t.texto }}>{p.projeto}</td><td style={{ padding: '5px 8px', color: t.cinza }}>{p.setor}</td>
-                  <td style={{ padding: '5px 8px', color: t.cinza }}>{p.cliente}</td>
-                  <td style={{ padding: '5px 8px', fontWeight: 700, color: p.situacao === 'Rejeitado' ? COR.vermelho : COR.ambar }}>{p.situacao}</td>
+                  <td style={{ ...cel, color: t.texto }}>{p.projeto}</td><td style={{ ...cel, color: t.cinza }}>{p.setor}</td>
+                  <td style={{ ...cel, color: t.cinza }}>{p.cliente}</td>
+                  <td style={{ ...cel, fontWeight: 700, color: p.situacao === 'Rejeitado' ? COR.vermelho : COR.ambar }}>{p.situacao}</td>
                 </tr>
               ))}
             </tbody>
@@ -142,15 +190,15 @@ export default function RelatorioSemanal() {
       </Secao>
 
       <Secao titulo="Limpado, mas continua" subtitulo="Alertas que alguém limpou e o problema persiste, a partir da 2ª semana. Vão também para o relatório da Diretoria.">
-        {!rel.persistentes.length ? <Vazio texto="Nada persistindo desde a semana passada." /> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        {!v.persistentes.length ? <Vazio texto="Nada persistindo desde a semana passada." /> : (
+          <table style={tabelaSimples}>
             <tbody>
-              {rel.persistentes.map((p, k) => (
+              {v.persistentes.map((p, k) => (
                 <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
-                  <td style={{ padding: '5px 8px', color: t.texto }}>{p.projeto}</td>
-                  <td style={{ padding: '5px 8px', color: t.cinza }}>{p.mensagem}</td>
-                  <td style={{ padding: '5px 8px', color: t.cinza, whiteSpace: 'nowrap' }}>limpado em {dataBR(p.limpadoDesde)}{p.limpadoPor ? ` por ${p.limpadoPor}` : ''}</td>
-                  <td style={{ padding: '5px 8px', fontWeight: 700, color: COR.vermelho, whiteSpace: 'nowrap' }}>{p.semanas}ª semana</td>
+                  <td style={{ ...cel, color: t.texto }}>{p.projeto}</td>
+                  <td style={{ ...cel, color: t.cinza }}>{p.mensagem}</td>
+                  <td style={{ ...cel, color: t.cinza, whiteSpace: 'nowrap' }}>limpado em {dataBR(p.limpadoDesde)}{p.limpadoPor ? ` por ${p.limpadoPor}` : ''}</td>
+                  <td style={{ ...cel, fontWeight: 700, color: COR.vermelho, whiteSpace: 'nowrap' }}>{p.semanas}ª semana</td>
                 </tr>
               ))}
             </tbody>
@@ -159,14 +207,14 @@ export default function RelatorioSemanal() {
       </Secao>
 
       <Secao titulo="Cadastro incompleto" subtitulo="Quantidade de pendências de cadastro por projeto. Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
-        {!rel.cadastro.length ? <Vazio texto="Nenhuma pendência de cadastro." /> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        {!v.cadastro.length ? <Vazio texto="Nenhuma pendência de cadastro." /> : (
+          <table style={tabelaSimples}>
             <tbody>
-              {rel.cadastro.map((c, k) => (
+              {v.cadastro.map((c, k) => (
                 <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
-                  <td style={{ padding: '5px 8px', color: t.texto }}>{c.projeto}</td><td style={{ padding: '5px 8px', color: t.cinza }}>{c.setor}</td>
-                  <td style={{ padding: '5px 8px', color: t.cinza }}>{Object.entries(c.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ')}</td>
-                  <td style={{ padding: '5px 8px', fontWeight: 700, color: t.texto }}>{c.total}</td>
+                  <td style={{ ...cel, color: t.texto }}>{c.projeto}</td><td style={{ ...cel, color: t.cinza }}>{c.setor}</td>
+                  <td style={{ ...cel, color: t.cinza }}>{Object.entries(c.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ')}</td>
+                  <td style={{ ...cel, fontWeight: 700, color: t.texto }}>{c.total}</td>
                 </tr>
               ))}
             </tbody>

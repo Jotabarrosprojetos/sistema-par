@@ -1,4 +1,5 @@
 import { CSS_IMPRESSAO, faixaImpressao, rodapeImpressao } from './impressaoPar.js'
+import { textoEmissor } from './emissor.js'
 // Lógica pura do kit de tabelas do Par (ordenar, agrupar, preparar exportação). Sem React, testável com node --test.
 // Padrão pedido pelo Beto em 02/12/2026: vale para todas as tabelas do Par.
 
@@ -107,8 +108,8 @@ export function neutralizarFormula(v) {
 
 const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** HTML do relatório para imprimir ou salvar em PDF, no padrão da identidade da Jota Barros (faixa índigo, Arial). */
-export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm, carimbo = '' }) {
+/** Tabela HTML (cabeçalho, grupos, linhas e total) de uma exportação preparada. Devolve { html, total } (total = quantidade de linhas). */
+function tabelaHtml(preparado, agruparPor) {
   const { cabecalho, colunas, grupos, totais } = preparado
   const temSoma = (somas) => (somas || []).some((v) => v !== null && v !== undefined)
   const primeira = (somas) => (somas || []).findIndex((v) => v !== null && v !== undefined)
@@ -131,9 +132,32 @@ export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitid
   }).join('')
   const total = grupos.reduce((s, g) => s + g.linhas.length, 0)
   const rodapeSoma = total > 1 && temSoma(totais) && primeira(totais) > 0 ? `<tfoot><tr>${celulasDeSoma(totais, 'Total geral')}</tr></tfoot>` : ''
+  return { html: `<table><thead>${cab}</thead><tbody>${corpo}</tbody>${rodapeSoma}</table>`, total }
+}
+
+/** HTML do relatório para imprimir ou salvar em PDF, no padrão da identidade da Jota Barros (faixa índigo, Arial). */
+export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm, carimbo = '', emitidoPor = textoEmissor() }) {
+  const { html: tabela, total } = tabelaHtml(preparado, agruparPor)
   const sub = `${subtitulo || ''} · ${total} registros${agruparPor ? ` · agrupado por ${String(agruparPor).toLowerCase()}` : ''}`
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
-    <table><thead>${cab}</thead><tbody>${corpo}</tbody>${rodapeSoma}</table>
-    ${rodapeImpressao(titulo, emitidoEm)}</div>
+    ${tabela}
+    ${rodapeImpressao(titulo, emitidoEm, emitidoPor)}</div>
+    <script>window.onload=function(){window.print()}<\/script></body></html>`
+}
+
+/**
+ * Um PDF com várias seções (relatório da semana). secoes: [{ titulo, preparado, agruparPor }]. Seção sem linhas entra como
+ * "Nada a informar" (decisão do Beto, 05/12/2026): quem lê vê que o grupo foi conferido e está limpo.
+ */
+export function htmlRelatorioSecoes({ titulo, subtitulo, secoes, emitidoEm, carimbo = '', emitidoPor = textoEmissor() }) {
+  const blocos = secoes.map((s) => {
+    const { html, total } = tabelaHtml(s.preparado, s.agruparPor)
+    const info = total ? `${total} registro(s)${s.agruparPor ? ` · agrupado por ${String(s.agruparPor).toLowerCase()}` : ''}` : ''
+    return `<h2 class="sec">${esc(s.titulo)}${info ? ` <span>${esc(info)}</span>` : ''}</h2>${total ? html : '<p class="nada">Nada a informar.</p>'}`
+  }).join('')
+  const css = `${CSS_IMPRESSAO}h2.sec{font-size:12px;color:#2A1C47;margin:14px 0 5px;border-bottom:2px solid #DCD7EA;padding-bottom:3px;page-break-after:avoid}h2.sec span{font-size:9px;color:#66667A;font-weight:400}p.nada{margin:4px 0 8px;color:#66667A;font-size:10px}`
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${css}</style></head><body>${faixaImpressao(titulo, subtitulo || '')}<div class="corpo">
+    ${blocos}
+    ${rodapeImpressao(titulo, emitidoEm, emitidoPor)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`
 }

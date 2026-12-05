@@ -1,4 +1,5 @@
-﻿import { carimboEmissao } from '../utils/carimbo'
+﻿import { comEmissor } from '../utils/emissor'
+import { carimboEmissao } from '../utils/carimbo'
 import { dataOuTexto, rotuloInicioOS, ehDataISO } from '../utils/osExterna'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { esc } from '../utils/escapeHtml'
@@ -84,7 +85,7 @@ function gerarPDFBaseline(b, nomeProjeto) {
   </body></html>`
 
   const win = window.open('', '_blank')
-  win.document.write(html)
+  win.document.write(comEmissor(html))
   win.document.close()
   setTimeout(() => win.print(), 500)
 }

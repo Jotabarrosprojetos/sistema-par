@@ -1,3 +1,4 @@
+import { comEmissor } from '../utils/emissor'
 import { carimboEmissao } from '../utils/carimbo'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { toast } from 'react-hot-toast'
@@ -112,7 +113,7 @@ export default function BaselineReal() {
     const r = p.recebimentos.resumo
     const w = window.open('', '_blank')
     if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Previsto x recebido ${carimboEmissao().titulo}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    w.document.write(comEmissor(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Previsto x recebido ${carimboEmissao().titulo}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{font-family:Arial,sans-serif;font-size:10px;margin:18px;color:#1E1B2B}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 6px;color:#66667A}
       table{border-collapse:collapse;width:100%;margin-top:8px;font-size:10px}th,td{border:1px solid #BFBFBF;padding:3px 5px;text-align:left}th{background:#F1EFF6}td.n{text-align:right;white-space:nowrap}
       tfoot td{font-weight:700;background:#F1EFF6}@page{size:A4 landscape;margin:10mm}</style></head><body>
@@ -121,7 +122,7 @@ export default function BaselineReal() {
       <p>Contrato ${esc(fmt(p.valorContrato))} · Recebido (OPP) ${esc(fmt(p.totalRecebido))} · A receber ${esc(fmt(p.saldoReceber))} · Prazo médio após a previsão: ${r.prazoMedioAposPrevisaoDias ?? '—'} dias · após o vencimento: ${r.prazoMedioAposVencimentoDias ?? '—'} dias</p>
       <table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${corpo}</tbody>
       <tfoot><tr><td>${temFiltroLinha ? 'TOTAL (filtrado)' : 'TOTAL'}</td><td></td><td class="n">${esc(fmt(totais.previsto))}</td><td></td><td></td><td class="n">${esc(fmt(totais.recebido))}</td><td colspan="5"></td></tr></tfoot></table>
-      <script>window.onload=function(){window.print()}<\/script></body></html>`)
+      <script>window.onload=function(){window.print()}<\/script></body></html>`))
     w.document.close()
   }
 

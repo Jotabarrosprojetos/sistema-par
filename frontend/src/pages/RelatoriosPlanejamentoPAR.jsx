@@ -1,3 +1,4 @@
+import { comEmissor } from '../utils/emissor'
 import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
 import { useState, useEffect } from "react"
@@ -270,7 +271,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
 </html>`
 
     const janela = window.open("", "_blank")
-    janela.document.write(html)
+    janela.document.write(comEmissor(html))
     janela.document.close()
     janela.focus()
     setTimeout(() => janela.print(), 600)
@@ -581,7 +582,7 @@ function imprimirConsolidado(lista, detalhes, recebidoMap = {}) {
   </body></html>`
 
   const w = window.open("", "_blank")
-  w.document.write(html)
+  w.document.write(comEmissor(html))
   w.document.close()
   w.focus()
   setTimeout(() => w.print(), 400)
