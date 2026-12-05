@@ -1,0 +1,65 @@
+// Rota do relatório semanal: PO só vê o setor dele; Admin de TI não tem o relatório. node --test
+process.env.JWT_SECRET = 'segredo-de-teste';
+delete process.env.USE_POSTGRES;
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const http = require('node:http');
+const jwt = require('jsonwebtoken');
+const express = require('express');
+
+const venc = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+const tabelas = {
+  Projetos_Contratos: [
+    { ID_Projeto: 'p1', Nome: 'ARQ A', Cliente: 'C1', Setor: 'Arquitetura', Status: 'Em Andamento' },
+    { ID_Projeto: 'p2', Nome: 'SAN B', Cliente: 'C2', Setor: 'Saneamento', Status: 'Em Andamento' },
+    { ID_Projeto: 'p3', Nome: 'ARQ velho', Cliente: 'C3', Setor: 'Arquitetura', Status: 'Concluído' },
+  ],
+  Tarefas_Marco: [
+    { ID: 't1', ID_Projeto: 'p1', Tipo: 'Aprovação', Nome: 'A1', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
+    { ID: 't2', ID_Projeto: 'p2', Tipo: 'Aprovação', Nome: 'A2', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
+    { ID: 't3', ID_Projeto: 'p3', Tipo: 'Medição', Nome: 'M3', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '' },
+  ],
+  Planejamentos: [], Alertas: [],
+};
+const bancoFalso = new Proxy({ async readSheet(t) { return tabelas[t] || []; } }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
+function injetar(rel, exportado) {
+  const f = require.resolve(path.join(__dirname, '..', rel));
+  require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
+}
+injetar('src/services/googleSheetsService.js', bancoFalso);
+const app = express();
+app.use('/api/relatorio-semanal', require('../src/routes/relatorioSemanal'));
+app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+let servidor; let base;
+test.before(async () => { await new Promise((ok) => { servidor = http.createServer(app).listen(0, ok); }); base = 'http://127.0.0.1:' + servidor.address().port; });
+test.after(() => { servidor.close(); setTimeout(() => process.exit(process.exitCode || 0), 300).unref(); });
+async function ler(perfilCadastro, email, caminho = '') {
+  const token = jwt.sign({ id: 'u', nome: 'X', email, perfil: perfilCadastro === 'Admin' ? 'Admin' : 'Admin', perfilCadastro }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const r = await fetch(base + '/api/relatorio-semanal' + caminho, { headers: { authorization: 'Bearer ' + token } });
+  return { status: r.status, corpo: await r.json() };
+}
+
+test('PO de Arquitetura só recebe o setor dele; projeto concluído não entra', async () => {
+  const r = await ler('PO', 'arquitetura@jbarrosprojetos.com.br');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.corpo.aprovacoes.map((s) => s.setor), ['Arquitetura']);
+  assert.equal(r.corpo.medicoes.length, 0, 'a medição é de projeto concluído');
+});
+
+test('PO com e-mail sem setor reconhecido não vê nada', async () => {
+  const r = await ler('PO', 'fulano@gmail.com');
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.aprovacoes.length, 0);
+});
+
+test('Diretoria vê todos os setores e pode filtrar por setor', async () => {
+  const r = await ler('Diretoria', 'd@x');
+  assert.deepEqual(r.corpo.aprovacoes.map((s) => s.setor).sort(), ['Arquitetura', 'Saneamento']);
+  const s = await ler('Diretoria', 'd@x', '?setor=Saneamento');
+  assert.deepEqual(s.corpo.aprovacoes.map((x) => x.setor), ['Saneamento']);
+});
+
+test('Admin de TI não tem o relatório', async () => {
+  assert.equal((await ler('Admin', 'ti@x')).status, 403);
+});

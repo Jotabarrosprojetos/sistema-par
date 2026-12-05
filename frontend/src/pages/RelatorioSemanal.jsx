@@ -1,0 +1,172 @@
+// Relatório semanal (PO, Diretoria, Financeiro): Aprovações e Medições em atraso ou a vencer em 15 dias,
+// por setor e agrupadas por cliente; planejamentos parados; problemas limpados que continuam; cadastro. (05/12/2026)
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'react-hot-toast'
+import api from '../utils/api'
+import ExportarPar from '../components/tabelaPar/ExportarPar'
+import { BotaoPar, useTokens, COR } from '../components/tabelaPar/ui'
+
+const dataBR = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10).split('-').reverse().join('/') : String(v || ''))
+const textoDias = (d) => (d < 0 ? `${-d} dia(s) de atraso` : d === 0 ? 'vence hoje' : `vence em ${d} dia(s)`)
+const ROTULO_TIPO = {
+  SEM_RESPONSAVEL: 'sem responsável', SEM_FASE: 'sem fase', SEM_CLIENTE: 'sem cliente', SEM_TEMPO_ESTIMADO: 'sem estimativa',
+  TAREFA_SEM_PRAZO: 'sem prazo', PRAZO_NAO_DEFINIDO: 'prazo não definido', DATA_INICIAL_NAO_DEFINIDA: 'sem data inicial',
+  EAP_TAREFA_GRANDE: 'tarefa grande', DAILY_SCRUM_PENDENTE: 'Daily Scrum', PAR_PLANEJAMENTO_ATRASADO: 'planejamento atrasado',
+  TAREFA_NAO_INICIADA: 'não iniciada', TAREFA_ATRASADA: 'tarefa atrasada', VINCULO_OPP_INCOMPLETO: 'vínculo OPP incompleto',
+}
+
+// Uma lista plana alimenta a tela e o Excel/PDF.
+const achatar = (grupos) => grupos.flatMap((s) => s.clientes.flatMap((c) => c.itens.map((i) => ({ setor: s.setor, cliente: c.cliente, ...i }))))
+const COLUNAS_MARCO = [
+  { chave: 'setor', titulo: 'Setor', largura: 90 }, { chave: 'cliente', titulo: 'Cliente', largura: 150 }, { chave: 'projeto', titulo: 'Projeto', largura: 220 },
+  { chave: 'tarefa', titulo: 'Tarefa', largura: 220 }, { chave: 'vencimento', titulo: 'Vencimento', largura: 90, valor: (l) => dataBR(l.vencimento) },
+  { chave: 'situacao', titulo: 'Situação', largura: 120, valor: (l) => `${l.situacao}: ${textoDias(l.dias)}` },
+  { chave: 'responsavel', titulo: 'Responsável', largura: 130 },
+]
+
+function Secao({ titulo, subtitulo, children, acoes }) {
+  const t = useTokens()
+  return (
+    <section style={{ background: t.card, border: `1px solid ${t.borda}`, borderRadius: 14, padding: '16px 20px', marginBottom: 18 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: t.texto, flex: 1 }}>{titulo}</h2>
+        {acoes}
+      </div>
+      {subtitulo && <div style={{ fontSize: 12, color: t.cinza, marginBottom: 12 }}>{subtitulo}</div>}
+      {children}
+    </section>
+  )
+}
+
+function Vazio({ texto }) {
+  const t = useTokens()
+  return <div style={{ fontSize: 13, color: t.cinza, padding: '8px 0' }}>{texto}</div>
+}
+
+function Marcos({ grupos, vazio }) {
+  const t = useTokens()
+  if (!grupos.length) return <Vazio texto={vazio} />
+  return grupos.map((s) => (
+    <div key={s.setor} style={{ marginTop: 10 }}>
+      <div style={{ fontWeight: 800, fontSize: 13, color: COR.acao, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{s.setor}</div>
+      {s.clientes.map((c) => (
+        <div key={c.cliente} style={{ margin: '8px 0 0 10px' }}>
+          <div style={{ fontWeight: 700, fontSize: 13, color: t.texto }}>{c.cliente} <span style={{ color: t.cinza, fontWeight: 600 }}>({c.itens.length})</span></div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginTop: 4 }}>
+            <tbody>
+              {c.itens.map((i, k) => (
+                <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
+                  <td style={{ padding: '5px 8px', color: t.texto }}>{i.projeto}</td>
+                  <td style={{ padding: '5px 8px', color: t.texto }}>{i.link ? <a href={i.link} target="_blank" rel="noreferrer" style={{ color: COR.acao }}>{i.tarefa}</a> : i.tarefa}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza, whiteSpace: 'nowrap' }}>{dataBR(i.vencimento)}</td>
+                  <td style={{ padding: '5px 8px', whiteSpace: 'nowrap', fontWeight: 700, color: i.dias < 0 ? COR.vermelho : COR.ambar }}>{textoDias(i.dias)}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza }}>{i.responsavel || 'sem responsável'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  ))
+}
+
+export default function RelatorioSemanal() {
+  const t = useTokens()
+  const [rel, setRel] = useState(null)
+  const [carregando, setCarregando] = useState(true)
+  const [setor, setSetor] = useState('')
+
+  const carregar = async () => {
+    setCarregando(true)
+    try { setRel((await api.get('/relatorio-semanal', { params: setor ? { setor } : {} })).data) }
+    catch (e) { toast.error(e.response?.data?.error || 'Não foi possível carregar o relatório.') }
+    finally { setCarregando(false) }
+  }
+  useEffect(() => { carregar() }, [setor]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const aprov = useMemo(() => (rel ? achatar(rel.aprovacoes) : []), [rel])
+  const med = useMemo(() => (rel ? achatar(rel.medicoes) : []), [rel])
+  const setores = useMemo(() => (rel ? [...new Set([...rel.aprovacoes, ...rel.medicoes].map((s) => s.setor))] : []), [rel])
+  const opcoes = [{ rotulo: 'Setor', get: (l) => l.setor }, { rotulo: 'Cliente', get: (l) => l.cliente }]
+
+  if (carregando && !rel) return <div style={{ padding: 24, color: t.cinza }}>Carregando o relatório...</div>
+  if (!rel) return <div style={{ padding: 24, color: t.cinza }}>Sem dados.</div>
+
+  return (
+    <div style={{ padding: '20px 24px', maxWidth: 1200, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+        <div style={{ flex: 1 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: t.texto }}>Relatório da semana</h1>
+          <div style={{ fontSize: 12, color: t.cinza }}>Referência: {dataBR(rel.referencia)}. As tarefas vêm da última sincronização com o ClickUp.</div>
+        </div>
+        {setores.length > 1 && (
+          <select value={setor} onChange={(e) => setSetor(e.target.value)} style={{ padding: '6px 10px', borderRadius: 8, border: `1px solid ${t.borda}`, background: t.card, color: t.texto }}>
+            <option value="">Todos os setores</option>
+            {setores.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
+        <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
+      </div>
+
+      <Secao titulo={`Aprovações em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer."
+        acoes={<ExportarPar titulo="Aprovações em atraso ou a vencer" nomeArquivo="Aprovacoes_semana" linhas={aprov} colunas={COLUNAS_MARCO} opcoesAgrupar={opcoes} descricaoFiltro={`Referência ${dataBR(rel.referencia)}`} />}>
+        <Marcos grupos={rel.aprovacoes} vazio="Nenhuma aprovação em atraso nem a vencer nesse prazo." />
+      </Secao>
+
+      <Secao titulo={`Medições em atraso ou a vencer em ${rel.janelaDias} dias`} subtitulo="Por setor, agrupadas por cliente. Serve para cobrar antes de vencer."
+        acoes={<ExportarPar titulo="Medições em atraso ou a vencer" nomeArquivo="Medicoes_semana" linhas={med} colunas={COLUNAS_MARCO} opcoesAgrupar={opcoes} descricaoFiltro={`Referência ${dataBR(rel.referencia)}`} />}>
+        <Marcos grupos={rel.medicoes} vazio="Nenhuma medição em atraso nem a vencer nesse prazo." />
+      </Secao>
+
+      <Secao titulo="Planejamentos parados" subtitulo="Aguardando aprovação da Diretoria ou rejeitados e esperando ajuste.">
+        {rel.planejamentos.pendentes.length + rel.planejamentos.rejeitados.length === 0 ? <Vazio texto="Nenhum planejamento parado." /> : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <tbody>
+              {[...rel.planejamentos.pendentes.map((p) => ({ ...p, situacao: 'Aguardando aprovação' })), ...rel.planejamentos.rejeitados.map((p) => ({ ...p, situacao: 'Rejeitado' }))].map((p, k) => (
+                <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
+                  <td style={{ padding: '5px 8px', color: t.texto }}>{p.projeto}</td><td style={{ padding: '5px 8px', color: t.cinza }}>{p.setor}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza }}>{p.cliente}</td>
+                  <td style={{ padding: '5px 8px', fontWeight: 700, color: p.situacao === 'Rejeitado' ? COR.vermelho : COR.ambar }}>{p.situacao}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Secao>
+
+      <Secao titulo="Limpado, mas continua" subtitulo="Alertas que alguém limpou e o problema persiste, a partir da 2ª semana. Vão também para o relatório da Diretoria.">
+        {!rel.persistentes.length ? <Vazio texto="Nada persistindo desde a semana passada." /> : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <tbody>
+              {rel.persistentes.map((p, k) => (
+                <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
+                  <td style={{ padding: '5px 8px', color: t.texto }}>{p.projeto}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza }}>{p.mensagem}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza, whiteSpace: 'nowrap' }}>limpado em {dataBR(p.limpadoDesde)}{p.limpadoPor ? ` por ${p.limpadoPor}` : ''}</td>
+                  <td style={{ padding: '5px 8px', fontWeight: 700, color: COR.vermelho, whiteSpace: 'nowrap' }}>{p.semanas}ª semana</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Secao>
+
+      <Secao titulo="Cadastro incompleto" subtitulo="Quantidade de pendências de cadastro por projeto. Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
+        {!rel.cadastro.length ? <Vazio texto="Nenhuma pendência de cadastro." /> : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <tbody>
+              {rel.cadastro.map((c, k) => (
+                <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
+                  <td style={{ padding: '5px 8px', color: t.texto }}>{c.projeto}</td><td style={{ padding: '5px 8px', color: t.cinza }}>{c.setor}</td>
+                  <td style={{ padding: '5px 8px', color: t.cinza }}>{Object.entries(c.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ')}</td>
+                  <td style={{ padding: '5px 8px', fontWeight: 700, color: t.texto }}>{c.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Secao>
+    </div>
+  )
+}

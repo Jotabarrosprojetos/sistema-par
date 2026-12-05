@@ -42,6 +42,7 @@ const NAV_GROUPS = [
   {
     label: 'Acompanhamento',
     items: [
+      { to: '/relatorio-semanal', label: 'Relatório da semana',   icon: ClipboardDocumentListIcon, perfis: ['PO', 'Coordenador', 'Diretoria', 'Financeiro', 'Comercial', 'Leitura-Financeiro', 'Leitura-Comercial'] },
       { to: '/medicoes',     label: 'Medições & Faturamento',   icon: ChartBarIcon,             perfis: ['PO', 'Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
       { to: '/extrato',               label: 'Extrato por Projeto',      icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
     ],

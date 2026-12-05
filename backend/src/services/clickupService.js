@@ -662,6 +662,21 @@ async function gerarAlertasProjeto(tasks, projeto, ctx = {}) {
   if (desired.size > 0 || existentes.length > 0) {
     broadcast('alert', { count: desired.size, projetoId: projeto.ID_Projeto });
   }
+
+  // Aprovações e Medições abertas do projeto, para o relatório semanal (lido do banco, sem chamar o ClickUp na hora).
+  try {
+    await gravarMarcos(tasks, projeto, ctx.marcosAtual);
+  } catch (err) {
+    console.warn('[ClickUp] Tarefas_Marco não gravadas:', err.message);
+  }
+}
+
+async function gravarMarcos(tasks, projeto, marcosAtual) {
+  const { extrairMarcos } = require('../utils/relatorioSemanal');
+  const novas = extrairMarcos(tasks, projeto, { estaFechada: isClosed });
+  const antigas = (marcosAtual || await db.readSheet('Tarefas_Marco')).filter(r => r.ID_Projeto === projeto.ID_Projeto);
+  for (const r of antigas) await db.deleteRowById('Tarefas_Marco', 'ID', r.ID);
+  if (novas.length > 0) await db.insertManyRows('Tarefas_Marco', novas);
 }
 
 // ── Atualizar status e progresso dos projetos ─────────────────────────────────
@@ -1014,6 +1029,8 @@ async function _doSync(opts = {}) {
   // excessivo de transferencia no Neon, achado em 26/10/2026).
   const planejamentosParaAlertas = await db.readSheet('Planejamentos');
   const alertasParaSync = await db.readSheet('Alertas');
+  let marcosParaSync = null;
+  try { marcosParaSync = await db.readSheet('Tarefas_Marco'); } catch { marcosParaSync = null; }
 
   for (const item of listasAtivas) {
     try {
@@ -1030,7 +1047,7 @@ async function _doSync(opts = {}) {
       const projeto = projetos.find(p => p.ID_ClickUp === item.id);
       if (projeto) {
         await syncProjectStatuses(mapped, [projeto], [item]);
-        await gerarAlertasProjeto(mapped, projeto, { planejamentos: planejamentosParaAlertas, alertasAtual: alertasParaSync });
+        await gerarAlertasProjeto(mapped, projeto, { planejamentos: planejamentosParaAlertas, alertasAtual: alertasParaSync, marcosAtual: marcosParaSync });
       }
       // Guarda so uma versao ENXUTA de cada task pro resto do sync (OS Interna,
       // mapa lista->projeto e fallback de time_spent). A task crua do ClickUp traz

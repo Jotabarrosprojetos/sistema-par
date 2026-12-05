@@ -100,6 +100,11 @@ async function ensureSheetsExist() {
       "Data_Geracao" TEXT, "Setor_Destino" TEXT, "Visto_Por" TEXT, "Status" TEXT,
       "Nivel" TEXT, "Link_ClickUp" TEXT
     )`,
+    `CREATE TABLE IF NOT EXISTS "Tarefas_Marco" (
+      "ID" TEXT PRIMARY KEY, "ID_Projeto" TEXT, "Tipo" TEXT, "Nome" TEXT, "Vencimento" TEXT,
+      "Status" TEXT, "Responsavel" TEXT, "Link_ClickUp" TEXT, "Atualizado_Em" TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS "idx_tarefas_marco_projeto" ON "Tarefas_Marco" ("ID_Projeto")`,
     `CREATE TABLE IF NOT EXISTS "Conferencias_Diarias" (
       "ID" TEXT PRIMARY KEY, "Data" TEXT, "Status" TEXT, "Gerado_Em" TEXT, "Resumo_JSON" TEXT,
       "Achados_JSON" TEXT, "Resolvidos_JSON" TEXT, "Novos" TEXT, "Erro" TEXT
