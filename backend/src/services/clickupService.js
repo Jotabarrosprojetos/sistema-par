@@ -1033,6 +1033,7 @@ async function _doSync(opts = {}) {
   try { marcosParaSync = await db.readSheet('Tarefas_Marco'); } catch { marcosParaSync = null; }
 
   const tarefasAbertas = {}; // por projeto, para o retrato diário (denominador do cadastro)
+  let listasComFalha = 0;
   for (const item of listasAtivas) {
     try {
       const tasks = await getTasks(item.id);
@@ -1070,13 +1071,14 @@ async function _doSync(opts = {}) {
         });
       }
     } catch (err) {
+      listasComFalha++;
       console.error(`[ClickUp] Erro ao buscar tarefas da lista ${item.name}:`, err.message);
     }
   }
 
   // Retrato diário do relatório da semana: uma foto por dia, depois que as tarefas foram lidas. Falha aqui nunca derruba a sincronização.
   try {
-    const r = await require('./retratoService').gravarRetratoDiario({ db, tarefasAbertas });
+    const r = await require('./retratoService').gravarRetratoDiario({ db, tarefasAbertas, completa: listasComFalha === 0 });
     if (r.gravado) console.log(`[Retrato] ${r.data}: ${r.marcos} tarefas e ${r.linhas} medidas gravadas.`);
     else if (r.motivo !== 'ja_existe') console.warn(`[Retrato] ${r.data}: não gravado (${r.motivo}).`);
   } catch (err) {

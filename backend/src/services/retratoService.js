@@ -6,10 +6,12 @@ const { montarRetrato } = require('../utils/retratoDiario');
 
 const DOIS_DIAS_MS = 2 * 24 * 60 * 60 * 1000;
 
-async function gravarRetratoDiario({ db, tarefasAbertas = {}, agora = new Date() }) {
+async function gravarRetratoDiario({ db, tarefasAbertas = {}, completa = true, agora = new Date() }) {
   const hoje = dataFortaleza(agora.getTime());
   const controle = await db.readSheet('Retrato_Controle');
   if (controle.some((c) => c.Data === hoje)) return { gravado: false, motivo: 'ja_existe', data: hoje };
+  // Lista do ClickUp que falhou deixaria o projeto com zero tarefas na foto e distorceria os percentuais: espera a próxima sincronização.
+  if (!completa) return { gravado: false, motivo: 'sincronizacao_incompleta', data: hoje };
 
   const [projetos, marcos, plans, alertas] = await Promise.all([
     db.readSheet('Projetos_Contratos'), db.readSheet('Tarefas_Marco'), db.readSheet('Planejamentos'), db.readSheet('Alertas'),

@@ -129,3 +129,20 @@ test('o dia vira pela data de Fortaleza, não pela de Greenwich', async () => {
   const r = await gravarRetratoDiario({ db, tarefasAbertas, agora: new Date('2026-12-08T02:30:00.000Z') }); // ainda 07/12 às 23:30 em Fortaleza
   assert.equal(r.data, '2026-12-07');
 });
+
+test('sincronização incompleta (lista do ClickUp falhou) não grava foto nem marca o dia', async () => {
+  const db = bancoFalso(tabelasOk);
+  const r = await gravarRetratoDiario({ db, tarefasAbertas, completa: false, agora: AGORA });
+  assert.equal(r.gravado, false);
+  assert.equal(r.motivo, 'sincronizacao_incompleta');
+  assert.equal(db.gravados.Retrato_Controle.length, 0);
+  assert.equal(db.gravados.Retrato_Dia.length, 0);
+});
+
+test('tarefa em backlog nunca sai marcada como atrasada (não se soma backlog por engano)', () => {
+  const { marcoRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas, tarefasAbertas });
+  const bl = marcoRows.find((r) => r.ID_Tarefa === 'a4');
+  assert.equal(bl.Backlog, '1');
+  assert.equal(bl.Atrasada, '0');
+  assert.equal(bl.Dias, '-36', 'o prazo continua guardado para recalcular se o Beto decidir diferente');
+});
