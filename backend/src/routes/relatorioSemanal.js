@@ -3,7 +3,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis, normaliza } = require('../utils/setorDoPO');
-const { montarRelatorio, dataFortaleza } = require('../utils/relatorioSemanal');
+const { montarRelatorio, dataFortaleza, ehProjetoDoPar } = require('../utils/relatorioSemanal');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -22,7 +22,7 @@ router.get('/', async (req, res, next) => {
     let projetos = ids ? projetosTodos.filter((p) => ids.has(p.ID_Projeto)) : projetosTodos;
     if (req.query.setor) projetos = projetos.filter((p) => normaliza(p.Setor) === normaliza(req.query.setor));
     // Projeto concluído ou arquivado não entra (mesma regra do filtro de 03/12).
-    projetos = projetos.filter((p) => !/conclu|arquiv/i.test(p.Status || ''));
+    projetos = projetos.filter((p) => ehProjetoDoPar(p) && !/conclu|arquiv/i.test(p.Status || ''));
     // Marco que a sincronização não renova há mais de 2 dias (lista que saiu da sincronização) não vale: evita atraso fantasma.
     const limite = new Date(Date.now() - 2 * 86400000).toISOString();
     const sincronizadoEm = marcos.reduce((m, r) => (r.Atualizado_Em && r.Atualizado_Em > m ? r.Atualizado_Em : m), '') || null;

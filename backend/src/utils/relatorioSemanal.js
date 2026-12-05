@@ -29,6 +29,9 @@ function extrairMarcos(tasks, projeto, { estaFechada = () => false, agora = new 
   return linhas;
 }
 
+/** Só projeto do Par: nome começa com ARQ-, INF- ou SAN- (mesma regra da tela de Projetos). Listas do ClickUp que não são projeto ficam de fora. */
+const ehProjetoDoPar = (p) => /^(ARQ|INF|SAN)-/i.test(p.Nome || '') || /CENTRO ESPECIALIZADO DE REABILITA/i.test(p.Nome || '');
+
 const porNome = (a, b) => String(a).localeCompare(String(b), 'pt-BR');
 
 /** Agrupa por setor e, dentro, por cliente. Cada item traz dias (negativo = atrasado). */
@@ -111,4 +114,4 @@ function montarRelatorio({ hoje, projetos, marcos, planejamentos: plans, alertas
   };
 }
 
-module.exports = { TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, planejamentos, montarRelatorio };
+module.exports = { ehProjetoDoPar, TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, planejamentos, montarRelatorio };

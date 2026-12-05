@@ -11,14 +11,16 @@ const express = require('express');
 const venc = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 const tabelas = {
   Projetos_Contratos: [
-    { ID_Projeto: 'p1', Nome: 'ARQ A', Cliente: 'C1', Setor: 'Arquitetura', Status: 'Em Andamento' },
-    { ID_Projeto: 'p2', Nome: 'SAN B', Cliente: 'C2', Setor: 'Saneamento', Status: 'Em Andamento' },
-    { ID_Projeto: 'p3', Nome: 'ARQ velho', Cliente: 'C3', Setor: 'Arquitetura', Status: 'Concluído' },
+    { ID_Projeto: 'p1', Nome: 'ARQ-2026-1 A', Cliente: 'C1', Setor: 'Arquitetura', Status: 'Em Andamento' },
+    { ID_Projeto: 'p2', Nome: 'SAN-30 B', Cliente: 'C2', Setor: 'Saneamento', Status: 'Em Andamento' },
+    { ID_Projeto: 'p3', Nome: 'ARQ-2025-9 velho', Cliente: 'C3', Setor: 'Arquitetura', Status: 'Concluído' },
+    { ID_Projeto: 'p9', Nome: 'PROPOSTAS DE LICITAÇÃO', Cliente: '', Setor: 'Arquitetura', Status: 'Em Andamento' },
   ],
   Tarefas_Marco: [
     { ID: 't1', ID_Projeto: 'p1', Tipo: 'Aprovação', Nome: 'A1', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't2', ID_Projeto: 'p2', Tipo: 'Aprovação', Nome: 'A2', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't3', ID_Projeto: 'p3', Tipo: 'Medição', Nome: 'M3', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
+    { ID: 't9', ID_Projeto: 'p9', Tipo: 'Aprovação', Nome: 'LISTA QUE NAO E PROJETO', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date().toISOString() },
     { ID: 't4', ID_Projeto: 'p1', Tipo: 'Medição', Nome: 'M4 velha', Vencimento: venc, Status: 'x', Responsavel: '', Link_ClickUp: '', Atualizado_Em: new Date(Date.now() - 5 * 86400000).toISOString() },
   ],
   Planejamentos: [], Alertas: [],
@@ -82,4 +84,9 @@ test('Financeiro lê o relatório e vê todos os setores', async () => {
   const r = await ler('Financeiro', 'f@x');
   assert.equal(r.status, 200);
   assert.equal(r.corpo.aprovacoes.length, 2);
+});
+
+test('lista do ClickUp que não é projeto do Par (sem ARQ-, INF- ou SAN-) não entra no relatório', async () => {
+  const r = await ler('Diretoria', 'd@x');
+  assert.ok(!JSON.stringify(r.corpo).includes('LISTA QUE NAO E PROJETO'));
 });
