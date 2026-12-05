@@ -83,7 +83,7 @@ export default function RelatorioSemanal() {
   const t = useTokens()
   const [rel, setRel] = useState(null)
   const [carregando, setCarregando] = useState(true)
-  const [abertos, setAbertos] = useState({ aprovacoes: true, medicoes: true, planejamentos: true, persistentes: true, cadastro: true })
+  const [abertos, setAbertos] = useState({ aprovacoes: true, medicoes: true, planejamentos: true, persistentes: true, cadastro: true, execucao: true })
   const [setor, setSetor] = useState('') // filtro de setor feito na tela: não recarrega e não apaga as outras opções
 
   const carregar = async () => {
@@ -98,7 +98,7 @@ export default function RelatorioSemanal() {
   const setores = useMemo(() => {
     if (!rel) return []
     const todos = [...rel.aprovacoes, ...rel.medicoes].map((s) => s.setor)
-      .concat(rel.planejamentos.pendentes.concat(rel.planejamentos.rejeitados).map((p) => p.setor || semSetor), rel.persistentes.map((p) => p.setor || semSetor), rel.cadastro.map((c) => c.setor || semSetor))
+      .concat(rel.planejamentos.pendentes.concat(rel.planejamentos.rejeitados).map((p) => p.setor || semSetor), rel.persistentes.map((p) => p.setor || semSetor), rel.cadastro.map((c) => c.setor || semSetor), (rel.execucao || []).map((c) => c.setor || semSetor))
     return [...new Set(todos)].sort((a, b) => (a === semSetor) - (b === semSetor) || a.localeCompare(b, 'pt-BR'))
   }, [rel])
   const v = useMemo(() => {
@@ -107,7 +107,7 @@ export default function RelatorioSemanal() {
     const planej = [...rel.planejamentos.pendentes.map((p) => ({ ...p, situacao: 'Aguardando aprovação' })), ...rel.planejamentos.rejeitados.map((p) => ({ ...p, situacao: 'Rejeitado' }))]
     return {
       aprovacoes: rel.aprovacoes.filter(f), medicoes: rel.medicoes.filter(f),
-      planej: planej.filter(f), persistentes: rel.persistentes.filter(f), cadastro: rel.cadastro.filter(f),
+      planej: planej.filter(f), persistentes: rel.persistentes.filter(f), cadastro: rel.cadastro.filter(f), execucao: (rel.execucao || []).filter(f),
     }
   }, [rel, setor])
 
@@ -120,6 +120,7 @@ export default function RelatorioSemanal() {
     { chave: 'planejamentos', titulo: 'Planejamentos parados', colunas: COLUNAS_PLANEJAMENTO, linhas: v.planej },
     { chave: 'persistentes', titulo: 'Limpado, mas continua', colunas: COLUNAS_PERSISTENTE, linhas: v.persistentes },
     { chave: 'cadastro', titulo: 'Cadastro incompleto', colunas: COLUNAS_CADASTRO, linhas: v.cadastro },
+    { chave: 'execucao', titulo: 'Execução das tarefas', colunas: COLUNAS_CADASTRO, linhas: v.execucao },
   ]
 
   const nAprov = contar(v.aprovacoes)
@@ -133,12 +134,29 @@ export default function RelatorioSemanal() {
   const semSync = !rel.sincronizadoEm || Date.now() - Date.parse(rel.sincronizadoEm) > 2 * 86400000
   // Sem sincronização recente, "0" não quer dizer "em dia": o cartão fica neutro nas duas seções que vêm do ClickUp.
   const tom = (n, quando, doClickUp = false) => (doClickUp && semSync ? undefined : n === 0 ? 'ok' : quando)
+  // Percentuais e metas do Beto (05/12/2026): sobre o total do setor, para bater o olho (5% é o teto de atrasadas e de cadastro).
+  const ind = rel.indicadores ? (setor ? rel.indicadores.porSetor[setor] : rel.indicadores.total) : null
+  const meta = rel.indicadores ? rel.indicadores.meta : { atrasadas_pct_max: 5, cadastro_pct_max: 5 }
+  const fmtPct = (n) => `${String(n).replace('.', ',')}%`
+  const tomMeta = (pct, max, n) => (pct === null ? (n === 0 ? 'ok' : 'atencao') : pct <= max ? 'ok' : 'critico')
+  const marcoCartao = (chave, rotulo, n, i) => ({
+    chave, rotulo, valor: n.atrasadas, onClick: () => irPara(chave),
+    tom: semSync ? undefined : tomMeta(i ? i.pct : null, meta.atrasadas_pct_max, n.atrasadas),
+    sub: semSync ? 'sem sincronizar' : `${i && i.pct !== null ? `${fmtPct(i.pct)} de ${i.abertas} · ` : ''}meta até ${meta.atrasadas_pct_max}%`,
+  })
+  const cartaoDeTarefas = (chave, rotulo, lista, i, comMeta) => ({
+    chave, rotulo, onClick: () => irPara(chave),
+    valor: i && i.pct !== null ? fmtPct(i.pct) : lista.length,
+    tom: i && i.pct !== null ? (comMeta ? tomMeta(i.pct, meta.cadastro_pct_max, i.tarefasComPendencia) : (i.pct === 0 ? 'ok' : 'atencao')) : tom(lista.length, 'atencao'),
+    sub: i && i.pct !== null ? `${i.tarefasComPendencia} de ${i.tarefasAbertas} tarefas${comMeta ? ` · meta até ${meta.cadastro_pct_max}%` : ' · meta a definir'}` : `${lista.length} ${lista.length === 1 ? 'projeto' : 'projetos'} · % na próxima foto`,
+  })
   const cartoes = [
-    { chave: 'aprovacoes', rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
-    { chave: 'medicoes', rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
-    { chave: 'planejamentos', rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'atencao'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s)`, onClick: () => irPara('planejamentos') },
+    marcoCartao('aprovacoes', 'Aprovações atrasadas', nAprov, ind && ind.aprovacao),
+    marcoCartao('medicoes', 'Medições atrasadas', nMed, ind && ind.medicao),
+    { chave: 'planejamentos', rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'critico'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s) · meta zero`, onClick: () => irPara('planejamentos') },
     { chave: 'persistentes', rotulo: 'Limpado, mas continua', valor: v.persistentes.length, tom: tom(v.persistentes.length, 'critico'), sub: 'a partir da 2ª semana', onClick: () => irPara('persistentes') },
-    { chave: 'cadastro', rotulo: 'Cadastro incompleto', valor: v.cadastro.length, tom: tom(v.cadastro.length, 'atencao'), sub: v.cadastro.length === 1 ? 'projeto' : 'projetos', onClick: () => irPara('cadastro') },
+    cartaoDeTarefas('cadastro', 'Cadastro incompleto', v.cadastro, ind && ind.cadastro, true),
+    cartaoDeTarefas('execucao', 'Execução das tarefas', v.execucao, ind && ind.execucao, false),
   ]
   const quando = rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''
   const mostrando = setor ? ` · setor ${setor}` : ''
@@ -156,7 +174,7 @@ export default function RelatorioSemanal() {
           <p style={{ margin: 0, fontSize: 13, color: t.cinza }}>Referência: {dataBR(rel.referencia)}{mostrando}. As tarefas vêm da última sincronização com o ClickUp{quando}.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>
+          <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos, execucao: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>
           <ExportarRelatorioSemanal secoes={secoesExport} cartoes={cartoes} referencia={dataBR(rel.referencia)} setor={setor} />
           <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
         </div>
@@ -169,7 +187,10 @@ export default function RelatorioSemanal() {
         </div>
       )}
 
-      <div style={{ marginBottom: 18 }}><CardsResumo itens={cartoes} /></div>
+      <div style={{ marginBottom: 6 }}><CardsResumo itens={cartoes} /></div>
+      <div style={{ fontSize: 11, color: t.cinza, marginBottom: 18 }}>
+        Atrasadas: percentual sobre as tarefas abertas do tipo no setor, sem backlog. Cadastro: tarefas com pendência sobre as tarefas abertas{rel.denominadoresEm ? ` na foto de ${dataBR(rel.denominadoresEm)}` : ' (o total vem da foto diária, que começa a valer na primeira sincronização)'}.
+      </div>
 
       {semSync && (
         <div style={{ background: COR.ambarFundo, color: COR.ambar, border: `1px solid ${COR.ambar}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 14 }}>
@@ -218,11 +239,27 @@ export default function RelatorioSemanal() {
         )}
       </BlocoPar>
 
-      <BlocoPar id="bloco-cadastro" titulo="5. Cadastro incompleto" resumo={`${v.cadastro.length} ${v.cadastro.length === 1 ? 'projeto' : 'projetos'}`} aberto={abertos.cadastro} onAlternar={() => alternar('cadastro')} subtitulo="Quantidade de pendências de cadastro por projeto. Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
+      <BlocoPar id="bloco-cadastro" titulo="5. Cadastro incompleto" resumo={`${v.cadastro.length} ${v.cadastro.length === 1 ? 'projeto' : 'projetos'}`} aberto={abertos.cadastro} onAlternar={() => alternar('cadastro')} subtitulo="Campos que faltam nas tarefas (fase, tempo estimado, responsável, prazo, cliente). Corrigir no ClickUp; some sozinho depois da próxima sincronização.">
         {!v.cadastro.length ? <Vazio texto="Nenhuma pendência de cadastro." /> : (
           <table style={tabelaSimples}>
             <tbody>
               {v.cadastro.map((c, k) => (
+                <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
+                  <td style={{ ...cel, color: t.texto }}>{c.projeto}</td><td style={{ ...cel, color: t.cinza }}>{c.setor}</td>
+                  <td style={{ ...cel, color: t.cinza }}>{Object.entries(c.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ')}</td>
+                  <td style={{ ...cel, fontWeight: 700, color: t.texto }}>{c.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </BlocoPar>
+
+      <BlocoPar id="bloco-execucao" titulo="6. Execução das tarefas" resumo={`${v.execucao.length} ${v.execucao.length === 1 ? 'projeto' : 'projetos'}`} aberto={abertos.execucao} onAlternar={() => alternar('execucao')} subtitulo="Tarefa atrasada, não iniciada e Daily Scrum pendente, por projeto. É andamento do trabalho, não campo faltando no cadastro.">
+        {!v.execucao.length ? <Vazio texto="Nenhuma pendência de execução." /> : (
+          <table style={tabelaSimples}>
+            <tbody>
+              {v.execucao.map((c, k) => (
                 <tr key={k} style={{ borderTop: `1px solid ${t.borda}` }}>
                   <td style={{ ...cel, color: t.texto }}>{c.projeto}</td><td style={{ ...cel, color: t.cinza }}>{c.setor}</td>
                   <td style={{ ...cel, color: t.cinza }}>{Object.entries(c.porTipo).map(([k2, n]) => `${n} ${ROTULO_TIPO[k2] || k2}`).join(', ')}</td>

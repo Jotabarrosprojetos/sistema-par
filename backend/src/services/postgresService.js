@@ -109,10 +109,12 @@ async function ensureSheetsExist() {
       "ID" TEXT PRIMARY KEY, "Data" TEXT, "ID_Tarefa" TEXT, "ID_Projeto" TEXT, "Setor" TEXT, "Cliente" TEXT, "Tipo" TEXT,
       "Nome" TEXT, "Vencimento" TEXT, "Status" TEXT, "Dias" TEXT, "Atrasada" TEXT, "Backlog" TEXT
     )`,
+    `ALTER TABLE "Retrato_Marco" ADD COLUMN IF NOT EXISTS "Origem" TEXT`,
     `CREATE INDEX IF NOT EXISTS "idx_retrato_marco_data" ON "Retrato_Marco" ("Data")`,
     `CREATE TABLE IF NOT EXISTS "Retrato_Dia" (
       "ID" TEXT PRIMARY KEY, "Data" TEXT, "Setor" TEXT, "Bloco" TEXT, "Medida" TEXT, "Valor" TEXT
     )`,
+    `ALTER TABLE "Retrato_Dia" ADD COLUMN IF NOT EXISTS "Origem" TEXT`,
     `CREATE INDEX IF NOT EXISTS "idx_retrato_dia_data" ON "Retrato_Dia" ("Data")`,
     `CREATE TABLE IF NOT EXISTS "Retrato_Controle" (
       "Data" TEXT PRIMARY KEY, "Gerado_Em" TEXT, "Marcos" TEXT, "Linhas" TEXT
@@ -331,6 +333,14 @@ async function findOne(tableName, condition) {
   return rows.find(condition) || null;
 }
 
+// Leitura por data das tabelas de retrato (crescem todo dia): traz só o dia pedido, sem ler a tabela inteira.
+const LEITURA_POR_DATA = new Set(['Retrato_Dia', 'Retrato_Marco']);
+async function readWhereData(tableName, data) {
+  if (!LEITURA_POR_DATA.has(tableName)) throw new Error('Leitura por data não permitida para ' + tableName);
+  const res = await getPool().query(`SELECT * FROM "${tableName}" WHERE "Data" = $1`, [String(data)]);
+  return res.rows.map(rowToStrings);
+}
+
 async function insertRow(tableName, data) {
   const keys = Object.keys(data);
   if (keys.length === 0) return data;
@@ -419,6 +429,7 @@ module.exports = {
   readSheet,
   findRows,
   findOne,
+  readWhereData,
   insertRow,
   insertManyRows,
   updateRowById,

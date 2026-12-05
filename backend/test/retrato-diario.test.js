@@ -152,3 +152,48 @@ test('projeto de teste não entra no retrato', () => {
   const { marcoRows } = montarRetrato({ hoje: HOJE, projetos: comTeste, marcos: [...marcos, m('t8', 'p8', 'Medição', '2026-10-30')], planejamentos: plans, alertas, tarefasAbertas });
   assert.ok(!marcoRows.some((r) => r.ID_Tarefa === 't8'));
 });
+
+const { indicadoresDe, META } = require('../src/utils/retratoDiario');
+
+test('cadastro e execução são blocos separados: tarefa atrasada/não iniciada vai para execução', () => {
+  const al = [
+    { ID: 'e1', Tipo_Alerta: 'TAREFA_ATRASADA', ID_Projeto: 'p1', Status: 'ativo', Link_ClickUp: 'https://app.clickup.com/t/9' },
+    { ID: 'e2', Tipo_Alerta: 'TAREFA_NAO_INICIADA', ID_Projeto: 'p1', Status: 'ativo', Link_ClickUp: 'https://app.clickup.com/t/9' },
+    { ID: 'e3', Tipo_Alerta: 'DAILY_SCRUM_PENDENTE', ID_Projeto: 'p1', Status: 'ativo', Link_ClickUp: 'https://app.clickup.com/t/10' },
+    { ID: 'c1', Tipo_Alerta: 'SEM_FASE', ID_Projeto: 'p1', Status: 'ativo', Link_ClickUp: 'https://app.clickup.com/t/1' },
+  ];
+  const { diaRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas: al, tarefasAbertas });
+  assert.equal(valor(diaRows, 'Arquitetura', 'cadastro', 'pendencias'), 1);
+  assert.equal(valor(diaRows, 'Arquitetura', 'execucao', 'pendencias'), 3);
+  assert.equal(valor(diaRows, 'Arquitetura', 'execucao', 'tarefas_com_pendencia'), 2);
+  assert.equal(valor(diaRows, 'Arquitetura', 'execucao_tipo', 'TAREFA_ATRASADA'), 1);
+  assert.equal(valor(diaRows, 'Arquitetura', 'cadastro_tipo', 'TAREFA_ATRASADA'), undefined);
+});
+
+test('indicadores em percentual do total do setor: 1 atrasada de 3 abertas, e o cadastro sobre as tarefas abertas', () => {
+  const { diaRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas, tarefasAbertas });
+  const i = indicadoresDe(diaRows);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.abertas, 3);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.atrasadas, 1);
+  assert.equal(i.porSetor.Arquitetura.aprovacao.pct, 33.3);
+  assert.equal(i.porSetor.Arquitetura.cadastro.tarefasComPendencia, 2);
+  assert.equal(i.porSetor.Arquitetura.cadastro.pct, 6.7); // 2 de 30 tarefas sem backlog
+  assert.equal(i.total.aprovacao.abertas, 4); // 3 de Arquitetura + 1 de Saneamento
+  assert.equal(i.total.planejamento.parados, 2);
+  assert.deepEqual(i.meta, META);
+  assert.equal(META.atrasadas_pct_max, 5);
+});
+
+test('sem total para dividir o percentual fica nulo (não vira zero nem NaN)', () => {
+  const { diaRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas });
+  const i = indicadoresDe(diaRows, {});
+  assert.equal(i.porSetor.Arquitetura.cadastro.pct, null);
+  assert.equal(i.porSetor.Saneamento.medicao.pct, null, 'Saneamento não tem medição aberta');
+});
+
+test('o total de tarefas da última foto serve de denominador', () => {
+  const { diaRows } = montarRetrato({ hoje: HOJE, projetos, marcos, planejamentos: plans, alertas });
+  const i = indicadoresDe(diaRows, { Arquitetura: 40, Saneamento: 10 });
+  assert.equal(i.porSetor.Arquitetura.cadastro.pct, 5);
+  assert.equal(i.total.cadastro.tarefasAbertas, 50);
+});

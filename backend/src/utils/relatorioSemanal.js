@@ -1,7 +1,7 @@
 // Relatório semanal (PO, Diretoria, Financeiro). Funções puras; a leitura do banco fica na rota.
 // Decisões do Beto de 05/12/2026: seções de Aprovação e Medição (tarefas em atraso ou que vencem em 15 dias),
 // por setor e agrupadas por cliente; problema limpado que continua entra a partir da 2ª semana.
-const { HIGIENE_DE_CADASTRO } = require('./alertasCentral');
+const { CADASTRO_CAMPOS, EXECUCAO } = require('./alertasCentral');
 
 const TIPO_MEDICAO = 1006;
 const TIPO_APROVACAO = 1018;
@@ -81,11 +81,11 @@ function persistentes(alertas, projetoPorId, hoje, perfil) {
   return saida.sort((x, y) => y.semanas - x.semanas || porNome(x.projeto, y.projeto));
 }
 
-/** Higiene de cadastro: quantos alertas ativos de cada tipo por projeto. */
-function cadastro(alertas, projetoPorId) {
+/** Quantos alertas ativos de cada tipo (da lista `tipos`) por projeto. Cadastro = campo faltando; execução = atraso e rotina da tarefa. */
+function contarPorProjeto(alertas, projetoPorId, tipos) {
   const mapa = new Map();
   for (const a of alertas) {
-    if (String(a.Status || '').toLowerCase() !== 'ativo' || !HIGIENE_DE_CADASTRO.includes(a.Tipo_Alerta)) continue;
+    if (String(a.Status || '').toLowerCase() !== 'ativo' || !tipos.includes(a.Tipo_Alerta)) continue;
     const p = projetoPorId.get(a.ID_Projeto);
     if (!p) continue;
     if (!mapa.has(p.ID_Projeto)) mapa.set(p.ID_Projeto, { setor: p.Setor || 'Sem setor', cliente: p.Cliente || '', projeto: p.Nome, total: 0, porTipo: {} });
@@ -95,6 +95,8 @@ function cadastro(alertas, projetoPorId) {
   }
   return [...mapa.values()].sort((x, y) => porNome(x.setor, y.setor) || y.total - x.total);
 }
+const cadastro = (alertas, projetoPorId) => contarPorProjeto(alertas, projetoPorId, CADASTRO_CAMPOS);
+const execucao = (alertas, projetoPorId) => contarPorProjeto(alertas, projetoPorId, EXECUCAO);
 
 function planejamentos(plans, projetoPorId) {
   const pega = (status) => plans.filter((p) => p.Status === status && projetoPorId.has(p.ID_Projeto))
@@ -114,7 +116,8 @@ function montarRelatorio({ hoje, projetos, marcos, planejamentos: plans, alertas
     planejamentos: planejamentos(plans, projetoPorId),
     persistentes: persistentes(visiveis(alertas), projetoPorId, hoje, perfil),
     cadastro: cadastro(alertas, projetoPorId),
+    execucao: execucao(alertas, projetoPorId),
   };
 }
 
-module.exports = { ehProjetoDoPar, ehProjetoDeTeste, TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, planejamentos, montarRelatorio };
+module.exports = { ehProjetoDoPar, ehProjetoDeTeste, TIPO_MEDICAO, TIPO_APROVACAO, JANELA_DIAS, dataFortaleza, diasEntre, extrairMarcos, agruparMarcos, persistentes, cadastro, execucao, planejamentos, montarRelatorio };

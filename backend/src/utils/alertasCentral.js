@@ -11,6 +11,11 @@ const HIGIENE_DE_CADASTRO = [
   'PAR_PLANEJAMENTO_ATRASADO', 'TAREFA_NAO_INICIADA', 'TAREFA_ATRASADA', 'VINCULO_OPP_INCOMPLETO',
 ];
 
+// Dentro da higiene, o que é execução da tarefa (atraso, não iniciada, rotina de Scrum) e o que é campo faltando no cadastro.
+// Decisão do Beto, 05/12/2026: os dois viram blocos separados nos relatórios, para a leitura não misturar.
+const EXECUCAO = ['TAREFA_ATRASADA', 'TAREFA_NAO_INICIADA', 'DAILY_SCRUM_PENDENTE', 'PAR_PLANEJAMENTO_ATRASADO'];
+const CADASTRO_CAMPOS = HIGIENE_DE_CADASTRO.filter((t) => !EXECUCAO.includes(t));
+
 // C: informativos, retirados por enquanto.
 const INFORMATIVOS = ['VENCE_HOJE', 'VENCE_AMANHA', 'VENCE_EM_BREVE', 'MEDICAO_PROXIMA'];
 
@@ -20,7 +25,7 @@ function naCentral(alerta) {
   return !FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta);
 }
 
-module.exports = { HIGIENE_DE_CADASTRO, INFORMATIVOS, FORA_DA_CENTRAL, naCentral };
+module.exports = { HIGIENE_DE_CADASTRO, EXECUCAO, CADASTRO_CAMPOS, INFORMATIVOS, FORA_DA_CENTRAL, naCentral };
 
 // Ao recriar os alertas do ClickUp (apagar e reinserir por projeto), o que as pessoas já limparam passa para o
 // alerta de mesmo ID. Todas as linhas levam as duas colunas (vazias se ninguém limpou): o insert em lote monta as

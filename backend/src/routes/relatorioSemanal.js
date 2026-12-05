@@ -4,10 +4,11 @@ const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis, normaliza } = require('../utils/setorDoPO');
 const { registrarAuditoria } = require('../middleware/audit');
+const { montarRetrato, indicadoresDe } = require('../utils/retratoDiario');
 const { montarRelatorio, dataFortaleza, ehProjetoDoPar, ehProjetoDeTeste } = require('../utils/relatorioSemanal');
 
 // Grupos que o relatório da semana pode exportar (a tela escolhe quais entram no documento).
-const GRUPOS = ['aprovacoes', 'medicoes', 'planejamentos', 'persistentes', 'cadastro'];
+const GRUPOS = ['aprovacoes', 'medicoes', 'planejamentos', 'persistentes', 'cadastro', 'execucao'];
 const FORMATOS = ['excel', 'pdf'];
 
 const router = express.Router();
@@ -15,6 +16,21 @@ router.use(authMiddleware);
 
 // Quem lê o relatório semanal: perfis de negócio. O Admin de TI não (sem uso de negócio, decisão de 01/12/2026).
 const PERFIS = ['PO', 'Coordenador', 'Diretoria', 'Financeiro', 'Comercial', 'Leitura-Financeiro', 'Leitura-Comercial'];
+
+// Total de tarefas abertas por setor na última foto diária (só há esse número na sincronização). Sem foto ainda: vazio.
+async function ultimoDenominador() {
+  try {
+    const controle = (await db.readSheet('Retrato_Controle')).filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.Data || '')).map((c) => c.Data).sort();
+    const data = controle[controle.length - 1];
+    if (!data) return { denominadores: {}, denominadoresEm: null };
+    const linhas = db.readWhereData ? await db.readWhereData('Retrato_Dia', data) : (await db.readSheet('Retrato_Dia')).filter((r) => r.Data === data);
+    const denominadores = {};
+    for (const r of linhas) if (r.Bloco === 'tarefas' && r.Medida === 'abertas_sem_backlog') denominadores[r.Setor] = Number(r.Valor) || 0;
+    return { denominadores, denominadoresEm: data };
+  } catch {
+    return { denominadores: {}, denominadoresEm: null };
+  }
+}
 
 // GET /api/relatorio-semanal[?setor=Arquitetura] — o PO só recebe o setor dele; os demais veem todos (ou filtram por setor).
 router.get('/', async (req, res, next) => {
@@ -32,7 +48,12 @@ router.get('/', async (req, res, next) => {
     const limite = new Date(Date.now() - 2 * 86400000).toISOString();
     const sincronizadoEm = marcos.reduce((m, r) => (r.Atualizado_Em && r.Atualizado_Em > m ? r.Atualizado_Em : m), '') || null;
     const marcosValidos = marcos.filter((r) => r.Atualizado_Em && r.Atualizado_Em >= limite);
-    res.json(montarRelatorio({ hoje: dataFortaleza(Date.now()), projetos, marcos: marcosValidos, planejamentos: plans, alertas, perfil: perfilCadastroDe(req.user), sincronizadoEm }));
+    const hoje = dataFortaleza(Date.now());
+    const relatorio = montarRelatorio({ hoje, projetos, marcos: marcosValidos, planejamentos: plans, alertas, perfil: perfilCadastroDe(req.user), sincronizadoEm });
+    // Indicadores em percentual (metas do Beto): mesmos números do retrato diário. O total de tarefas abertas vem da última foto.
+    const { denominadores, denominadoresEm } = await ultimoDenominador();
+    const { diaRows } = montarRetrato({ hoje, projetos, marcos: marcosValidos, planejamentos: plans, alertas });
+    res.json({ ...relatorio, indicadores: indicadoresDe(diaRows, denominadores), denominadoresEm });
   } catch (err) {
     next(err);
   }

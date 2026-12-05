@@ -131,3 +131,16 @@ test('projeto de teste (ARQ-TESTE NOTIFICACAO) não entra no relatório', async 
   assert.ok(!JSON.stringify(r.corpo).includes('Tarefa teste medição'));
   assert.ok(!JSON.stringify(r.corpo).includes('ARQ-TESTE'));
 });
+
+test('o relatório traz indicadores em percentual e o bloco de execução separado do cadastro', async () => {
+  const r = await ler('Diretoria', 'd@x');
+  assert.equal(r.status, 200);
+  assert.ok(Array.isArray(r.corpo.execucao));
+  assert.ok(r.corpo.indicadores && r.corpo.indicadores.total && r.corpo.indicadores.meta.atrasadas_pct_max === 5);
+  assert.equal(r.corpo.indicadores.total.aprovacao.abertas, 2);
+});
+
+test('exportar o grupo execução é aceito', async () => {
+  const r = await exportar('Diretoria', { formato: 'pdf', grupos: ['execucao'] });
+  assert.equal(r.status, 200);
+});
