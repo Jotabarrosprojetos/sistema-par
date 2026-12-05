@@ -134,11 +134,11 @@ export default function RelatorioSemanal() {
   // Sem sincronização recente, "0" não quer dizer "em dia": o cartão fica neutro nas duas seções que vêm do ClickUp.
   const tom = (n, quando, doClickUp = false) => (doClickUp && semSync ? undefined : n === 0 ? 'ok' : quando)
   const cartoes = [
-    { rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
-    { rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
-    { rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'atencao'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s)`, onClick: () => irPara('planejamentos') },
-    { rotulo: 'Limpado, mas continua', valor: v.persistentes.length, tom: tom(v.persistentes.length, 'critico'), sub: 'a partir da 2ª semana', onClick: () => irPara('persistentes') },
-    { rotulo: 'Cadastro incompleto', valor: v.cadastro.length, tom: tom(v.cadastro.length, 'atencao'), sub: v.cadastro.length === 1 ? 'projeto' : 'projetos', onClick: () => irPara('cadastro') },
+    { chave: 'aprovacoes', rotulo: 'Aprovações atrasadas', valor: nAprov.atrasadas, tom: tom(nAprov.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nAprov.total - nAprov.atrasadas} a vencer`, onClick: () => irPara('aprovacoes') },
+    { chave: 'medicoes', rotulo: 'Medições atrasadas', valor: nMed.atrasadas, tom: tom(nMed.atrasadas, 'critico', true), sub: semSync ? 'sem sincronizar' : `${nMed.total - nMed.atrasadas} a vencer`, onClick: () => irPara('medicoes') },
+    { chave: 'planejamentos', rotulo: 'Planejamentos parados', valor: v.planej.length, tom: tom(v.planej.length, 'atencao'), sub: `${v.planej.filter((p) => p.situacao === 'Rejeitado').length} rejeitado(s)`, onClick: () => irPara('planejamentos') },
+    { chave: 'persistentes', rotulo: 'Limpado, mas continua', valor: v.persistentes.length, tom: tom(v.persistentes.length, 'critico'), sub: 'a partir da 2ª semana', onClick: () => irPara('persistentes') },
+    { chave: 'cadastro', rotulo: 'Cadastro incompleto', valor: v.cadastro.length, tom: tom(v.cadastro.length, 'atencao'), sub: v.cadastro.length === 1 ? 'projeto' : 'projetos', onClick: () => irPara('cadastro') },
   ]
   const quando = rel.sincronizadoEm ? ` (${new Date(rel.sincronizadoEm).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })})` : ''
   const mostrando = setor ? ` · setor ${setor}` : ''
@@ -157,7 +157,7 @@ export default function RelatorioSemanal() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <BotaoPar onClick={() => setAbertos({ aprovacoes: !todosAbertos, medicoes: !todosAbertos, planejamentos: !todosAbertos, persistentes: !todosAbertos, cadastro: !todosAbertos })}>{todosAbertos ? 'Recolher tudo' : 'Expandir tudo'}</BotaoPar>
-          <ExportarRelatorioSemanal secoes={secoesExport} referencia={dataBR(rel.referencia)} setor={setor} />
+          <ExportarRelatorioSemanal secoes={secoesExport} cartoes={cartoes} referencia={dataBR(rel.referencia)} setor={setor} />
           <BotaoPar onClick={carregar} disabled={carregando}>Atualizar</BotaoPar>
         </div>
       </div>

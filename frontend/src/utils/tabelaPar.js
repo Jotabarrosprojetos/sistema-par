@@ -149,15 +149,18 @@ export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitid
  * Um PDF com várias seções (relatório da semana). secoes: [{ titulo, preparado, agruparPor }]. Seção sem linhas entra como
  * "Nada a informar" (decisão do Beto, 05/12/2026): quem lê vê que o grupo foi conferido e está limpo.
  */
-export function htmlRelatorioSecoes({ titulo, subtitulo, secoes, emitidoEm, carimbo = '', emitidoPor = textoEmissor() }) {
+export function htmlRelatorioSecoes({ titulo, subtitulo, secoes, cartoes = [], emitidoEm, carimbo = '', emitidoPor = textoEmissor() }) {
   const blocos = secoes.map((s) => {
     const { html, total } = tabelaHtml(s.preparado, s.agruparPor)
     const info = total ? `${total} registro(s)${s.agruparPor ? ` · agrupado por ${String(s.agruparPor).toLowerCase()}` : ''}` : ''
     return `<h2 class="sec">${esc(s.titulo)}${info ? ` <span>${esc(info)}</span>` : ''}</h2>${total ? html : '<p class="nada">Nada a informar.</p>'}`
   }).join('')
-  const css = `${CSS_IMPRESSAO}h2.sec{font-size:12px;color:#2A1C47;margin:14px 0 5px;border-bottom:2px solid #DCD7EA;padding-bottom:3px;page-break-after:avoid}h2.sec span{font-size:9px;color:#66667A;font-weight:400}p.nada{margin:4px 0 8px;color:#66667A;font-size:10px}`
+  // Cartões de indicadores no topo, na horizontal, como na tela (pedido do Beto, 05/12/2026). tom: critico | atencao | ok.
+  const cor = { critico: '#A4262C', atencao: '#8A5A00', ok: '#2F7D4F' }
+  const faixaCartoes = cartoes.length ? `<div class="cards">${cartoes.map((c) => `<div class="card"><div class="r">${esc(c.rotulo)}</div><div class="v" style="color:${cor[c.tom] || '#1E1B2B'}">${esc(c.valor)}</div>${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ''}</div>`).join('')}</div>` : ''
+  const css = `${CSS_IMPRESSAO}.cards{display:flex;gap:8px;margin:0 0 10px}.card{flex:1;border:1px solid #BFBFBF;border-radius:6px;padding:6px 8px;background:#F1EFF6}.card .r{font-size:7.5px;font-weight:700;color:#66667A;text-transform:uppercase}.card .v{font-size:20px;font-weight:800;line-height:1.2}.card .s{font-size:8px;color:#66667A}h2.sec{font-size:12px;color:#2A1C47;margin:14px 0 5px;border-bottom:2px solid #DCD7EA;padding-bottom:3px;page-break-after:avoid}h2.sec span{font-size:9px;color:#66667A;font-weight:400}p.nada{margin:4px 0 8px;color:#66667A;font-size:10px}`
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${css}</style></head><body>${faixaImpressao(titulo, subtitulo || '')}<div class="corpo">
-    ${blocos}
+    ${faixaCartoes}${blocos}
     ${rodapeImpressao(titulo, emitidoEm, emitidoPor)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`
 }

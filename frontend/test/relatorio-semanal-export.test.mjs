@@ -76,3 +76,14 @@ test('comEmissor coloca o nome antes do fim do documento, escapado, e funciona s
 test('os três agrupamentos existem e não duplicam rótulo', () => {
   assert.deepEqual(AGRUPAMENTOS.map((a) => a.rotulo), ['Setor e cliente', 'Setor', 'Cliente'])
 })
+
+test('o PDF abre com os cartões de indicadores na horizontal, antes das seções; sem cartões não sai a faixa', () => {
+  const r = prepararSecoes(secoes, ['aprovacoes'], 'Setor')
+  const cartoes = [{ rotulo: 'Aprovações atrasadas', valor: 24, sub: '35 a vencer', tom: 'critico' }, { rotulo: 'Cadastro <b>', valor: 0, tom: 'ok' }]
+  const html = htmlRelatorioSecoes({ titulo: 'T', secoes: r, cartoes, emitidoEm: 'x', emitidoPor: 'Emitido por Beto' })
+  assert.ok(html.includes('class="cards"'))
+  assert.ok(html.indexOf('class="cards"') < html.indexOf('class="sec"'))
+  assert.ok(html.includes('Aprovações atrasadas') && html.includes('35 a vencer') && html.includes('#A4262C'))
+  assert.ok(!html.includes('Cadastro <b>'), 'texto do cartão é escapado')
+  assert.ok(!htmlRelatorioSecoes({ titulo: 'T', secoes: r, emitidoEm: 'x' }).includes('class="cards"'))
+})
