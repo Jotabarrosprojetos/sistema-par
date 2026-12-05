@@ -105,6 +105,18 @@ async function ensureSheetsExist() {
       "Status" TEXT, "Responsavel" TEXT, "Link_ClickUp" TEXT, "Atualizado_Em" TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS "idx_tarefas_marco_projeto" ON "Tarefas_Marco" ("ID_Projeto")`,
+    `CREATE TABLE IF NOT EXISTS "Retrato_Marco" (
+      "ID" TEXT PRIMARY KEY, "Data" TEXT, "ID_Tarefa" TEXT, "ID_Projeto" TEXT, "Setor" TEXT, "Cliente" TEXT, "Tipo" TEXT,
+      "Nome" TEXT, "Vencimento" TEXT, "Status" TEXT, "Dias" TEXT, "Atrasada" TEXT, "Backlog" TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS "idx_retrato_marco_data" ON "Retrato_Marco" ("Data")`,
+    `CREATE TABLE IF NOT EXISTS "Retrato_Dia" (
+      "ID" TEXT PRIMARY KEY, "Data" TEXT, "Setor" TEXT, "Bloco" TEXT, "Medida" TEXT, "Valor" TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS "idx_retrato_dia_data" ON "Retrato_Dia" ("Data")`,
+    `CREATE TABLE IF NOT EXISTS "Retrato_Controle" (
+      "Data" TEXT PRIMARY KEY, "Gerado_Em" TEXT, "Marcos" TEXT, "Linhas" TEXT
+    )`,
     `CREATE TABLE IF NOT EXISTS "Conferencias_Diarias" (
       "ID" TEXT PRIMARY KEY, "Data" TEXT, "Status" TEXT, "Gerado_Em" TEXT, "Resumo_JSON" TEXT,
       "Achados_JSON" TEXT, "Resolvidos_JSON" TEXT, "Novos" TEXT, "Erro" TEXT

@@ -1032,6 +1032,7 @@ async function _doSync(opts = {}) {
   let marcosParaSync = null;
   try { marcosParaSync = await db.readSheet('Tarefas_Marco'); } catch { marcosParaSync = null; }
 
+  const tarefasAbertas = {}; // por projeto, para o retrato diário (denominador do cadastro)
   for (const item of listasAtivas) {
     try {
       const tasks = await getTasks(item.id);
@@ -1048,6 +1049,8 @@ async function _doSync(opts = {}) {
       if (projeto) {
         await syncProjectStatuses(mapped, [projeto], [item]);
         await gerarAlertasProjeto(mapped, projeto, { planejamentos: planejamentosParaAlertas, alertasAtual: alertasParaSync, marcosAtual: marcosParaSync });
+        const abertas = mapped.filter((t) => !isClosed(t));
+        tarefasAbertas[projeto.ID_Projeto] = { abertas: abertas.length, semBacklog: abertas.filter((t) => !isBacklog(t)).length };
       }
       // Guarda so uma versao ENXUTA de cada task pro resto do sync (OS Interna,
       // mapa lista->projeto e fallback de time_spent). A task crua do ClickUp traz
@@ -1069,6 +1072,15 @@ async function _doSync(opts = {}) {
     } catch (err) {
       console.error(`[ClickUp] Erro ao buscar tarefas da lista ${item.name}:`, err.message);
     }
+  }
+
+  // Retrato diário do relatório da semana: uma foto por dia, depois que as tarefas foram lidas. Falha aqui nunca derruba a sincronização.
+  try {
+    const r = await require('./retratoService').gravarRetratoDiario({ db, tarefasAbertas });
+    if (r.gravado) console.log(`[Retrato] ${r.data}: ${r.marcos} tarefas e ${r.linhas} medidas gravadas.`);
+    else if (r.motivo !== 'ja_existe') console.warn(`[Retrato] ${r.data}: não gravado (${r.motivo}).`);
+  } catch (err) {
+    console.error('[Retrato] Falha ao gravar o retrato diário:', err.message);
   }
 
   // 4a. Sincronizar campo "OS Cliente" das listas → Centro_Custo_OPP nos projetos
