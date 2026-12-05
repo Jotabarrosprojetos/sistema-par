@@ -4,6 +4,7 @@ const { checkAllAlerts } = require('../services/alertService');
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis } = require('../utils/setorDoPO');
+const { naCentral } = require('../utils/alertasCentral');
 
 
 const router = express.Router();
@@ -13,6 +14,8 @@ router.use(authMiddleware);
 router.get('/', async (req, res, next) => {
   try {
     const { status, nivel } = req.query;
+    // `todos=1` traz também higiene de cadastro e informativos (vão para o relatório semanal e a Auditoria do setor).
+    const incluirTodos = req.query.todos === '1';
     // `limit` (1 a 500) e `offset` valiam só no papel: o Dashboard pedia 20 e recebia todos os alertas ativos.
     const limite = Math.min(Math.max(parseInt(req.query.limit, 10) || 0, 0), 500);
     const deslocamento = Math.max(parseInt(req.query.offset, 10) || 0, 0);
@@ -27,6 +30,7 @@ router.get('/', async (req, res, next) => {
       });
     }
 
+    if (!incluirTodos) alertas = alertas.filter(naCentral);
     if (status) alertas = alertas.filter((a) => a.Status?.toLowerCase() === status.toLowerCase());
     else alertas = alertas.filter((a) => a.Status?.toLowerCase() === 'ativo');
     if (nivel) alertas = alertas.filter((a) => a.Nivel === nivel);
@@ -90,6 +94,7 @@ router.get('/count', async (req, res, next) => {
 
     const relevantes = alertas.filter((a) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
+      if (req.query.todos !== '1' && !naCentral(a)) return false;
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
       if (perfil === 'Diretoria') return true;
       const setores = a.Setor_Destino?.split(',') || [];

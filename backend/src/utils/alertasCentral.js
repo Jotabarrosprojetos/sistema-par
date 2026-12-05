@@ -1,0 +1,23 @@
+// O que aparece na Central de Alertas (decisão do Beto, 01/12/2026; fatia 1 em 05/12/2026).
+// Grupo A, alerta de verdade, fica na central. Grupo B (higiene de cadastro) e grupo C (informativos)
+// saem da central: continuam gravados na tabela Alertas (o relatório semanal por PO e a
+// "Auditoria do setor" vão ler daqui) e continuam valendo nas telas de projeto e de auditoria.
+// Lista de saída, não de entrada: tipo novo de alerta aparece na central até ser classificado.
+
+// B: higiene de cadastro e acompanhamento de tarefa (o ClickUp já avisa o responsável).
+const HIGIENE_DE_CADASTRO = [
+  'SEM_RESPONSAVEL', 'SEM_FASE', 'SEM_CLIENTE', 'SEM_TEMPO_ESTIMADO', 'TAREFA_SEM_PRAZO',
+  'PRAZO_NAO_DEFINIDO', 'DATA_INICIAL_NAO_DEFINIDA', 'EAP_TAREFA_GRANDE', 'DAILY_SCRUM_PENDENTE',
+  'PAR_PLANEJAMENTO_ATRASADO', 'TAREFA_NAO_INICIADA', 'TAREFA_ATRASADA', 'VINCULO_OPP_INCOMPLETO',
+];
+
+// C: informativos, retirados por enquanto.
+const INFORMATIVOS = ['VENCE_HOJE', 'VENCE_AMANHA', 'VENCE_EM_BREVE', 'MEDICAO_PROXIMA'];
+
+const FORA_DA_CENTRAL = new Set([...HIGIENE_DE_CADASTRO, ...INFORMATIVOS]);
+
+function naCentral(alerta) {
+  return !FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta);
+}
+
+module.exports = { HIGIENE_DE_CADASTRO, INFORMATIVOS, FORA_DA_CENTRAL, naCentral };
