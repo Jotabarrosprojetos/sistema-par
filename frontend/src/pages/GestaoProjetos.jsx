@@ -384,6 +384,16 @@ export default function GestaoProjetos() {
 
 
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: 'Projetos no filtro', valor: loading ? '...' : baseCards.length, sub: `de ${allProjects.length} ativos`, onClick: () => setFiltroCard(''), ativo: !filtroCard },
+      { rotulo: 'Sem pendência', valor: contaCard.ok, tom: 'ok', dica: 'Sem alerta, sem erro de auditoria, sem tarefa atrasada e com responsável', onClick: () => alternarCard('ok'), ativo: filtroCard === 'ok' },
+      { rotulo: 'Com alerta', valor: contaCard.alerta, tom: contaCard.alerta ? 'atencao' : undefined, onClick: () => alternarCard('alerta'), ativo: filtroCard === 'alerta' },
+      { rotulo: 'Erro de auditoria', valor: contaCard.erro, tom: contaCard.erro ? 'critico' : undefined, onClick: () => alternarCard('erro'), ativo: filtroCard === 'erro' },
+      { rotulo: 'Tarefa atrasada', valor: contaCard.atrasado, tom: contaCard.atrasado ? 'critico' : undefined, onClick: () => alternarCard('atrasado'), ativo: filtroCard === 'atrasado' },
+      { rotulo: 'Sem responsável', valor: contaCard.semResp, tom: contaCard.semResp ? 'atencao' : undefined, onClick: () => alternarCard('semResp'), ativo: filtroCard === 'semResp' },
+    ]
+
   return (
     <div className="space-y-5 fade-in" onClick={() => setPopup(null)}>
       {/* ── Header ── */}
@@ -402,7 +412,7 @@ export default function GestaoProjetos() {
             {syncing ? 'Sincronizando...' : 'Sync ClickUp'}
           </BotaoPar>
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo="Planejamento Físico" nomeArquivo="Planejamento_fisico" linhas={linhasTabela} colunas={tabela.colunasVisiveis}
+          <ExportarPar cartoes={cartoesResumo} titulo="Planejamento Físico" nomeArquivo="Planejamento_fisico" linhas={linhasTabela} colunas={tabela.colunasVisiveis}
             opcoesAgrupar={[{ rotulo: 'Cliente', get: (p) => p.Cliente }, { rotulo: 'Setor', get: (p) => p.Setor }]}
             descricaoFiltro={descricaoFiltro} desabilitado={loading} />
         </div>
@@ -410,14 +420,7 @@ export default function GestaoProjetos() {
 
 
       {/* ── Cards de resumo (clicar filtra) ── */}
-      <CardsResumo itens={[
-        { rotulo: 'Projetos no filtro', valor: loading ? '...' : baseCards.length, sub: `de ${allProjects.length} ativos`, onClick: () => setFiltroCard(''), ativo: !filtroCard },
-        { rotulo: 'Sem pendência', valor: contaCard.ok, tom: 'ok', dica: 'Sem alerta, sem erro de auditoria, sem tarefa atrasada e com responsável', onClick: () => alternarCard('ok'), ativo: filtroCard === 'ok' },
-        { rotulo: 'Com alerta', valor: contaCard.alerta, tom: contaCard.alerta ? 'atencao' : undefined, onClick: () => alternarCard('alerta'), ativo: filtroCard === 'alerta' },
-        { rotulo: 'Erro de auditoria', valor: contaCard.erro, tom: contaCard.erro ? 'critico' : undefined, onClick: () => alternarCard('erro'), ativo: filtroCard === 'erro' },
-        { rotulo: 'Tarefa atrasada', valor: contaCard.atrasado, tom: contaCard.atrasado ? 'critico' : undefined, onClick: () => alternarCard('atrasado'), ativo: filtroCard === 'atrasado' },
-        { rotulo: 'Sem responsável', valor: contaCard.semResp, tom: contaCard.semResp ? 'atencao' : undefined, onClick: () => alternarCard('semResp'), ativo: filtroCard === 'semResp' },
-      ]} />
+      <CardsResumo itens={cartoesResumo} />
 
       {/* ── Filtros (ênfase), busca menor ── */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

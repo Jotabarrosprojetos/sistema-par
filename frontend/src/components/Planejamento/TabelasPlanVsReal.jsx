@@ -80,13 +80,16 @@ export function TabelaLancamentosOPP({ lancamentos, centroCusto, nomeProjeto }) 
   const filtroAtivo = situacao || fornecedor || busca
   const descricao = [centroCusto, situacao, fornecedor, busca && `busca "${busca}"`].filter(Boolean).join(' · ')
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: 'Total de despesas', valor: formatBRL(soma(base)), sub: `${base.length} lançamentos`, onClick: () => setSituacao(''), ativo: !situacao },
+      { rotulo: 'Total pago', valor: formatBRL(soma(pagas)), tom: 'ok', sub: `${pagas.length} lançamentos`, onClick: () => setSituacao(situacao === 'Pago' ? '' : 'Pago'), ativo: situacao === 'Pago' },
+      { rotulo: 'A pagar', valor: formatBRL(soma(pend)), tom: pend.length ? 'atencao' : undefined, sub: `${pend.length} lançamentos`, onClick: () => setSituacao(situacao === 'Pendente' ? '' : 'Pendente'), ativo: situacao === 'Pendente' },
+    ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <CardsResumo itens={[
-        { rotulo: 'Total de despesas', valor: formatBRL(soma(base)), sub: `${base.length} lançamentos`, onClick: () => setSituacao(''), ativo: !situacao },
-        { rotulo: 'Total pago', valor: formatBRL(soma(pagas)), tom: 'ok', sub: `${pagas.length} lançamentos`, onClick: () => setSituacao(situacao === 'Pago' ? '' : 'Pago'), ativo: situacao === 'Pago' },
-        { rotulo: 'A pagar', valor: formatBRL(soma(pend)), tom: pend.length ? 'atencao' : undefined, sub: `${pend.length} lançamentos`, onClick: () => setSituacao(situacao === 'Pendente' ? '' : 'Pendente'), ativo: situacao === 'Pendente' },
-      ]} />
+      <CardsResumo itens={cartoesResumo} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} aria-label="Fornecedor" style={{ ...campo, maxWidth: 260 }}>
           <option value="">Fornecedor: todos</option>
@@ -98,7 +101,7 @@ export function TabelaLancamentosOPP({ lancamentos, centroCusto, nomeProjeto }) 
         {filtroAtivo && <BotaoPar variante="perigo" onClick={() => { setSituacao(''); setFornecedor(''); setBusca('') }}>Limpar</BotaoPar>}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo={`Lançamentos do OPP${nomeProjeto ? ' - ' + nomeProjeto : ''}`} nomeArquivo="Lancamentos_OPP" linhas={linhas} colunas={tabela.colunasVisiveis}
+          <ExportarPar cartoes={cartoesResumo} titulo={`Lançamentos do OPP${nomeProjeto ? ' - ' + nomeProjeto : ''}`} nomeArquivo="Lancamentos_OPP" linhas={linhas} colunas={tabela.colunasVisiveis}
             opcoesAgrupar={[{ rotulo: 'Fornecedor', get: (l) => l.fornecedor || 'Sem fornecedor' }, { rotulo: 'Situação', get: sit }]} descricaoFiltro={descricao} />
         </div>
       </div>

@@ -108,7 +108,7 @@ export default function VincularTerceirizacao() {
             <p style={{ margin: 0, fontSize: 13, color: sub }}>Liga cada item do plano (tarefa física) ao contrato do Par (tarefa comercial). Um item, um contrato.</p>
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
-            {!desligado && dados && <ExportarPar titulo="Vínculo de terceirização" nomeArquivo="Vinculo_de_terceirizacao" linhas={linhasExportar} colunas={colunasExportar}
+            {!desligado && dados && <ExportarPar cartoes={[["Contratados", dados.cartoes.contratados], ["Vinculados", dados.cartoes.vinculados], ["Sem item do plano", dados.cartoes.semItem], ["Itens ainda sem contrato", dados.cartoes.itensSemContrato], ["Contratos sem projeto", dados.cartoes.semProjeto ?? 0]].map(([rotulo, valor]) => ({ rotulo, valor }))} titulo="Vínculo de terceirização" nomeArquivo="Vinculo_de_terceirizacao" linhas={linhasExportar} colunas={colunasExportar}
               opcoesAgrupar={[{ rotulo: "Projeto", get: (r) => r.projeto }, { rotulo: "Setor", get: (r) => r.setor }, { rotulo: "Situação", get: (r) => r.situacao }]}
               descricaoFiltro={[setor && `Setor: ${setor}`, busca && `Busca: ${busca}`].filter(Boolean).join(" · ")} />}
             <button className="press-feedback" onClick={carregar} disabled={loading} style={{ ...btn(card), color: txt, border: `1px solid ${brd}` }}><RefreshCw size={14} /> Atualizar</button>

@@ -81,6 +81,16 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
   const campo = { padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${t.borda}`, background: t.card, color: t.texto, fontSize: 13, fontFamily: 'inherit' }
   const rotulo = { fontSize: 11, fontWeight: 800, color: t.cinza, textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: 2 }
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: 'Projetos no filtro', valor: carregando ? '...' : baseCards.length, sub: formatBRL(soma(baseCards)), onClick: () => setF((x) => ({ ...x, plan: '' })), ativo: !f.plan },
+      { rotulo: 'Planejamento aprovado', valor: por('Aprovado').length, tom: 'ok', sub: formatBRL(soma(por('Aprovado'))), onClick: () => alternarPlan('Aprovado'), ativo: f.plan === 'Aprovado' },
+      { rotulo: 'Sem planejamento', valor: por(SEM_PLAN).length, tom: por(SEM_PLAN).length ? 'critico' : undefined, sub: formatBRL(soma(por(SEM_PLAN))), onClick: () => alternarPlan(SEM_PLAN), ativo: f.plan === SEM_PLAN },
+      { rotulo: 'Pendente de aprovação', valor: por('Pendente Aprovação').length, tom: por('Pendente Aprovação').length ? 'atencao' : undefined, sub: formatBRL(soma(por('Pendente Aprovação'))), onClick: () => alternarPlan('Pendente Aprovação'), ativo: f.plan === 'Pendente Aprovação' },
+      { rotulo: 'Em elaboração ou rascunho', valor: elaboracao.length, sub: formatBRL(soma(elaboracao)), dica: 'Soma Em Elaboração e Rascunho. Para filtrar, use os botões de Planejamento abaixo.' },
+      { rotulo: 'Rejeitado', valor: por('Rejeitado').length, tom: por('Rejeitado').length ? 'critico' : undefined, sub: formatBRL(soma(por('Rejeitado'))), onClick: () => alternarPlan('Rejeitado'), ativo: f.plan === 'Rejeitado' },
+    ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -94,20 +104,13 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {acoesExtras}
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo="Planejamento Financeiro" nomeArquivo="Planejamento_financeiro" linhas={ordenadas} colunas={tabela.colunasVisiveis}
+          <ExportarPar cartoes={cartoesResumo} titulo="Planejamento Financeiro" nomeArquivo="Planejamento_financeiro" linhas={ordenadas} colunas={tabela.colunasVisiveis}
             opcoesAgrupar={[{ rotulo: 'Cliente', get: (p) => p.Cliente }, { rotulo: 'Setor', get: (p) => p.Setor }]}
             descricaoFiltro={descricao} desabilitado={carregando} />
         </div>
       </div>
 
-      <CardsResumo itens={[
-        { rotulo: 'Projetos no filtro', valor: carregando ? '...' : baseCards.length, sub: formatBRL(soma(baseCards)), onClick: () => setF((x) => ({ ...x, plan: '' })), ativo: !f.plan },
-        { rotulo: 'Planejamento aprovado', valor: por('Aprovado').length, tom: 'ok', sub: formatBRL(soma(por('Aprovado'))), onClick: () => alternarPlan('Aprovado'), ativo: f.plan === 'Aprovado' },
-        { rotulo: 'Sem planejamento', valor: por(SEM_PLAN).length, tom: por(SEM_PLAN).length ? 'critico' : undefined, sub: formatBRL(soma(por(SEM_PLAN))), onClick: () => alternarPlan(SEM_PLAN), ativo: f.plan === SEM_PLAN },
-        { rotulo: 'Pendente de aprovação', valor: por('Pendente Aprovação').length, tom: por('Pendente Aprovação').length ? 'atencao' : undefined, sub: formatBRL(soma(por('Pendente Aprovação'))), onClick: () => alternarPlan('Pendente Aprovação'), ativo: f.plan === 'Pendente Aprovação' },
-        { rotulo: 'Em elaboração ou rascunho', valor: elaboracao.length, sub: formatBRL(soma(elaboracao)), dica: 'Soma Em Elaboração e Rascunho. Para filtrar, use os botões de Planejamento abaixo.' },
-        { rotulo: 'Rejeitado', valor: por('Rejeitado').length, tom: por('Rejeitado').length ? 'critico' : undefined, sub: formatBRL(soma(por('Rejeitado'))), onClick: () => alternarPlan('Rejeitado'), ativo: f.plan === 'Rejeitado' },
-      ]} />
+      <CardsResumo itens={cartoesResumo} />
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} aria-label="Cliente" style={{ ...campo, maxWidth: 240 }}>

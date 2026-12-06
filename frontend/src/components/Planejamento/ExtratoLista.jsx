@@ -71,16 +71,19 @@ export default function ExtratoLista({ projetos, textoAlerta = {}, onAbrir, acoe
   const campo = { padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${t.borda}`, background: t.card, color: t.texto, fontSize: 13, fontFamily: 'inherit' }
   const rotulo = { fontSize: 11, fontWeight: 800, color: t.cinza, textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: 2 }
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: 'Projetos no filtro', valor: base.length, sub: `${base.length - semDados.length} com dados do OPP`, onClick: () => setF((x) => ({ ...x, card: '' })), ativo: !f.card },
+      { rotulo: 'Receitas lançadas', valor: formatBRL(receitas), tom: 'ok', sub: 'recebido e a receber' },
+      { rotulo: 'Despesas lançadas', valor: formatBRL(despesas), tom: 'critico', sub: 'pago e a pagar' },
+      { rotulo: 'Saldo', valor: formatBRL(receitas - despesas), tom: receitas >= despesas ? 'ok' : 'critico', sub: 'receitas menos despesas' },
+      { rotulo: 'Sem dados do OPP', valor: semDados.length, tom: semDados.length ? 'atencao' : undefined, sub: 'centro de custo não vinculado', onClick: () => alternar('semDados'), ativo: f.card === 'semDados' },
+      { rotulo: `Margem abaixo de ${MARGEM_MINIMA}%`, valor: abaixo.length, tom: abaixo.length ? 'critico' : undefined, onClick: () => alternar('margem'), ativo: f.card === 'margem' },
+    ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <CardsResumo itens={[
-        { rotulo: 'Projetos no filtro', valor: base.length, sub: `${base.length - semDados.length} com dados do OPP`, onClick: () => setF((x) => ({ ...x, card: '' })), ativo: !f.card },
-        { rotulo: 'Receitas lançadas', valor: formatBRL(receitas), tom: 'ok', sub: 'recebido e a receber' },
-        { rotulo: 'Despesas lançadas', valor: formatBRL(despesas), tom: 'critico', sub: 'pago e a pagar' },
-        { rotulo: 'Saldo', valor: formatBRL(receitas - despesas), tom: receitas >= despesas ? 'ok' : 'critico', sub: 'receitas menos despesas' },
-        { rotulo: 'Sem dados do OPP', valor: semDados.length, tom: semDados.length ? 'atencao' : undefined, sub: 'centro de custo não vinculado', onClick: () => alternar('semDados'), ativo: f.card === 'semDados' },
-        { rotulo: `Margem abaixo de ${MARGEM_MINIMA}%`, valor: abaixo.length, tom: abaixo.length ? 'critico' : undefined, onClick: () => alternar('margem'), ativo: f.card === 'margem' },
-      ]} />
+      <CardsResumo itens={cartoesResumo} />
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} aria-label="Cliente" style={{ ...campo, maxWidth: 240 }}>
@@ -93,7 +96,7 @@ export default function ExtratoLista({ projetos, textoAlerta = {}, onAbrir, acoe
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           {acoesExtras}
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo="Extrato Financeiro por Projeto" nomeArquivo="Extrato_por_projeto" linhas={ordenadas} colunas={tabela.colunasVisiveis}
+          <ExportarPar cartoes={cartoesResumo} titulo="Extrato Financeiro por Projeto" nomeArquivo="Extrato_por_projeto" linhas={ordenadas} colunas={tabela.colunasVisiveis}
             opcoesAgrupar={[{ rotulo: 'Cliente', get: (p) => p.cliente }, { rotulo: 'Setor', get: (p) => p.setor }]} descricaoFiltro={descricao} />
         </div>
       </div>

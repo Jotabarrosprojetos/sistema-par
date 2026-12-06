@@ -51,12 +51,15 @@ export default function ListaPadrao({
   const rotulo = { fontSize: 11, fontWeight: 800, color: t.cinza, textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: 2 }
   const SETORES = ['Arquitetura', 'Infraestrutura', 'Saneamento']
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      ...itensCard.map((i, n) => (i.filtro ? { ...i, onClick: () => setCard(card === n ? -1 : n), ativo: card === n } : i)),
+    ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {cards && (
-        <CardsResumo itens={[
-          ...itensCard.map((i, n) => (i.filtro ? { ...i, onClick: () => setCard(card === n ? -1 : n), ativo: card === n } : i)),
-        ]} />
+        <CardsResumo itens={cartoesResumo} />
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {selecoes.map((s) => (
@@ -71,7 +74,7 @@ export default function ListaPadrao({
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {acoesExtras}
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo={titulo} nomeArquivo={nomeArquivo} linhas={ordenadas} colunas={tabela.colunasVisiveis} opcoesAgrupar={agrupar} descricaoFiltro={descricao} desabilitado={carregando} />
+          <ExportarPar cartoes={cartoesResumo} titulo={titulo} nomeArquivo={nomeArquivo} linhas={ordenadas} colunas={tabela.colunasVisiveis} opcoesAgrupar={agrupar} descricaoFiltro={descricao} desabilitado={carregando} />
         </div>
       </div>
       {chips.map((c) => (

@@ -136,11 +136,20 @@ function tabelaHtml(preparado, agruparPor) {
 }
 
 /** HTML do relatório para imprimir ou salvar em PDF, no padrão da identidade da Jota Barros (faixa índigo, Arial). */
-export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm, carimbo = '', emitidoPor = textoEmissor() }) {
+// Cartões de indicadores no topo do PDF, na horizontal, como na tela (pedido do Beto, 05 e 06/12/2026). tom: critico | atencao | ok.
+const CSS_CARTOES = '.cards{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.card{flex:1;min-width:90px;border:1px solid #BFBFBF;border-radius:6px;padding:6px 8px;background:#F1EFF6}.card .r{font-size:7.5px;font-weight:700;color:#66667A;text-transform:uppercase}.card .v{font-size:16px;font-weight:800;line-height:1.2}.card .s{font-size:8px;color:#66667A}'
+export function faixaDeCartoes(cartoes) {
+  const lista = (cartoes || []).filter((c) => c && c.rotulo)
+  if (!lista.length) return ''
+  const cor = { critico: '#A4262C', atencao: '#8A5A00', ok: '#2F7D4F' }
+  return `<div class="cards">${lista.map((c) => `<div class="card"><div class="r">${esc(c.rotulo)}</div><div class="v" style="color:${cor[c.tom] || '#1E1B2B'}">${esc(c.valor)}</div>${c.sub ? `<div class="s">${esc(c.sub)}</div>` : ''}</div>`).join('')}</div>`
+}
+
+export function htmlRelatorio({ titulo, subtitulo, preparado, agruparPor, emitidoEm, carimbo = '', emitidoPor = textoEmissor(), cartoes = [] }) {
   const { html: tabela, total } = tabelaHtml(preparado, agruparPor)
   const sub = `${subtitulo || ''} · ${total} registros${agruparPor ? ` · agrupado por ${String(agruparPor).toLowerCase()}` : ''}`
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${CSS_IMPRESSAO}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
-    ${tabela}
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(titulo)}${carimbo ? ` ${esc(carimbo)}` : ''}</title><style>${CSS_IMPRESSAO}${CSS_CARTOES}</style></head><body>${faixaImpressao(titulo, sub)}<div class="corpo">
+    ${faixaDeCartoes(cartoes)}${tabela}
     ${rodapeImpressao(titulo, emitidoEm, emitidoPor)}</div>
     <script>window.onload=function(){window.print()}<\/script></body></html>`
 }

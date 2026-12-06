@@ -61,15 +61,18 @@ export default function ListaAprovacao({ tipo, planejamentos, carregando, seleci
   const descricao = [f.setor, f.cliente, f.card === 'ressalva' && 'com ressalva', f.card === 'parados' && 'parados há mais de 7 dias', f.busca && `busca "${f.busca}"`].filter(Boolean).join(' · ')
   const campo = { padding: '8px 12px', borderRadius: 8, border: `1.5px solid ${t.borda}`, background: t.card, color: t.texto, fontSize: 13, fontFamily: 'inherit' }
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: pendentes ? 'Pendentes no filtro' : 'Aprovados no filtro', valor: carregando ? '...' : base.length, sub: formatBRL(soma(base)), onClick: () => setF((x) => ({ ...x, card: '' })), ativo: !f.card },
+      ...(pendentes ? [
+        { rotulo: 'Com ressalva PAR', valor: comRessalva.length, tom: comRessalva.length ? 'critico' : undefined, sub: formatBRL(soma(comRessalva)), onClick: () => alternar('ressalva'), ativo: f.card === 'ressalva' },
+        { rotulo: 'Parados há mais de 7 dias', valor: parados.length, tom: parados.length ? 'atencao' : undefined, sub: formatBRL(soma(parados)), onClick: () => alternar('parados'), ativo: f.card === 'parados' },
+      ] : []),
+    ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <CardsResumo itens={[
-        { rotulo: pendentes ? 'Pendentes no filtro' : 'Aprovados no filtro', valor: carregando ? '...' : base.length, sub: formatBRL(soma(base)), onClick: () => setF((x) => ({ ...x, card: '' })), ativo: !f.card },
-        ...(pendentes ? [
-          { rotulo: 'Com ressalva PAR', valor: comRessalva.length, tom: comRessalva.length ? 'critico' : undefined, sub: formatBRL(soma(comRessalva)), onClick: () => alternar('ressalva'), ativo: f.card === 'ressalva' },
-          { rotulo: 'Parados há mais de 7 dias', valor: parados.length, tom: parados.length ? 'atencao' : undefined, sub: formatBRL(soma(parados)), onClick: () => alternar('parados'), ativo: f.card === 'parados' },
-        ] : []),
-      ]} />
+      <CardsResumo itens={cartoesResumo} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <select value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} aria-label="Cliente" style={{ ...campo, maxWidth: 240 }}>
           <option value="">Cliente: todos</option>
@@ -80,7 +83,7 @@ export default function ListaAprovacao({ tipo, planejamentos, carregando, seleci
         {ativo && <BotaoPar variante="perigo" onClick={() => setF({ busca: '', cliente: '', setor: '', card: '' })}>Limpar</BotaoPar>}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <ColunasPar colunas={colunas} tabela={tabela} />
-          <ExportarPar titulo={titulo} nomeArquivo={pendentes ? 'Aprovacoes_pendentes' : 'Planejamentos_aprovados'} linhas={ordenadas} colunas={tabela.colunasVisiveis}
+          <ExportarPar cartoes={cartoesResumo} titulo={titulo} nomeArquivo={pendentes ? 'Aprovacoes_pendentes' : 'Planejamentos_aprovados'} linhas={ordenadas} colunas={tabela.colunasVisiveis}
             opcoesAgrupar={[{ rotulo: 'Cliente', get: (p) => p.Cliente || 'Sem cliente' }, { rotulo: 'Setor', get: (p) => p.Setor || 'Sem setor' }]} descricaoFiltro={descricao} desabilitado={carregando} />
         </div>
       </div>

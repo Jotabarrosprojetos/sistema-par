@@ -111,3 +111,14 @@ test('Excel: colunas somadas saem como número (numeros), as demais ficam nulas'
   const g = p.grupos.find((x) => x.titulo === 'Puiarés')
   assert.deepEqual(g.numeros, [[null, null, 100], [null, null, 50.5]])
 })
+
+test('PDF padrão: cartões no topo quando a tela manda, sem cartões quando não manda, e texto escapado', () => {
+  const p = prepararExportacao({ linhas: [{ a: 'x' }], colunas: [{ chave: 'a', titulo: 'A', valor: (l) => l.a }] })
+  const com = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: p, agruparPor: '', emitidoEm: 'x', emitidoPor: 'y', cartoes: [{ rotulo: 'Aprovados <b>', valor: 63, sub: 'R$ 1,00', tom: 'ok', onClick: () => {} }, null, { valor: 1 }] })
+  assert.ok(com.includes('class="cards"'))
+  assert.ok(com.includes('Aprovados &lt;b&gt;') && com.includes('>63<') && com.includes('R$ 1,00'))
+  assert.strictEqual(com.split('class="card"').length - 1, 1)
+  assert.ok(com.indexOf('class="cards"') < com.indexOf('<table'))
+  const sem = htmlRelatorio({ titulo: 'T', subtitulo: '', preparado: p, agruparPor: '', emitidoEm: 'x', emitidoPor: 'y' })
+  assert.ok(!sem.includes('class="cards"'))
+})

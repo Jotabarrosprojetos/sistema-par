@@ -8,9 +8,10 @@ import { carimboEmissao } from '../../utils/carimbo'
 
 /**
  * linhas: já filtradas e ordenadas. colunas: as visíveis. opcoesAgrupar: [{ rotulo: 'Cliente', get: (linha) => texto }].
+ * cartoes: os mesmos itens do CardsResumo da tela ({ rotulo, valor, sub, tom }); saem no topo do PDF (no Excel não).
  * nomeArquivo sem extensão. descricaoFiltro: texto curto do que está filtrado, vai no PDF.
  */
-export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opcoesAgrupar = [], descricaoFiltro = '', desabilitado }) {
+export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opcoesAgrupar = [], descricaoFiltro = '', desabilitado, cartoes = [] }) {
   const t = useTokens()
   const [pergunta, setPergunta] = useState(null) // 'excel' | 'pdf'
   const [agrupar, setAgrupar] = useState('')
@@ -43,7 +44,7 @@ export default function ExportarPar({ titulo, nomeArquivo, linhas, colunas, opco
     } else {
       const w = window.open('', '_blank')
       if (!w) { toast.error('O navegador bloqueou a janela. Libere pop-ups para este site.'); return }
-      w.document.write(htmlRelatorio({ titulo, subtitulo: descricaoFiltro, preparado, agruparPor: opc ? opc.rotulo : '', emitidoEm: carimbo.legivel, carimbo: carimbo.titulo }))
+      w.document.write(htmlRelatorio({ titulo, subtitulo: descricaoFiltro, preparado, agruparPor: opc ? opc.rotulo : '', emitidoEm: carimbo.legivel, carimbo: carimbo.titulo, cartoes }))
       w.document.close()
     }
     setPergunta(null)

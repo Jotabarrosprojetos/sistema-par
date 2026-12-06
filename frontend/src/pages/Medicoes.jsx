@@ -161,6 +161,14 @@ export default function Medicoes() {
   }
   const Chip = ChipPar
 
+  // Os mesmos cartões vão para a tela e para o topo do PDF.
+  const cartoesResumo = [
+      { rotulo: 'Valor total', valor: formatBRL(totais.total) },
+      { rotulo: 'Recebido', valor: formatBRL(totais.recebido), tom: 'ok' },
+      { rotulo: 'A receber', valor: formatBRL(totais.saldo), tom: totais.saldo > 0 ? 'critico' : undefined },
+      { rotulo: 'Linhas', valor: totais.linhas },
+    ]
+
   return (
     <div style={{ padding: '28px 32px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
@@ -173,7 +181,7 @@ export default function Medicoes() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={{ ...btn, background: incluirRecebidos ? '#ECFDF5' : T.card }} onClick={() => setIncluirRecebidos(v => !v)}>{incluirRecebidos ? 'Esconder recebidas' : 'Incluir recebidas'}</button>
-          <ExportarPar titulo="Medições e faturamento" nomeArquivo="Medicoes_e_faturamento" linhas={linhasExport()} colunas={COLUNAS_EXPORT}
+          <ExportarPar cartoes={cartoesResumo} titulo="Medições e faturamento" nomeArquivo="Medicoes_e_faturamento" linhas={linhasExport()} colunas={COLUNAS_EXPORT}
             opcoesAgrupar={[{ rotulo: 'Cliente', get: (l) => l['Cliente'] }, { rotulo: 'Setor', get: (l) => l['Setor'] }]}
             descricaoFiltro={descricaoFiltro} desabilitado={!filtradas.length} />
           <button style={btn} onClick={load}><ArrowPathIcon style={{ width: 15, height: 15 }} /> Atualizar</button>
@@ -218,12 +226,7 @@ export default function Medicoes() {
       {/* Somatórios do que está filtrado */}
       {!loading && (
         <div style={{ marginBottom: 12 }}>
-          <CardsResumo itens={[
-            { rotulo: 'Valor total', valor: formatBRL(totais.total) },
-            { rotulo: 'Recebido', valor: formatBRL(totais.recebido), tom: 'ok' },
-            { rotulo: 'A receber', valor: formatBRL(totais.saldo), tom: totais.saldo > 0 ? 'critico' : undefined },
-            { rotulo: 'Linhas', valor: totais.linhas },
-          ]} />
+          <CardsResumo itens={cartoesResumo} />
           <div style={{ fontSize: 11, color: T.text2, marginTop: 4 }}>{temFiltro || recebidasOcultas ? 'Filtrado: ' : 'Tudo: '}{descricaoFiltro}</div>
         </div>
       )}
