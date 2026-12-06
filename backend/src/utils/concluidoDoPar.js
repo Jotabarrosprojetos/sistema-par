@@ -67,16 +67,3 @@ function situacaoNoPar({ projeto, plano, recebido, lancamentos, terceirizados, t
 }
 
 module.exports = { SITUACAO, TOLERANCIA_RECEBEU_TUDO, situacaoNoPar, contaAPagarEmAberto, terceirizadoAtivo };
-
-test('despesa cancelada ou estornada não é conta em aberto; "Conta editada." e "Aberto" são', () => {
-  const l = (s) => ({ Tipo: 'Despesa', Situacao: s, Valor: '100,00' });
-  assert.equal(sit({ lancamentos: [l('Cancelada'), l('Conta estornada.'), l('Cancelado')] }).situacao, SITUACAO.CONCLUIDO_DO_PAR);
-  assert.equal(sit({ lancamentos: [l('Conta editada.')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
-  assert.equal(sit({ lancamentos: [l('Aberto')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
-});
-
-test('tarefa comercial encerrada em qualquer grafia do ClickUp não segura o projeto; valor em texto BR', () => {
-  const t = (st) => ({ Status: 'Confirmado', Status_ClickUp: st, Valor_Contratado: '3.600,00', Valor_Pago: '0,00' });
-  for (const st of ['closed', 'complete', 'fechado', 'cancelado', 'Concluído']) assert.equal(sit({ terceirizados: [t(st)] }).situacao, SITUACAO.CONCLUIDO_DO_PAR, st);
-  assert.equal(sit({ terceirizados: [t('em andamento')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
-});
