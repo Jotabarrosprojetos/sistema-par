@@ -349,7 +349,9 @@ router.get('/', async (req, res, next) => {
     Object.keys(aging).forEach(k => { aging[k] = Math.round(aging[k]); });
 
     // ── KPIs ──────────────────────────────────────────────────────────────
-    const totalCarteira  = aprovados.reduce((s, p) => s + pBR(p.Valor_Contrato), 0);
+    // Valor de cada projeto como na lista do Planejamento Financeiro: o do plano; se o plano estiver zerado, o do projeto.
+    const projetoPorId = new Map(projetosDaCarteira.map((p) => [p.ID_Projeto, p]));
+    const totalCarteira  = aprovados.reduce((s, p) => s + (pBR(p.Valor_Contrato) > 0 ? pBR(p.Valor_Contrato) : pBR((projetoPorId.get(p.ID_Projeto) || {}).Valor_Global)), 0);
     // Soma o mesmo valor (motor de Medições, com reserva por centro de
     // custo) usado na coluna "Recebido" da tabela de Rentabilidade abaixo —
     // garante que esse card do topo e a tabela sempre batem.
