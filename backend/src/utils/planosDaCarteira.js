@@ -50,4 +50,4 @@ function auditoriaDeSetor(planejamentos, projetos) {
   }
   return { conferidos, divergencias };
 }
-module.exports = { planosDaCarteira, setorPeloNome, auditoriaDeSetor };
+module.exports = { planosDaCarteira, setorPeloNome, auditoriaDeSetor, ehProjetoDaLista };

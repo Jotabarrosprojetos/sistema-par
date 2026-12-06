@@ -218,6 +218,7 @@ export default function DashboardFinanceiro() {
 
   const [dados, setDados] = useState(null)
   const [lancadoOPP, setLancadoOPP] = useState(null)
+  const [concluidoPar, setConcluidoPar] = useState(null)
   const [loading, setLoading] = useState(true)
 
   async function carregar() {
@@ -225,6 +226,8 @@ export default function DashboardFinanceiro() {
     try {
       const { data } = await api.get("/dashboard-financeiro")
       setDados(data)
+      // Simulação do "concluído do Par" (chave CONCLUIDO_DO_PAR no servidor); falha ou desligada: nada aparece
+      api.get("/concluido-do-par").then(r => setConcluidoPar(r.data?.ativo ? r.data : null)).catch(() => setConcluidoPar(null))
       // A receber lançado no OPP: mesma conta da tela inicial (Baseline x Real, títulos em aberto do OPP, só dos projetos da carteira aprovada)
       api.get("/baseline-real")
         .then(r => { const daCarteira = Array.isArray(data?.idsDaCarteira) ? new Set(data.idsDaCarteira) : null; setLancadoOPP((r.data?.projetos || []).filter(p => !daCarteira || daCarteira.has(p.idProjeto)).reduce((s, p) => s + (p.totalPendente || 0), 0)) })
@@ -314,6 +317,38 @@ export default function DashboardFinanceiro() {
                 ))}
               </tbody>
             </table>
+          </Secao>
+        </div>
+      )}
+
+      {/* Simulação do "concluído do Par": recebeu tudo e sem conta a pagar. Só mostra a situação; nenhum cartão muda */}
+      {concluidoPar && (
+        <div style={{ marginBottom: 20 }}>
+          <Secao titulo="Concluídos no ClickUp — simulação do “concluído do Par”" T={T}>
+            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>
+              Simulação, para conferir antes de valer: o projeto só está concluído para o Par quando recebeu todo o valor do contrato e não tem conta a pagar em aberto. Os cartões acima seguem a carteira de hoje ({concluidoPar.carteira.hoje.projetos} projetos, {fmtR(concluidoPar.carteira.hoje.valor)}); com a regra nova seriam {concluidoPar.carteira.simulada.projetos} projetos, {fmtR(concluidoPar.carteira.simulada.valor)}.
+              {!concluidoPar.oppDisponivel && " O OPP não respondeu: os recebidos não puderam ser conferidos."}
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Situação no Par</th><th style={{ padding: "4px 6px" }}>Contrato</th><th style={{ padding: "4px 6px" }}>Recebido</th><th style={{ padding: "4px 6px" }}>A receber</th><th style={{ padding: "4px 6px" }}>Por que</th></tr></thead>
+              <tbody>
+                {concluidoPar.concluidosComPlano.map(l => (
+                  <tr key={l.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
+                    <td style={{ padding: "4px 6px" }}>{l.nome}</td>
+                    <td style={{ padding: "4px 6px", fontWeight: 600 }}>{l.situacao}</td>
+                    <td style={{ padding: "4px 6px" }}>{fmtR(l.valor)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.recebido === null ? "—" : fmtR(l.recebido)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.aReceber === null ? "—" : fmtR(l.aReceber)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.motivos.join("; ") || "recebeu tudo e sem conta a pagar em aberto"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {concluidoPar.arquivadosComAviso.length > 0 && (
+              <div style={{ fontSize: 12, color: T.text2, marginTop: 8 }}>
+                Arquivados com saldo (ficam fora de tudo): {concluidoPar.arquivadosComAviso.map(l => `${l.nome} (${l.motivos.join("; ")})`).join(" · ")}
+              </div>
+            )}
           </Secao>
         </div>
       )}

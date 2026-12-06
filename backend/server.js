@@ -44,6 +44,7 @@ const checklistRoutes = require('./src/routes/checklist');
 const extratoRoutes = require('./src/routes/extrato');
 const auditoriaRoutes = require('./src/routes/auditoria');
 const dashboardFinanceiroRoutes = require('./src/routes/dashboard-financeiro');
+const concluidoDoParRoutes = require('./src/routes/concluido-do-par');
 const baselineRealRoutes = require('./src/routes/baseline-real');
 const mudancasDeDataRoutes = require('./src/routes/mudancas-de-data');
 const conferenciaDiariaRoutes = require('./src/routes/conferencia-diaria');
@@ -91,6 +92,7 @@ app.use('/api/checklist', checklistRoutes);
 app.use('/api/extrato', extratoRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
 app.use('/api/dashboard-financeiro', dashboardFinanceiroRoutes);
+app.use('/api/concluido-do-par', concluidoDoParRoutes); // simulação do "concluído do Par": desligada sem CONCLUIDO_DO_PAR
 app.use('/api/baseline-real', baselineRealRoutes);
 app.use('/api/mudancas-de-data', mudancasDeDataRoutes);
 app.use('/api/conferencia-diaria', conferenciaDiariaRoutes);
