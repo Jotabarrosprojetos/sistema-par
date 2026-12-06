@@ -16,12 +16,16 @@ const estado = {}; // nome -> { dados, lidoEm, truncado, expiraEm, emAndamento }
 async function lerTudo(endpoint, filtroLixeira = true) {
   const { oppRequest } = require('./oppService');
   const todos = []; let truncado = false;
+  const vistos = new Set();
   for (let pagina = 0; ; pagina++) {
     if (pagina >= MAX_PAGINAS) { truncado = true; break; }
     const r = await oppRequest('GET', `${endpoint}?limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}${filtroLixeira ? '&lixeira=Nao' : ''}`);
     const lista = Array.isArray(r) ? r : (r?.data || []);
     if (lista.length === 0) break;
-    todos.push(...lista);
+    // se o OPP ignorar o offset e devolver a mesma página, não repete registro e para (a rota /ordens-servico nunca teve a paginação conferida)
+    const novos = lista.filter((x) => { const k = JSON.stringify(x); if (vistos.has(k)) return false; vistos.add(k); return true; });
+    if (novos.length === 0) break;
+    todos.push(...novos);
     if (lista.length < POR_PAGINA) break;
   }
   return { dados: todos, truncado };

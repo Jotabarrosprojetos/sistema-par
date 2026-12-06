@@ -74,3 +74,18 @@ test('falha na atualização com dado antigo mantém o dado e não martela o OPP
   await L.receitas(); await L.receitas();
   assert.equal(chamadas, 1); // uma tentativa só; o prazo curto foi renovado
 });
+
+test('se o OPP ignora o offset e repete a página, a leitura para e não duplica registro', async () => {
+  const caminho = require.resolve('../src/services/oppService');
+  const antes = require.cache[caminho];
+  let chamadas = 0;
+  const pagina = Array.from({ length: 250 }, (_, i) => ({ id_ordem: String(i) }));
+  require.cache[caminho] = { id: caminho, filename: caminho, loaded: true, exports: { oppRequest: async () => { chamadas++; return pagina; } }, children: [], paths: [] };
+  delete require.cache[require.resolve('../src/services/oppLeitura')];
+  const leitura = require('../src/services/oppLeitura');
+  const r = await leitura.ordens({ forcar: true });
+  require.cache[caminho] = antes; if (!antes) delete require.cache[caminho];
+  delete require.cache[require.resolve('../src/services/oppLeitura')];
+  assert.equal(r.length, 250);
+  assert.ok(chamadas <= 2);
+});
