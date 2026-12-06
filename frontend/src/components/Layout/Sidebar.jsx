@@ -36,7 +36,7 @@ const NAV_GROUPS = [
   {
     label: 'Diretoria',
     items: [
-      { to: '/diretoria', label: 'Reunião da Diretoria', icon: PresentationChartLineIcon, perfis: ['Diretoria'] },
+      { to: '/diretoria', label: 'Reunião da Diretoria', icon: PresentationChartLineIcon, perfis: ['Diretoria', 'Financeiro'] },
     ],
   },
   {

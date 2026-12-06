@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { reais, dataBR, mesBR } from '../utils/reuniaoFormat'
 
 // Reunião da diretoria (Beto, 01/12/2026): os blocos que a diretoria olha toda semana, lidos do OPP e do Par.
-// Só a Diretoria abre. Nenhum número é estimado: se o OPP falhar, o aviso aparece no topo e o bloco fica vazio.
+// Diretoria e Financeiro abrem (o Financeiro só lê e imprime). Nenhum número é estimado: se o OPP falhar, o aviso aparece no topo e o bloco fica vazio.
 
 function cores(isDark) {
   return {
@@ -151,7 +151,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             <Kpi c={c} rotulo="A pagar no mês inteiro" valor={p ? reais(p.totais.mesInteiro) : '—'} />
             <Kpi c={c} rotulo="A receber atrasado" valor={rc ? reais(rc.totais.atrasado) : '—'} cor={rc && rc.totais.atrasado > 0 ? c.ruim : undefined} sub={rc ? `${rc.totais.clientesAtrasados} cliente(s), ${rc.totais.qtdAtrasado} título(s)` : ''} />
             <Kpi c={c} rotulo="A receber no período" valor={rc ? reais(rc.totais.noPeriodo) : '—'} cor={c.ok} />
-            <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.length} conta(s), lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
+            <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.filter((b) => !b.cartao).length} conta(s) sem cartão, lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
           </div>
 
           <Bloco c={c} titulo="1. Saldos" subtitulo="Contas bancárias lidas direto do OPP (saldo = entradas menos saídas lançadas). A aplicação aparece aqui quando o Financeiro a mantém atualizada no app do OPP (todo dia). Ninguém lança saldo no Par.">
@@ -159,8 +159,9 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 14 }}>
                 <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Conta</th><th style={{ textAlign: 'right', padding: 6 }}>Saldo</th></tr></thead>
                 <tbody>
-                  {so.contas.map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
-                  <tr><td style={{ padding: 6, fontWeight: 700 }}>Total</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
+                  {so.contas.filter((b) => !b.cartao).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
+                  <tr><td style={{ padding: 6, fontWeight: 700 }}>Total disponível (sem cartão de crédito)</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
+                  {so.contas.filter((b) => b.cartao).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6, fontStyle: 'italic' }}>{b.nome} (fora da soma: a fatura já está nas contas a pagar)</td><td style={{ padding: 6, textAlign: 'right', fontStyle: 'italic', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
                 </tbody>
               </table>
             ) : <div style={{ color: c.ruim, fontSize: 13, marginBottom: 12 }}>Sem leitura dos saldos no OPP agora. Confira no OPP; nada foi estimado.</div>}
@@ -230,7 +231,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             </Bloco>
           )}
           <div style={{ fontSize: 11, color: c.fraco }}>
-            Fonte OPP: {painel.fonte?.opp ? `${painel.fonte.opp.aPagarLidos} a pagar e ${painel.fonte.opp.aReceberLidos} a receber lidos (janelas ${painel.fonte.opp.janelas.pagar[0]} a ${painel.fonte.opp.janelas.pagar[1]} e ${painel.fonte.opp.janelas.receber[0]} a ${painel.fonte.opp.janelas.receber[1]}).` : 'indisponível.'} Só a Diretoria vê esta tela.
+            Fonte OPP: {painel.fonte?.opp ? `${painel.fonte.opp.aPagarLidos} a pagar e ${painel.fonte.opp.aReceberLidos} a receber lidos (janelas ${painel.fonte.opp.janelas.pagar[0]} a ${painel.fonte.opp.janelas.pagar[1]} e ${painel.fonte.opp.janelas.receber[0]} a ${painel.fonte.opp.janelas.receber[1]}).` : 'indisponível.'} Só Diretoria e Financeiro veem esta tela.
           </div>
     </>
   )

@@ -35,6 +35,7 @@ const bancos = [
   { id_banco_cad: '2', nome_banco_cad: 'Caixa', saldo: null, lixeira: 'Nao' },
   { id_banco_cad: '3', nome_banco_cad: 'Banco velho', saldo: '777,00', lixeira: 'Sim' },
   { id_banco_cad: '4', nome_banco_cad: 'Bradesco', saldo: '-1.200,25', lixeira: 'Nao' },
+  { id_banco_cad: '5', nome_banco_cad: 'Cartão de crédito Itaú', saldo: '-79.674,79', lixeira: 'Nao' },
 ];
 const saldosGravados = []; const auditorias = [];
 const bancoFalso = new Proxy({
@@ -69,8 +70,8 @@ async function chamar(perfil, metodo, caminho, corpo) {
   return { status: r.status, corpo: json, cache: r.headers.get('cache-control') };
 }
 
-test('só a Diretoria lê o painel: todos os outros perfis levam 403', async () => {
-  for (const p of ['Financeiro', 'Comercial', 'PO', 'Coordenador', 'Admin', 'Leitura-Financeiro', 'Leitura-Comercial', 'Visualizador']) {
+test('só Diretoria e Financeiro leem o painel (Financeiro só lê): todos os outros perfis levam 403', async () => {
+  for (const p of ['Comercial', 'PO', 'Coordenador', 'Admin', 'Leitura-Financeiro', 'Leitura-Comercial', 'Visualizador']) {
     assert.equal((await chamar(p, 'GET', '/reuniao')).status, 403, p);
   }
   assert.equal((await chamar('Diretoria', 'GET', '/reuniao?atualizar=1')).status, 200);
@@ -125,12 +126,13 @@ test('OPP fora do ar: o painel avisa e deixa os blocos vazios, sem inventar núm
   } finally { oppFalha = false; }
 });
 
-test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" (como é hoje em produção) e token sem perfilCadastro não leem', async () => {
+test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" lê pelo cadastro; token sem perfilCadastro e outros perfis não leem', async () => {
   const chamarToken = async (payload, caminho) => {
     const token = jwt.sign({ id: 'x', nome: 'x', email: 'x@x', ...payload }, process.env.JWT_SECRET, { expiresIn: '1h' });
     return (await fetch(base + '/api/diretoria' + caminho, { headers: { authorization: 'Bearer ' + token } })).status;
   };
-  assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Financeiro' }, '/reuniao'), 403);
+  assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Financeiro' }, '/reuniao'), 200, 'Financeiro cadastrado lê (a Roberta prepara a reunião)');
+  assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Comercial' }, '/reuniao'), 403);
   assert.equal(await chamarToken({ perfil: 'Admin' }, '/reuniao'), 403, 'sessão antiga sem perfilCadastro');
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Admin' }, '/reuniao'), 403);
   assert.equal(await chamarToken({ perfil: 'Admin', perfilCadastro: 'Diretoria' }, '/reuniao?atualizar=1'), 200);
@@ -139,8 +141,10 @@ test('vale o perfil cadastrado, não o do token: o Financeiro com token "Admin" 
 test('saldos das contas vêm do OPP: usa "saldo", vazio vale 0, lixeira fica fora, total em centavos', async () => {
   const r = await chamar('Diretoria', 'GET', '/reuniao?atualizar=1');
   const so = r.corpo.saldosOpp;
-  assert.deepEqual(so.contas.map((c) => [c.nome, c.saldoCentavos]), [['Bradesco', -120025], ['Caixa', 0], ['Itaú', 1000050]]);
-  assert.equal(so.totalCentavos, 880025);
+  assert.deepEqual(so.contas.map((c) => [c.nome, c.saldoCentavos]), [['Bradesco', -120025], ['Caixa', 0], ['Cartão de crédito Itaú', -7967479], ['Itaú', 1000050]]);
+  assert.equal(so.totalCentavos, 880025, 'o total disponível não subtrai o cartão de crédito');
+  assert.equal(so.cartoesCentavos, -7967479);
+  assert.deepEqual(so.contas.filter((c) => c.cartao).map((c) => c.nome), ['Cartão de crédito Itaú']);
   assert.ok(so.lidoEm);
 });
 

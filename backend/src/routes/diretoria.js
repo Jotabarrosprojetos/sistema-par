@@ -27,7 +27,8 @@ const soCadastrado = (...perfis) => async (req, res, next) => {
 const dataValida = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s));
 
 // GET /api/diretoria/reuniao?de=AAAA-MM-DD&ate=AAAA-MM-DD&atualizar=1
-router.get('/reuniao', soCadastrado('Diretoria'), authorize('Diretoria'), async (req, res, next) => {
+// Diretoria e Financeiro (a Roberta prepara a reunião e precisa ver o mesmo que a diretoria; só leitura, Beto 06/12/2026).
+router.get('/reuniao', soCadastrado('Diretoria', 'Financeiro'), authorize('Diretoria', 'Financeiro'), async (req, res, next) => {
   try {
     const { de, ate } = req.query;
     if ((de && !dataValida(de)) || (ate && !dataValida(ate))) return res.status(400).json({ error: 'Datas no formato AAAA-MM-DD.' });

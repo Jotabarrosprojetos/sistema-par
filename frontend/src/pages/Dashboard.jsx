@@ -18,6 +18,8 @@ import ProjetosClickUp from '../components/ProjetosClickUp'
 import { parseDinheiro } from '../utils/dinheiro'
 import { planosDaCarteira } from '../utils/planosDaCarteira'
 
+// Valor completo, com centavos, para o Beto auditar (06/12/2026); o compacto fica só nos eixos dos gráficos.
+const fmtCompleto = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0)
 const fmt = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 }).format(v || 0)
 const fmtFull = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0)
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
@@ -122,7 +124,7 @@ function StatCard({ label, value, sub, icon, color = '#7C3AED', bg, warn, onClic
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position:'relative', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>{label}</div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>{value}</div>
+          <div style={{ fontSize: String(value).length > 15 ? 21 : 26, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>{value}</div>
           {sub && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.4 }}>{sub}</div>}
         </div>
         <div style={{
@@ -819,9 +821,9 @@ export default function Dashboard() {
       {vis('kpis') && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20, marginBottom: 28 }}>
           <StatCard label="Projetos em andamento" value={emAndamento.length} sub={`de ${projetosFiltrados.length} projetos ativos`} icon={<FolderOpen size={20} />} bg="#22C55E" onClick={() => navigate('/projetos')} />
-          <StatCard label="Carteira aprovada" value={fmt(totalContrato)} sub={`valor dos ${aprovados.length} projetos ativos com planejamento aprovado`} icon={<Briefcase size={20} />} bg="#EF4444" />
-          <StatCard label="Recebido" value={totalRecebidoContratos !== null ? fmt(totalRecebidoContratos) : '—'} sub="valores recebidos dos contratos da carteira aprovada, pela baixa no OPP" icon={<CheckCircle2 size={20} />} bg="#0EA5E9" />
-          <StatCard label="A receber lançado no OPP" value={fmt(totalAReceber)} sub={aReceberPrevisto !== null ? `títulos em aberto no OPP · previsto pelo planejamento: ${fmt(aReceberPrevisto)}` : 'títulos em aberto no OPP, por projeto'} icon={<BadgeDollarSign size={20} />} bg="#F59E0B"
+          <StatCard label="Carteira aprovada" value={fmtCompleto(totalContrato)} sub={`valor dos ${aprovados.length} projetos ativos com planejamento aprovado`} icon={<Briefcase size={20} />} bg="#EF4444" />
+          <StatCard label="Recebido" value={totalRecebidoContratos !== null ? fmtCompleto(totalRecebidoContratos) : '—'} sub="valores recebidos dos contratos da carteira aprovada, pela baixa no OPP" icon={<CheckCircle2 size={20} />} bg="#0EA5E9" />
+          <StatCard label="A receber lançado no OPP" value={fmtCompleto(totalAReceber)} sub={aReceberPrevisto !== null ? `títulos em aberto no OPP · previsto pelo planejamento: ${fmtCompleto(aReceberPrevisto)}` : 'títulos em aberto no OPP, por projeto'} icon={<BadgeDollarSign size={20} />} bg="#F59E0B"
             onClick={() => navigate('/medicoes')} />
         </div>
       )}
