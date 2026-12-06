@@ -21,20 +21,7 @@ const { valorPagoDe, titulosPorCentroCusto, pagosEmOrdem, tituloQueCobre, resumo
 
 // Busca receitas do OPP via API (todos os registros, sem limite de 12 meses)
 async function fetchReceitasDoOPP({ propagarErro = false } = {}) {
-  try {
-    const { oppRequest } = require('./oppService');
-    let offset = 0, todos = [];
-    while (true) {
-      const r = await oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
-      const lista = Array.isArray(r) ? r : (r?.data || []);
-      if (lista.length === 0) break;
-      todos.push(...lista);
-      if (lista.length < 250) break;
-      offset += 250;
-      if (offset > 10000) break;
-    }
-    return todos;
-  } catch (e) {
+  try { return await require('./oppLeitura').receitas(); } catch (e) {
     if (propagarErro) throw e;
     return [];
   }
@@ -572,6 +559,7 @@ async function calcularMedicoesComOPP(db, filtros = {}) {
 // CACHE_TTL_MS, mesmo já com o dado novo no banco.
 function invalidarCache() {
   cacheResultado.clear();
+  require('./oppLeitura').limparCache();
 }
 
 // Recebido do OPP por título, por projeto aprovado com centro de custo confirmado (mudança B, 05/12/2026). Só leitura.

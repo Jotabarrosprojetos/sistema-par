@@ -28,7 +28,7 @@ function injetar(rel, exportado) {
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
 }
 injetar('src/services/googleSheetsService.js', bancoFalso);
-injetar('src/services/oppService.js', { listarReceitas: async () => { if (!oppResponde) throw new Error('OPP fora do ar'); return receitas; } });
+injetar('src/services/oppLeitura.js', { receitas: async () => { if (!oppResponde) throw new Error('OPP fora do ar'); return receitas; }, info: () => ({ lidoEm: '2026-12-06T12:00:00Z', truncado: false, registros: receitas.length }) });
 injetar('src/middleware/audit.js', { registrarAuditoria: () => {}, auditMiddleware: () => (req, res, next) => next(), registrarRecusa: () => (req, res, next) => next() });
 
 const app = express();

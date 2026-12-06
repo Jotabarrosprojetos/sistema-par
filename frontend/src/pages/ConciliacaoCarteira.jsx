@@ -15,9 +15,9 @@ export default function ConciliacaoCarteira() {
   const c = { card: isDark ? '#1E293B' : '#ffffff', borda: isDark ? '#334155' : '#E2E8F0', texto: isDark ? '#F1F5F9' : '#0F172A', suave: isDark ? '#94A3B8' : '#475569' }
   const [d, setD] = useState(null)
   const [carregando, setCarregando] = useState(false)
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (forcar = false) => {
     setCarregando(true)
-    try { const r = await api.get('/conciliacao-carteira', { timeout: 120000 }); setD(r.data) }
+    try { const r = await api.get('/conciliacao-carteira' + (forcar === true ? '?atualizar=1' : ''), { timeout: 120000 }); setD(r.data) }
     catch (e) { toast.error(e.response?.data?.error || 'Erro ao conciliar a carteira') }
     finally { setCarregando(false) }
   }, [])
@@ -42,7 +42,7 @@ export default function ConciliacaoCarteira() {
         Contrato = recebido + em aberto no OPP + a lançar no OPP. Todo projeto com trabalho em execução e valor a receber precisa ter o título lançado no OPP.
         O Financeiro mantém o OPP até a linha fechar; a Diretoria acompanha o que não bate. Só leitura: nada é estimado nem gravado.
       </p>
-      <button onClick={carregar} disabled={carregando} style={{ padding: '7px 14px', borderRadius: 8, border: '1.5px solid #7C3AED', background: '#EDE9FE', color: '#7C3AED', fontWeight: 700, fontSize: 12, cursor: 'pointer', marginBottom: 12 }}>{carregando ? 'Lendo o OPP...' : 'Atualizar do OPP'}</button>
+      <button onClick={() => carregar(true)} disabled={carregando} style={{ padding: '7px 14px', borderRadius: 8, border: '1.5px solid #7C3AED', background: '#EDE9FE', color: '#7C3AED', fontWeight: 700, fontSize: 12, cursor: 'pointer', marginBottom: 12 }}>{carregando ? 'Lendo o OPP...' : 'Atualizar do OPP'}</button>
       {d?.avisos?.map((a) => <div key={a} style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '8px 12px', fontSize: 13, marginBottom: 10 }}>{a}</div>)}
       {!d || !t ? <div style={{ color: c.suave, fontSize: 13 }}>{carregando ? 'Lendo o OPP...' : 'Sem conciliação agora. Confira o OPP; nada foi estimado.'}</div> : (
         <>
@@ -75,7 +75,7 @@ export default function ConciliacaoCarteira() {
             ]} />
         </>
       )}
-      <p style={{ fontSize: 12, color: c.suave, marginTop: 12 }}>Fonte: títulos de contas a receber do OPP, pelo centro de custo confirmado no plano aprovado. Lido às {d ? new Date(d.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' }) : '—'}; {d ? d.titulosLidos : 0} títulos lidos.</p>
+      <p style={{ fontSize: 12, color: c.suave, marginTop: 12 }}>Fonte: títulos de contas a receber do OPP, pelo centro de custo confirmado no plano aprovado. Lido do OPP às {d ? new Date(d.lidoEm || d.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' }) : '—'}; {d ? d.titulosLidos : 0} títulos lidos. O Par guarda a leitura por até 15 minutos; "Atualizar do OPP" lê de novo agora.</p>
     </div>
   )
 }

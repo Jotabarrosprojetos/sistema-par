@@ -42,23 +42,9 @@ async function fetchOppBatchSemCache() {
     const listaCC = Array.isArray(todosCC) ? todosCC : (todosCC?.data || [])
 
     // contas-pagar (despesas) e contas-receber em paralelo
-    async function paginar(endpoint) {
-      let offset = 0, todos = []
-      while (true) {
-        const r = await oppRequest('GET', `${endpoint}?limit=250&offset=${offset}&lixeira=Nao`)
-        const lista = Array.isArray(r) ? r : (r?.data || [])
-        if (lista.length === 0) break
-        todos.push(...lista)
-        if (lista.length < 250) break
-        offset += 250
-      }
-      return todos
-    }
-
-    const [despesas, receitas] = await Promise.all([
-      paginar('/contas-pagar'),
-      paginar('/contas-receber'),
-    ])
+    // leitura única com cache de 15 min (services/oppLeitura.js); falha sem nenhum dado antigo sobe e cai no catch
+    const oppLeitura = require('../services/oppLeitura')
+    const [despesas, receitas] = await Promise.all([oppLeitura.despesas(), oppLeitura.receitas()])
 
     // Mapa ccId → { total, totalPago } (despesas por CC id)
     const porCC = {}

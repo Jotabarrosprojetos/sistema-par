@@ -10,25 +10,26 @@ const router = express.Router();
 router.use(authMiddleware);
 router.use(authorize(PERFIS.GERENCIAL));
 
-const LIMITE_LEITURA_OPP = 5250; // a leitura do OPP para neste número sem avisar: se chegar nele, a conciliação pode estar incompleta
 const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
 router.get('/', async (req, res, next) => {
   try {
     const [projetos, planos] = await Promise.all([db.readSheet('Projetos_Contratos'), db.readSheet('Planejamentos')]);
     let receitas = [];
-    try { receitas = await require('../services/oppService').listarReceitas({}); } catch { receitas = []; }
+    const oppLeitura = require('../services/oppLeitura');
+    try { receitas = await oppLeitura.receitas({ forcar: req.query.atualizar === '1' }); } catch { receitas = []; }
     if (!Array.isArray(receitas)) receitas = [];
     const oppDisponivel = receitas.length > 0;
     const avisos = [];
     if (!oppDisponivel) avisos.push('O OPP não respondeu: nenhum projeto pôde ser conferido. Nada foi estimado.');
-    if (receitas.length >= LIMITE_LEITURA_OPP) avisos.push('A leitura do OPP chegou ao limite de registros e pode estar incompleta: os valores recebidos podem estar menores que os reais.');
+    const leitura = oppLeitura.info('receitas');
+    if (leitura && leitura.truncado) avisos.push('A leitura do OPP bateu na trava de segurança e pode estar incompleta: os valores recebidos podem estar menores que os reais.');
     res.set('Cache-Control', 'no-store');
     // OPP fora do ar: não devolve conciliação nenhuma (com lista vazia todo contrato pareceria "sem título lançado")
     if (!oppDisponivel) return res.json({ geradoEm: new Date().toISOString(), oppDisponivel, titulosLidos: 0, avisos, linhas: [], totais: null, contagem: {}, naoBatem: 0, comAlerta: 0 });
     const carteira = planosDaCarteira(planos, projetos);
     const c = conciliarCarteira({ planos: carteira, projetos, receitas, hoje: hojeFortaleza() });
-    res.json({ geradoEm: new Date().toISOString(), oppDisponivel, titulosLidos: receitas.length, avisos, ...c });
+    res.json({ geradoEm: new Date().toISOString(), lidoEm: leitura ? leitura.lidoEm : null, oppDisponivel, titulosLidos: receitas.length, avisos, ...c });
   } catch (err) { next(err); }
 });
 

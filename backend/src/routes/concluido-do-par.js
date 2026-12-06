@@ -25,7 +25,7 @@ router.get('/', async (req, res, next) => {
     // Recebido pela mesma fonte do cartão "Recebido": total pago dos títulos do OPP no centro de custo do plano.
     // Se o OPP não responder, não finge zero: os concluídos ficam "sem conferência".
     let receitas = [];
-    try { receitas = await require('../services/oppService').listarReceitas({}); } catch { receitas = []; }
+    try { receitas = await require('../services/oppLeitura').receitas({ forcar: req.query.atualizar === '1' }); } catch { receitas = []; }
     const oppDisponivel = Array.isArray(receitas) && receitas.length > 0;
     const pagoPorProjeto = oppDisponivel ? totalPagoPorProjeto(receitas, planos) : {};
 

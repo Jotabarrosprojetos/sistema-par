@@ -39,19 +39,7 @@ function mesYM(dateStr) {
 // casar lixo (contas excluídas, sem centro de custo) junto com as contas
 // reais.
 async function fetchOppReceitas() {
-  try {
-    const { oppRequest } = require('../services/oppService');
-    let offset = 0, todos = [];
-    while (true) {
-      const r = await oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
-      const lista = Array.isArray(r) ? r : (r?.data || []);
-      if (lista.length === 0) break;
-      todos.push(...lista);
-      if (lista.length < 250) break;
-      offset += 250;
-    }
-    return todos;
-  } catch { return []; }
+  try { return await require('../services/oppLeitura').receitas(); } catch { return []; }
 }
 
 // Motor de O.S./NF da tela de Medições (medicoesService.js), reaproveitado

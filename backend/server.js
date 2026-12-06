@@ -180,6 +180,11 @@ db.initialize().then(() => {
   console.error('[Startup] Erro ao inicializar banco:', err.message);
 });
 
+// Leitura do OPP em memória (services/oppLeitura.js): aquece na partida e atualiza a cada 15 min, em minutos que não batem com o ClickUp
+// (0/15/30/45), com o sync do OPP (minuto 7 de 2 em 2 h) nem com o das 3h17.
+setTimeout(() => { require('./src/services/oppLeitura').aquecer(); }, 30 * 1000);
+cron.schedule('4,19,34,49 * * * *', () => { require('./src/services/oppLeitura').aquecer(); });
+
 cron.schedule('7 */2 * * *', async () => {
   try {
     console.log(`[CRON] Iniciando sync OPP — ${new Date().toLocaleString('pt-BR')}`);
