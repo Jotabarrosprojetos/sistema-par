@@ -6,8 +6,8 @@ const { authMiddleware, authorize } = require('../middleware/auth');
 const { montarPainel, limparCache } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 
-// Reunião da diretoria (Beto, 01/12/2026). Os dados trazem folha, pró-labore e carteira inteira: SÓ a Diretoria
-// (a Diretoria passa em toda rota; ninguém mais está na lista). Os saldos das contas vêm do OPP (regra de 02/12/2026: ninguém lança saldo no Par).
+// Reunião da diretoria (Beto, 01/12/2026). Os dados trazem folha, pró-labore e carteira inteira: só a Diretoria e o
+// Financeiro (só leitura; a Roberta prepara a reunião, Beto 06/12/2026) leem; ninguém mais está na lista. Os saldos das contas vêm do OPP (regra de 02/12/2026: ninguém lança saldo no Par).
 const router = express.Router();
 router.use(authMiddleware);
 
