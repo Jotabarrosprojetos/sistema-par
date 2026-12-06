@@ -65,4 +65,15 @@ function resumoDosTitulos(titulos, hoje) {
   return { totalPago: r2(totalPago), totalAberto: r2(totalAberto), totalVencido: r2(totalVencido), titulos: itens };
 }
 
-module.exports = { valorPagoDe, titulosPorCentroCusto, pagosEmOrdem, tituloQueCobre, resumoDosTitulos };
+/** Total pago do OPP por projeto aprovado com centro de custo confirmado: { [ID_Projeto]: totalPago }. Projeto sem centro de custo não entra. */
+function totalPagoPorProjeto(receitas, planejamentos) {
+  const porCC = titulosPorCentroCusto(receitas);
+  const r = {};
+  for (const pl of planejamentos || []) {
+    if (pl.Status !== 'Aprovado' || !pl.ID_Projeto || !pl.ID_Centro_Custo_OPP) continue;
+    r[pl.ID_Projeto] = resumoDosTitulos(porCC[String(pl.ID_Centro_Custo_OPP)], '9999-12-31').totalPago;
+  }
+  return r;
+}
+
+module.exports = { totalPagoPorProjeto, valorPagoDe, titulosPorCentroCusto, pagosEmOrdem, tituloQueCobre, resumoDosTitulos };

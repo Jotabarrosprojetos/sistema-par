@@ -69,3 +69,15 @@ test('ordem da cobertura: data em DD/MM/AAAA, data vazia por último e id numér
   ]);
   assert.deepEqual(pagosEmOrdem(m['10']).map((t) => t.doc), ['a', 'b', 'c', 'z']);
 });
+
+test('total pago por projeto: só aprovado com centro de custo; o pago real, sem o em aberto', () => {
+  const { totalPagoPorProjeto } = require('../src/utils/recebidoOPP');
+  const rs = [rec({ id_conta_rec: 1, valor_pago: '55.00', valor_rec: '60.00' }), rec({ id_conta_rec: 2, valor_pago: '40.00' }), rec({ id_conta_rec: 3, liquidado_rec: 'Nao', valor_pago: '0', valor_rec: '99' }), rec({ id_conta_rec: 4, id_centro_custos: 11, valor_pago: '7' })];
+  const t = totalPagoPorProjeto(rs, [
+    { ID_Projeto: 'a', Status: 'Aprovado', ID_Centro_Custo_OPP: '10' },
+    { ID_Projeto: 'b', Status: 'Rascunho', ID_Centro_Custo_OPP: '11' },
+    { ID_Projeto: 'c', Status: 'Aprovado', ID_Centro_Custo_OPP: '' },
+    { ID_Projeto: 'd', Status: 'Aprovado', ID_Centro_Custo_OPP: '99' },
+  ]);
+  assert.deepEqual(t, { a: 95, d: 0 });
+});

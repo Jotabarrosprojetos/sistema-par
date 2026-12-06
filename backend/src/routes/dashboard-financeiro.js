@@ -63,6 +63,7 @@ async function fetchOppReceitas() {
 // é comprovadamente mais abrangente (é o que a própria tela de Medições usa
 // pra mostrar "Recebido"). Ver medicoesService.js pro motor completo.
 const { calcularMedicoesComOPP } = require('../services/medicoesService');
+const { totalPagoPorProjeto } = require('../utils/recebidoOPP');
 
 router.get('/', async (req, res, next) => {
   try {
@@ -86,6 +87,12 @@ router.get('/', async (req, res, next) => {
     });
 
     const aprovados = planejamentos.filter(p => p.Status === 'Aprovado');
+
+    // O OPP é a fonte do recebido (decisão do Beto, 05/12/2026): projeto com centro de custo confirmado usa o total PAGO dos títulos
+    // do OPP (valor pago, não a soma das etapas do cronograma cobertas). Se o OPP não respondeu (lista vazia), mantém o cálculo antigo
+    // em vez de mostrar zero como se nada tivesse sido pago.
+    const pagoOPPPorProjeto = oppReceitas.length > 0 ? totalPagoPorProjeto(oppReceitas, planejamentos) : {};
+    const recebidoDoProjeto = (id) => (pagoOPPPorProjeto[id] !== undefined ? pagoOPPPorProjeto[id] : (recebidoMedicoesPorProjeto[id] || recebidoOPPPorProjeto[id] || 0));
 
     // ── Medições reais da tabela indexadas por projeto ─────────────────────
     const medTabPorProjeto = {};
@@ -209,7 +216,7 @@ router.get('/', async (req, res, next) => {
     todasMedicoes.forEach(m => {
       const id = m.idProjeto;
       if (id !== undefined && recebidoParaAbater[id] === undefined) {
-        recebidoParaAbater[id] = recebidoMedicoesPorProjeto[id] || recebidoOPPPorProjeto[id] || 0;
+        recebidoParaAbater[id] = recebidoDoProjeto(id);
       }
     });
     const abatimento = abaterRecebido(todasMedicoes, recebidoParaAbater);
@@ -343,7 +350,7 @@ router.get('/', async (req, res, next) => {
     // Soma o mesmo valor (motor de Medições, com reserva por centro de
     // custo) usado na coluna "Recebido" da tabela de Rentabilidade abaixo —
     // garante que esse card do topo e a tabela sempre batem.
-    const totalRecebido  = aprovados.reduce((s, p) => s + (recebidoMedicoesPorProjeto[p.ID_Projeto] || recebidoOPPPorProjeto[p.ID_Projeto] || 0), 0);
+    const totalRecebido  = aprovados.reduce((s, p) => s + recebidoDoProjeto(p.ID_Projeto), 0);
     const totalAReceber  = todasMedicoes.filter(m => m.statusFinanceiro !== 'Recebido').reduce((s, m) => s + m.valor, 0);
     const totalAtrasado  = aging.total;
 
@@ -376,7 +383,7 @@ router.get('/', async (req, res, next) => {
       // calculado no topo do arquivo), que casa por valor da O.S./etapa do
       // cronograma + NF — a mesma lógica que já prova funcionar bem na tela
       // de Medições — com o casamento por centro de custo só como reserva.
-      const recebido = recebidoMedicoesPorProjeto[plan.ID_Projeto] || recebidoOPPPorProjeto[plan.ID_Projeto] || 0;
+      const recebido = recebidoDoProjeto(plan.ID_Projeto);
 
       return {
         id: plan.ID_Projeto,
