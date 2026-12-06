@@ -458,7 +458,7 @@ router.get('/', async (req, res, next) => {
       receitaMensal,
       fluxoCaixa90,
       aging,
-      rentabilidade: rentabilidade.slice(0, 30),
+      rentabilidade, // toda a carteira aprovada (antes cortava nos 30 maiores contratos e a tabela dizia 30 projetos; Beto, 06/12/2026)
       setores,
     });
   } catch (err) {

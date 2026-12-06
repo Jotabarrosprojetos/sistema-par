@@ -460,7 +460,7 @@ export default function DashboardFinanceiro() {
       {/* Auditoria de setor: sigla do nome do projeto x setor gravado no projeto e no plano (só leitura) */}
       {dados.auditoriaSetor && dados.auditoriaSetor.divergencias.length > 0 && (
         <div style={{ marginBottom: 20 }}>
-          <Secao titulo={`Auditoria de setor — ${dados.auditoriaSetor.divergencias.length} de ${dados.auditoriaSetor.conferidos} projetos ativos com setor diferente da sigla do nome`} T={T}>
+          <Secao titulo={`Auditoria de setor — ${dados.auditoriaSetor.divergencias.length} de ${dados.auditoriaSetor.conferidos} projetos ativos (todos os ativos da lista, com ou sem plano aprovado; ${(dados.idsDaCarteira || []).length} com plano aprovado) com setor diferente da sigla do nome`} T={T}>
             <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>A lista do Planejamento Financeiro filtra pela sigla do nome (ARQ, INF, SAN); os painéis filtram pelo setor gravado no plano. Nestes projetos os dois diferem, e os números por setor podem não bater. Nada é corrigido sozinho.</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Pela sigla</th><th style={{ padding: "4px 6px" }}>No projeto</th><th style={{ padding: "4px 6px" }}>No plano</th><th style={{ padding: "4px 6px" }}>O que diverge</th></tr></thead>
