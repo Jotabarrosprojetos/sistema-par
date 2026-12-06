@@ -4,6 +4,7 @@ const express = require('express');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { planosDaCarteira } = require('../utils/planosDaCarteira');
 const { conciliarCarteira } = require('../utils/conciliacaoCarteira');
+const { conciliarOrdensServico } = require('../utils/conciliacaoOrdensServico');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
 const router = express.Router();
@@ -29,7 +30,14 @@ router.get('/', async (req, res, next) => {
     if (!oppDisponivel) return res.json({ geradoEm: new Date().toISOString(), oppDisponivel, titulosLidos: 0, avisos, linhas: [], totais: null, contagem: {}, naoBatem: 0, comAlerta: 0 });
     const carteira = planosDaCarteira(planos, projetos);
     const c = conciliarCarteira({ planos: carteira, projetos, receitas, hoje: hojeFortaleza() });
-    res.json({ geradoEm: new Date().toISOString(), lidoEm: leitura ? leitura.lidoEm : null, oppDisponivel, titulosLidos: receitas.length, avisos, ...c });
+    // Ordens de serviço x títulos (a situação da O.S. é manual no OPP). Se a leitura das O.S. falhar, a conciliação da carteira segue sem a lista.
+    let ordensServico = null;
+    try {
+      const ordens = await oppLeitura.ordens({ forcar: req.query.atualizar === '1' });
+      if (Array.isArray(ordens) && ordens.length > 0) ordensServico = conciliarOrdensServico({ ordens, receitas });
+      else avisos.push('O OPP não devolveu as ordens de serviço agora: a lista de O.S. a ajustar não foi montada.');
+    } catch { avisos.push('Não consegui ler as ordens de serviço do OPP agora: a lista de O.S. a ajustar não foi montada.'); }
+    res.json({ geradoEm: new Date().toISOString(), lidoEm: leitura ? leitura.lidoEm : null, oppDisponivel, titulosLidos: receitas.length, avisos, ...c, ordensServico });
   } catch (err) { next(err); }
 });
 

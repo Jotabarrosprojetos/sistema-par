@@ -20,7 +20,10 @@ const receitas = [
   { id_centro_custos: '1', liquidado_rec: 'Sim', valor_pago: '1000.00', valor_rec: '1000.00' },
   { id_centro_custos: '2', liquidado_rec: 'Sim', valor_pago: '500.00', valor_rec: '500.00' },
 ];
+const ordens = [{ id_ordem: '7', status_pedido: 'Em Aberto', nome_cliente: 'Cliente 7', valor_total_os: '1000.00', lixeira: 'Nao' }];
+receitas.push({ identificacao: 'OS_7', liquidado_rec: 'Sim', valor_pago: '1000.00', valor_rec: '1000.00' });
 let oppResponde = true;
+let ordensResponde = true;
 const tabelas = () => ({ Projetos_Contratos: projetos, Planejamentos: planos });
 const bancoFalso = new Proxy({ async readSheet(t) { return tabelas()[t] || []; } }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 function injetar(rel, exportado) {
@@ -28,7 +31,7 @@ function injetar(rel, exportado) {
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
 }
 injetar('src/services/googleSheetsService.js', bancoFalso);
-injetar('src/services/oppLeitura.js', { receitas: async () => { if (!oppResponde) throw new Error('OPP fora do ar'); return receitas; }, info: () => ({ lidoEm: '2026-12-06T12:00:00Z', truncado: false, registros: receitas.length }) });
+injetar('src/services/oppLeitura.js', { receitas: async () => { if (!oppResponde) throw new Error('OPP fora do ar'); return receitas; }, ordens: async () => { if (!ordensResponde) throw new Error('O.S. fora do ar'); return ordens; }, info: () => ({ lidoEm: '2026-12-06T12:00:00Z', truncado: false, registros: receitas.length }) });
 injetar('src/middleware/audit.js', { registrarAuditoria: () => {}, auditMiddleware: () => (req, res, next) => next(), registrarRecusa: () => (req, res, next) => next() });
 
 const app = express();
@@ -60,6 +63,19 @@ test('devolve a conciliação: um projeto bate, o outro falta lançar, e a conta
   assert.equal(c.linhas.find((l) => l.idProjeto === 'b').situacao, 'Falta lançar no OPP');
   assert.equal(c.totais.faltaLancar, 1500);
   assert.equal(c.totais.fecha, true);
+});
+
+test('lista as ordens de serviço a ajustar; se a leitura das O.S. falha, a conciliação segue com aviso', async () => {
+  oppResponde = true; ordensResponde = true;
+  let c = (await ler('financeiro')).corpo;
+  assert.equal(c.ordensServico.total, 1);
+  assert.equal(c.ordensServico.linhas[0].situacao, 'Quitada e ainda Em Aberto');
+  ordensResponde = false;
+  c = (await ler('financeiro')).corpo;
+  assert.equal(c.ordensServico, null);
+  assert.ok(c.avisos.some((a) => /ordens de serviço/.test(a)));
+  assert.equal(c.linhas.length, 2); // a conciliação da carteira não caiu
+  ordensResponde = true;
 });
 
 test('OPP fora do ar: avisa e não finge recebido zero (ninguém é conferido)', async () => {

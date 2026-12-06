@@ -9,15 +9,16 @@ const TTL_MS = Number(process.env.OPP_CACHE_MS) > 0 ? Number(process.env.OPP_CAC
 const RETENTATIVA_MS = Number(process.env.OPP_RETENTATIVA_MS) > 0 ? Number(process.env.OPP_RETENTATIVA_MS) : 60 * 1000;
 const POR_PAGINA = 250;
 const MAX_PAGINAS = 200; // trava de segurança: 50.000 registros
-const ENDPOINTS = { receitas: '/contas-receber', despesas: '/contas-pagar' };
+const ENDPOINTS = { receitas: '/contas-receber', despesas: '/contas-pagar', ordens: '/ordens-servico' };
+const SEM_FILTRO_LIXEIRA = new Set(['ordens']); // a lista de O.S. traz o campo lixeira; quem usa filtra (o filtro na URL não foi testado nesse endpoint)
 const estado = {}; // nome -> { dados, lidoEm, truncado, expiraEm, emAndamento }
 
-async function lerTudo(endpoint) {
+async function lerTudo(endpoint, filtroLixeira = true) {
   const { oppRequest } = require('./oppService');
   const todos = []; let truncado = false;
   for (let pagina = 0; ; pagina++) {
     if (pagina >= MAX_PAGINAS) { truncado = true; break; }
-    const r = await oppRequest('GET', `${endpoint}?limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}&lixeira=Nao`);
+    const r = await oppRequest('GET', `${endpoint}?limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}${filtroLixeira ? '&lixeira=Nao' : ''}`);
     const lista = Array.isArray(r) ? r : (r?.data || []);
     if (lista.length === 0) break;
     todos.push(...lista);
@@ -29,7 +30,7 @@ async function lerTudo(endpoint) {
 function atualizar(nome) {
   const e = estado[nome] || (estado[nome] = {});
   if (e.emAndamento) return e.emAndamento;
-  e.emAndamento = lerTudo(ENDPOINTS[nome]).then((r) => {
+  e.emAndamento = lerTudo(ENDPOINTS[nome], !SEM_FILTRO_LIXEIRA.has(nome)).then((r) => {
     // leitura vazia não derruba um dado bom: lista vazia só vale se nunca houve dado; o prazo curto evita martelar o OPP
     if (r.dados.length === 0 && e.dados && e.dados.length > 0) { e.expiraEm = Date.now() + RETENTATIVA_MS; return e.dados; }
     e.dados = r.dados; e.truncado = r.truncado; e.lidoEm = new Date().toISOString(); e.expiraEm = Date.now() + TTL_MS;
@@ -53,6 +54,7 @@ async function ler(nome, { forcar = false } = {}) {
 
 const receitas = (o) => ler('receitas', o);
 const despesas = (o) => ler('despesas', o);
+const ordens = (o) => ler('ordens', o);
 /** Quando foi a última leitura boa e se ela bateu na trava de segurança. */
 const info = (nome) => { const e = estado[nome]; return e && e.dados ? { lidoEm: e.lidoEm, truncado: !!e.truncado, registros: e.dados.length } : null; };
 /** Aquecimento e atualização em segundo plano: nunca lança erro. */
@@ -63,4 +65,4 @@ async function aquecer() {
 }
 function limparCache() { for (const k of Object.keys(estado)) delete estado[k]; }
 
-module.exports = { receitas, despesas, info, aquecer, limparCache, TTL_MS };
+module.exports = { receitas, despesas, ordens, info, aquecer, limparCache, TTL_MS };

@@ -35,6 +35,19 @@ export default function ConciliacaoCarteira() {
     { chave: 'motivo', titulo: 'Por que não bate', largura: 520, valor: (l) => [l.motivo, ...l.alertas].join(' · '), render: (l) => <>{l.situacao === 'Conciliado' ? '' : l.motivo}{l.alertas.map((a) => <span key={a} style={{ display: 'block', color: '#B91C1C', fontSize: 11 }}>{a}</span>)}</>, exportar: (l) => [l.situacao === 'Conciliado' ? '' : l.motivo, ...l.alertas].filter(Boolean).join(' · ') },
   ]
 
+  const colunasOS = [
+    { chave: 'sit', titulo: 'Situação', largura: 230, fixa: true, valor: (l) => l.situacao, render: (l) => <b style={{ color: l.situacao === 'Quitada e ainda Em Aberto' ? '#B45309' : '#B91C1C' }}>{l.situacao}</b> },
+    { chave: 'os', titulo: 'O.S.', largura: 80, valor: (l) => Number(l.idOrdem) },
+    { chave: 'cli', titulo: 'Cliente', largura: 260, valor: (l) => l.cliente, render: (l) => <b>{l.cliente}</b> },
+    { chave: 'ref', titulo: 'Referência', largura: 300, valor: (l) => l.referencia },
+    { chave: 'st', titulo: 'Situação no OPP', largura: 130, valor: (l) => l.statusNoOPP },
+    { chave: 'vo', titulo: 'Valor da O.S.', largura: 140, alinhar: 'right', valor: (l) => l.valorOrdem, render: (l) => R(l.valorOrdem), exportar: (l) => R(l.valorOrdem) },
+    { chave: 'tit', titulo: 'Títulos pagos', largura: 120, alinhar: 'right', valor: (l) => l.qtdPagos, render: (l) => `${l.qtdPagos} de ${l.qtdTitulos}`, exportar: (l) => `${l.qtdPagos} de ${l.qtdTitulos}` },
+    { chave: 'vt', titulo: 'Valor dos títulos', largura: 140, alinhar: 'right', valor: (l) => l.valorTitulos, render: (l) => R(l.valorTitulos), exportar: (l) => R(l.valorTitulos) },
+    { chave: 'mot', titulo: 'O que o Financeiro ajusta', largura: 520, valor: (l) => l.motivo },
+  ]
+  const OS_SIT = ['Quitada e ainda Em Aberto', 'Atendido sem estar quitada', 'Atendido sem título a receber', 'Em Aberto sem título a receber']
+
   return (
     <div style={{ maxWidth: 1400, margin: '0 auto', paddingBottom: 40 }}>
       <h1 style={{ fontSize: 24, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Conciliação da carteira</h1>
@@ -73,6 +86,18 @@ export default function ConciliacaoCarteira() {
               { rotulo: 'Com título vencido', valor: ls.filter((l) => l.vencido > 0).length, sub: R(ls.reduce((s, l) => s + (l.vencido || 0), 0)), filtro: (l) => l.vencido > 0 },
               { rotulo: 'Conciliados', valor: ls.filter((l) => l.situacao === 'Conciliado').length, tom: 'ok', filtro: (l) => l.situacao === 'Conciliado' },
             ]} />
+          {d.ordensServico && (
+            <div style={{ marginTop: 24 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Ordens de serviço no OPP: situação x títulos</h2>
+              <p style={{ fontSize: 13, color: c.suave, marginBottom: 10 }}>
+                A situação da ordem de serviço (Em Aberto, Atendido) é mudada à mão no OPP: receber todos os títulos não a muda sozinha. Aqui estão as ordens que o Financeiro precisa ajustar. A ligação entre título e ordem é o campo identificação do título (OS_ e o número da ordem); título sem essa marca não entra na conta.
+              </p>
+              <ListaPadrao idTela="conciliacao-ordens-servico" titulo="Ordens de serviço a ajustar" nomeArquivo="Ordens_de_servico_a_ajustar" linhas={d.ordensServico.linhas} colunas={colunasOS}
+                chaveLinha={(l) => l.idOrdem} vazio="Nenhuma ordem de serviço a ajustar." alturaMax="520px" busca={(l) => [l.cliente, l.referencia, l.idOrdem, l.situacao].join(' ')} textoBusca="Buscar cliente, referência ou número da O.S."
+                selecoes={[{ chave: 'sit', rotulo: 'Situação', get: (l) => l.situacao }]}
+                cards={(ls) => OS_SIT.map((s) => ({ rotulo: s, valor: ls.filter((l) => l.situacao === s).length, tom: ls.some((l) => l.situacao === s) ? 'critico' : 'ok', filtro: (l) => l.situacao === s }))} />
+            </div>
+          )}
         </>
       )}
       <p style={{ fontSize: 12, color: c.suave, marginTop: 12 }}>Fonte: títulos de contas a receber do OPP, pelo centro de custo confirmado no plano aprovado. Lido do OPP às {d ? new Date(d.lidoEm || d.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' }) : '—'}; {d ? d.titulosLidos : 0} títulos lidos. O Par guarda a leitura por até 15 minutos; "Atualizar do OPP" lê de novo agora.</p>
