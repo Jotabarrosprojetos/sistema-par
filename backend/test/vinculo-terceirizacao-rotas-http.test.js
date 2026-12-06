@@ -22,11 +22,12 @@ const contratos = [
   { ID: 'cI1', ID_Projeto: 'pI', Servico: 'Estrada', Fornecedor: 'Forn 3', Status: 'Confirmado', IDs_Tarefas_Ligadas: 'F9', ID_Tarefa_ClickUp: 'C3' },
 ];
 const vinculos = [];
+let recusarGravacao = false; // simula o ON CONFLICT DO NOTHING do banco (índice único)
 const tabelas = () => ({ Projetos_Contratos: projetos, Planejamentos: planos, Terceirizados: contratos, Vinculo_Terceirizacao: vinculos });
 const bancoFalso = new Proxy({
   async readSheet(t) { return tabelas()[t] || []; },
   async findOne(t, pred) { return (tabelas()[t] || []).find(pred) || null; },
-  async insertRow(t, d) { (tabelas()[t]).push({ ...d }); return true; },
+  async insertRow(t, d) { if (!recusarGravacao) (tabelas()[t]).push({ ...d }); return true; },
   async updateRowById(t, campo, id, d) { const l = tabelas()[t]; const i = l.findIndex((x) => x[campo] === id); l[i] = { ...d }; return true; },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 function injetar(rel, exportado) {
@@ -70,7 +71,7 @@ test('ligado: lista com sugestão alta pela tarefa ligada, e item sem contrato',
   const a = r.corpo.projetos.find((p) => p.idProjeto === 'pA');
   const c1 = a.semItem.find((x) => x.idTerceirizado === 'cA1');
   assert.strictEqual(c1.sugestao.confianca, 'alta');
-  assert.strictEqual(c1.sugestao.chave, 'plA#0');
+  assert.strictEqual(c1.sugestao.chave, 't:F1');
   assert.ok(a.itensSemContrato.some((i) => i.nome === 'Antigo' && i.planoAntigo));
   assert.strictEqual(r.corpo.cartoes.vinculados, 0);
 });
@@ -78,16 +79,16 @@ test('ligado: lista com sugestão alta pela tarefa ligada, e item sem contrato',
 test('PO só vê o setor dele e não confirma', async () => {
   const r = await chamar('poArq', 'GET', R);
   assert.deepStrictEqual(r.corpo.projetos.map((p) => p.idProjeto), ['pA']);
-  assert.strictEqual((await chamar('poArq', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 'plA#0' })).status, 403);
-  assert.strictEqual((await chamar('financeiro', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 'plA#0' })).status, 403);
+  assert.strictEqual((await chamar('poArq', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' })).status, 403);
+  assert.strictEqual((await chamar('financeiro', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' })).status, 403);
 });
 
 test('Comercial confirma; repetir dá 409; o contrato sai da lista "sem item"', async () => {
-  const ok = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 'plA#0' });
+  const ok = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' });
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(ok.corpo.Origem, 'tarefa-ligada');
   assert.strictEqual(ok.corpo.Confirmado_Por, 'comercial');
-  assert.strictEqual((await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 'plA#0' })).corpo.codigo, 'JA_VINCULADO');
+  assert.strictEqual((await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' })).corpo.codigo, 'JA_VINCULADO');
   const l = await chamar('diretoria', 'GET', R);
   const a = l.corpo.projetos.find((p) => p.idProjeto === 'pA');
   assert.ok(!a.semItem.some((x) => x.idTerceirizado === 'cA1'));
@@ -95,19 +96,19 @@ test('Comercial confirma; repetir dá 409; o contrato sai da lista "sem item"', 
 });
 
 test('um para um: Comercial é barrado; Diretoria exige justificativa e grava a exceção', async () => {
-  const barrado = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 'plA#0', excecao: { justificativa: 'tentando passar por cima' } });
+  const barrado = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 't:F1', excecao: { justificativa: 'tentando passar por cima' } });
   assert.strictEqual(barrado.status, 409);
   assert.strictEqual(barrado.corpo.codigo, 'UM_PARA_UM');
-  const semTexto = await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 'plA#0' });
+  const semTexto = await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 't:F1' });
   assert.strictEqual(semTexto.corpo.codigo, 'EXCECAO_SEM_JUSTIFICATIVA');
-  const ok = await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 'plA#0', excecao: { justificativa: 'Um serviço cobre os dois itens do plano.' } });
+  const ok = await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cA2', chave: 't:F1', excecao: { justificativa: 'Um serviço cobre os dois itens do plano.' } });
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(ok.corpo.Excecao_Por, 'diretoria');
 });
 
 test('item de outro projeto ou inexistente: 404 (a rota só procura o item no plano do projeto do contrato)', async () => {
-  assert.strictEqual((await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 'plA#1' })).status, 404);
-  assert.strictEqual((await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 'plI#7' })).status, 404);
+  assert.strictEqual((await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F2' })).status, 404);
+  assert.strictEqual((await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F77' })).status, 404);
 });
 
 test('desfazer pede motivo, não apaga e libera o item', async () => {
@@ -117,6 +118,26 @@ test('desfazer pede motivo, não apaga e libera o item', async () => {
   assert.strictEqual(ok.status, 200);
   assert.strictEqual(vinculos.find((v) => v.ID === id).Situacao, 'desfeito');
   assert.strictEqual((await chamar('comercial', 'POST', R + '/desfazer', { idVinculo: id, motivo: 'Outra vez, sem efeito' })).corpo.codigo, 'JA_DESFEITO');
-  const livre = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 'plA#0' });
+  const livre = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' });
   assert.strictEqual(livre.status, 409); // cA2 ainda ocupa o item pela exceção
+});
+
+test('corrida: se o banco recusa a linha em silêncio (índice único), a rota responde 409 CONFLITO e não 200', async () => {
+  recusarGravacao = true;
+  const r = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F9' });
+  recusarGravacao = false;
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.corpo.codigo, 'CONFLITO');
+  assert.ok(!vinculos.some((v) => v.ID_Terceirizado === 'cI1'));
+});
+
+test('a lista avisa quando o item do vínculo saiu do plano aprovado', async () => {
+  const ok = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F9' });
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(ok.corpo.Item_Nome, 'Estrada');
+  const antes = planos.find((p) => p.ID === 'plI').Dados_JSON;
+  planos.find((p) => p.ID === 'plI').Dados_JSON = JSON.stringify({ terceirizados: [{ servico: 'Outra', idTarefa: 'F55' }] });
+  const l = await chamar('diretoria', 'GET', R + '?setor=Infraestrutura');
+  planos.find((p) => p.ID === 'plI').Dados_JSON = antes;
+  assert.strictEqual(l.corpo.projetos[0].vinculados[0].situacaoItem, 'item-removido');
 });

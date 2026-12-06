@@ -53,7 +53,7 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
       sugestao: s.chave ? { chave: s.chave, nome: nomeDoItem(s.chave), confianca: s.confianca } : null, motivo: s.motivo,
     };
   });
-  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave), confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
+  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave), confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
   const itensSemContrato = itens.filter((i) => !porItem.has(i.chave)).map((i) => ({ chave: i.chave, nome: i.nome, planoAntigo: !i.idTarefaFisica, nota: i.idTarefaFisica ? 'Ainda não solicitado.' : 'Plano antigo: sem tarefa física, não prova vínculo.' }));
   return {
     idProjeto: projeto.ID_Projeto, nome: projeto.Nome || projeto.Nome_Projeto || '', setor: projeto.Setor || '', cliente: projeto.Cliente || '',
@@ -99,7 +99,7 @@ router.post('/confirmar', authorize(PERFIS_CONFIRMA), audit, async (req, res, ne
     if (!r.ok) return res.status(r.codigo === 'OUTRO_PROJETO' || r.codigo === 'DADOS_INCOMPLETOS' ? 400 : 409).json({ error: r.erro, codigo: r.codigo, exigeExcecao: !!r.exigeExcecao });
     const agora = new Date().toISOString();
     const linha = {
-      ID: uuidv4(), ID_Projeto: contrato.ID_Projeto, ID_Plano: item.idPlano, Item_Chave: item.chave, Item_Indice: String(item.indice),
+      ID: uuidv4(), ID_Projeto: contrato.ID_Projeto, ID_Plano: item.idPlano, Item_Chave: item.chave, Item_Indice: String(item.indice), Item_Nome: item.nome,
       ID_Terceirizado: String(contrato.ID), ID_Tarefa_Fisica: item.idTarefaFisica, ID_Tarefa_Comercial: contrato.ID_Tarefa_ClickUp || '',
       Origem: V.ligadasDoContrato(contrato).includes(item.idTarefaFisica) && item.idTarefaFisica ? 'tarefa-ligada' : 'manual',
       Confirmado_Por: quem(req), Confirmado_Em: agora,
@@ -107,6 +107,9 @@ router.post('/confirmar', authorize(PERFIS_CONFIRMA), audit, async (req, res, ne
       Situacao: V.SITUACAO_ATIVO, Desfeito_Por: '', Desfeito_Em: '', Motivo: '',
     };
     await db.insertRow('Vinculo_Terceirizacao', linha);
+    // O banco recusa em silêncio (ON CONFLICT DO NOTHING) quando dois pedidos simultâneos tentam o mesmo contrato ou item: confere se a linha entrou.
+    const gravada = (await db.readSheet('Vinculo_Terceirizacao')).some((v) => v.ID === linha.ID);
+    if (!gravada) return res.status(409).json({ error: 'Outra pessoa acabou de ligar este contrato ou este item. Recarregue a página.', codigo: 'CONFLITO' });
     res.json(linha);
   } catch (err) { next(err); }
 });

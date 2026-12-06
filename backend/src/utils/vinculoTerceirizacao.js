@@ -10,8 +10,12 @@
 const SITUACAO_ATIVO = 'ativo';
 const SITUACAO_DESFEITO = 'desfeito';
 
-/** Chave estável do item do plano: `${ID do plano}#${índice}` (item sem id próprio; o índice vem da lista do plano aprovado). */
-const chaveDoItem = (idPlano, indice) => `${idPlano}#${indice}`;
+/**
+ * Chave do item do plano. Com tarefa física (`idTarefa`), a chave é essa tarefa (`t:<id>`): não muda se o PO reordenar, inserir ou
+ * remover itens no replanejamento (o replanejamento reabre o MESMO plano). Sem tarefa física (plano antigo), cai em `${ID do plano}#${índice}`,
+ * que é frágil: por isso o vínculo guarda o nome do item (`Item_Nome`) e a tela avisa quando o item daquela posição mudou.
+ */
+const chaveDoItem = (idPlano, indice, idTarefa) => (idTarefa ? `t:${idTarefa}` : `${idPlano}#${indice}`);
 
 /** IDs das outras tarefas ligadas a `task` (formato `linked_tasks` do ClickUp: { task_id, link_id }), sem repetição. */
 function idsLigados(task) {
@@ -21,7 +25,19 @@ function idsLigados(task) {
     const outro = String(l && l.task_id) === meu ? String(l.link_id || '') : String((l && l.task_id) || '');
     if (outro && outro !== meu) vistos.add(outro);
   }
-  return [...vistos];
+  return [...vistos].sort();
+}
+
+/**
+ * Situação de cada vínculo ativo diante do plano atual: 'ok', 'item-removido' (o item saiu do plano aprovado) ou 'item-mudou'
+ * (chave por posição e o nome do item naquela posição não é mais o que foi confirmado). Só avisa; nada é desfeito sozinho.
+ */
+function situacaoDoVinculo(vinculo, itens) {
+  const item = (itens || []).find((i) => i.chave === String(vinculo.Item_Chave));
+  if (!item) return 'item-removido';
+  const porPosicao = !String(vinculo.Item_Chave).startsWith('t:');
+  if (porPosicao && vinculo.Item_Nome && normaliza(vinculo.Item_Nome) !== normaliza(item.nome)) return 'item-mudou';
+  return 'ok';
 }
 
 /** Lê o campo `IDs_Tarefas_Ligadas` (texto "a,b,c") de um contrato. */
@@ -37,7 +53,7 @@ const ativos = (vinculos) => (vinculos || []).filter((v) => String(v.Situacao ||
 function itensDoPlanoComChave(plano, itens) {
   if (!plano) return [];
   return (itens || []).map((item, i) => ({
-    chave: chaveDoItem(plano.ID, i),
+    chave: chaveDoItem(plano.ID, i, item && item.idTarefa ? String(item.idTarefa) : ''),
     idPlano: plano.ID,
     idProjeto: plano.ID_Projeto,
     indice: i,
@@ -127,5 +143,5 @@ function avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria }) 
 
 module.exports = {
   SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
-  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao,
+  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo,
 };

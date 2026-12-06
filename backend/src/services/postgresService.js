@@ -161,12 +161,15 @@ async function ensureSheetsExist() {
     // Vínculo de terceirização (bloco 2.2, 06/12/2026): item do plano x contrato (Terceirizados). Só acréscimo; nada é apagado (Situacao).
     `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "IDs_Tarefas_Ligadas" TEXT`,
     `CREATE TABLE IF NOT EXISTS "Vinculo_Terceirizacao" (
-      "ID" TEXT PRIMARY KEY, "ID_Projeto" TEXT, "ID_Plano" TEXT, "Item_Chave" TEXT, "Item_Indice" TEXT,
+      "ID" TEXT PRIMARY KEY, "ID_Projeto" TEXT, "ID_Plano" TEXT, "Item_Chave" TEXT, "Item_Indice" TEXT, "Item_Nome" TEXT,
       "ID_Terceirizado" TEXT, "ID_Tarefa_Fisica" TEXT, "ID_Tarefa_Comercial" TEXT, "Origem" TEXT,
       "Confirmado_Por" TEXT, "Confirmado_Em" TEXT, "Excecao_Justificativa" TEXT, "Excecao_Por" TEXT, "Excecao_Em" TEXT,
       "Situacao" TEXT, "Desfeito_Por" TEXT, "Desfeito_Em" TEXT, "Motivo" TEXT
     )`,
     `CREATE INDEX IF NOT EXISTS "idx_vinc_terc_projeto" ON "Vinculo_Terceirizacao" ("ID_Projeto")`,
+    // Um para um garantido no banco: no máximo um vínculo ATIVO SEM exceção por contrato e por item. A exceção da Diretoria (com justificativa) fica fora do índice.
+    `CREATE UNIQUE INDEX IF NOT EXISTS "uq_vinc_terc_contrato" ON "Vinculo_Terceirizacao" ("ID_Terceirizado") WHERE "Situacao" = 'ativo' AND COALESCE("Excecao_Justificativa", '') = ''`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS "uq_vinc_terc_item" ON "Vinculo_Terceirizacao" ("Item_Chave") WHERE "Situacao" = 'ativo' AND COALESCE("Excecao_Justificativa", '') = ''`,
     // ── Índices úteis ────────────────────────────────────────────────────────
     `CREATE INDEX IF NOT EXISTS "idx_plan_projeto" ON "Planejamentos" ("ID_Projeto")`,
     `CREATE INDEX IF NOT EXISTS "idx_med_projeto" ON "Medicoes" ("ID_Projeto")`,

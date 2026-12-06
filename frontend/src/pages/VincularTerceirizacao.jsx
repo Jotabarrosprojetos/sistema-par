@@ -5,10 +5,11 @@ import api from "../utils/api"
 import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
 import { perfilReal } from "../utils/acessoTelas"
+import { formatarMoeda, parseDinheiro } from "../utils/dinheiro"
 
 // Vínculo de terceirização (bloco 2.2, desenho aprovado em 06/12/2026): item do plano (tarefa física) x contrato do Par (tarefa comercial).
 // Confirmam: Comercial e Diretoria. Exceção ao um para um: só Diretoria, com justificativa. Nada é escrito no ClickUp nem no OPP.
-const brl = (v) => { const n = Number(v); return Number.isFinite(n) && v !== "" ? n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "" }
+const brl = (v) => { const n = parseDinheiro(v); return v === "" || v == null || !Number.isFinite(n) ? "" : formatarMoeda(n) }
 const CONFIANCA = { alta: "Tarefa ligada no ClickUp", baixa: "Só o nome é parecido" }
 
 export default function VincularTerceirizacao() {
@@ -154,6 +155,8 @@ export default function VincularTerceirizacao() {
                         <div style={{ flex: 1 }}>
                           <b>{v.item || "(item)"}</b>
                           <span style={{ color: sub }}> · confirmado por {v.confirmadoPor} em {String(v.confirmadoEm || "").slice(0, 10)}</span>
+                          {v.situacaoItem === "item-removido" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item saiu do plano aprovado. Confira e desfaça se for o caso.</div>}
+                          {v.situacaoItem === "item-mudou" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item desta posição do plano mudou depois da confirmação. Confira.</div>}
                           {v.excecao && <div style={{ fontSize: 12, color: "#D97706" }}>Exceção da Diretoria: {v.justificativa}</div>}
                         </div>
                         {podeConfirmar && <button className="press-feedback" disabled={salvando} onClick={() => desfazer(v.idVinculo)} style={btn("#DC2626")}><X size={13} /> Desfazer</button>}
