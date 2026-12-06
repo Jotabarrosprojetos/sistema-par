@@ -228,7 +228,7 @@ export default function Terceirizados() {
   return (
     <div style={{ padding: "28px 32px" }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             <UsersIcon style={{ width: 22, height: 22, color: "#00B5CC" }} />
