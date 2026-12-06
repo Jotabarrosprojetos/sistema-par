@@ -227,7 +227,7 @@ export default function DashboardFinanceiro() {
       setDados(data)
       // A receber lançado no OPP: mesma conta da tela inicial (Baseline x Real, títulos em aberto do OPP, só dos projetos da carteira aprovada)
       api.get("/baseline-real")
-        .then(r => { const daCarteira = new Set(data?.idsDaCarteira || []); setLancadoOPP((r.data?.projetos || []).filter(p => daCarteira.has(p.idProjeto)).reduce((s, p) => s + (p.totalPendente || 0), 0)) })
+        .then(r => { const daCarteira = Array.isArray(data?.idsDaCarteira) ? new Set(data.idsDaCarteira) : null; setLancadoOPP((r.data?.projetos || []).filter(p => !daCarteira || daCarteira.has(p.idProjeto)).reduce((s, p) => s + (p.totalPendente || 0), 0)) })
         .catch(() => setLancadoOPP(null))
     } catch (e) {
       console.error(e)
