@@ -57,6 +57,12 @@ test('não vincula: item já ocupado, contrato já vinculado, dois contratos par
   const doisComUmOcupado = V.planejarAutomaticos({ contratos: [c('n1', 'F1,F2')], itens, vinculos: ocupado });
   assert.deepStrictEqual(doisComUmOcupado.vincular, []);
   assert.match(doisComUmOcupado.pendentes[0].motivo, /mais de um item/);
+  // outro contrato (novo ou antigo) ligado a F1 e F2, os dois livres, também aponta para F2: a solicitação ligada só a F2 não vincula sozinha
+  for (const criada of [NOVO, VELHO]) {
+    const r = V.planejarAutomaticos({ contratos: [c('amb', 'F1,F2', criada), c('n2', 'F2')], itens, vinculos: [] });
+    assert.deepStrictEqual(r.vincular, []);
+    assert.ok(r.pendentes.some((p) => p.idTerceirizado === 'n2' && /mesmo item/.test(p.motivo)));
+  }
   // linha de corte mal escrita cai na padrão (não marca tudo como novo)
   assert.strictEqual(V.linhaDeCorte('06/12/2026'), '2026-12-06');
   assert.strictEqual(V.ehSolicitacaoNova({ Tarefa_Criada_Em: VELHO }, 'xx'), false);

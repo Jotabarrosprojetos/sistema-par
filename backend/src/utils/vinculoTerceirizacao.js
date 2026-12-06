@@ -214,8 +214,11 @@ function planejarAutomaticos({ contratos, itens, vinculos, temPlanoAprovado = tr
     if ((itens || []).filter((i) => i.idTarefaFisica && ligadas.includes(i.idTarefaFisica)).length > 1) { pendente(c, 'A tarefa comercial está ligada a mais de um item do plano; escolha o item.'); continue; }
     const s = sugestoes.find((x) => x.idTerceirizado === String(c.ID));
     if (!s || s.confianca !== 'alta') { pendente(c, (s && s.motivo) || 'Sem tarefa física ligada que prove o item.'); continue; }
-    if (porChave.get(s.chave) > 1) { pendente(c, 'Mais de um contrato aponta para o mesmo item do plano (possível solicitação repetida).'); continue; }
     const item = itens.find((i) => i.chave === s.chave);
+    // Conta todo contrato sem vínculo ativo cuja tarefa comercial está ligada à tarefa física deste item, mesmo o que está ligado a vários itens
+    // (esse não recebe sugestão, mas também aponta para o item).
+    const apontam = (contratos || []).filter((x) => !jaVinculados.has(String(x.ID)) && item && ligadasDoContrato(x).includes(item.idTarefaFisica)).length;
+    if (porChave.get(s.chave) > 1 || apontam > 1) { pendente(c, 'Mais de um contrato aponta para o mesmo item do plano (possível solicitação repetida).'); continue; }
     const r = avaliarConfirmacao({ contrato: c, item, vinculos, ehDiretoria: false });
     if (!r.ok) { pendente(c, r.erro); continue; }
     vincular.push({ contrato: c, item });
