@@ -64,7 +64,7 @@ export default function ConciliacaoCarteira() {
                 chaveLinha={(l) => l.chave} vazio="Nada a ajustar: o OPP e o Par estão batendo." alturaMax="560px" busca={(l) => [l.item, l.acao, l.setor, l.oQueFazer].join(' ')} textoBusca="Buscar projeto, O.S., cliente ou ação"
                 setorGet={(l) => l.setor}
                 selecoes={[{ chave: 'acao', rotulo: 'O que fazer', get: (l) => l.acao }, { chave: 'onde', rotulo: 'Onde', get: (l) => l.onde }, { chave: 'tipo', rotulo: 'Tipo', get: (l) => l.tipo }]}
-                cards={(ls) => ['Cobrar título vencido', 'Lançar título no OPP', 'Mudar a O.S. para Atendido', 'Conferir valor', 'Corrigir no Par'].map((s) => ({ rotulo: s, valor: ls.filter((l) => l.acao === s).length, sub: R(ls.filter((l) => l.acao === s).reduce((x, l) => x + (l.valor || 0), 0)), tom: ls.some((l) => l.acao === s) ? 'critico' : 'ok', filtro: (l) => l.acao === s }))} />
+                cards={(ls) => ['Cobrar título vencido', 'Lançar título no OPP', 'Mudar a O.S. para Atendido', 'Conferir valor', 'Corrigir no Par'].map((s) => ({ rotulo: s, valor: ls.filter((l) => l.acao === s).length, sub: s === 'Cobrar título vencido' ? R(ls.filter((l) => l.acao === s).reduce((x, l) => x + (l.valor || 0), 0)) : undefined, tom: ls.some((l) => l.acao === s) ? 'critico' : 'ok', filtro: (l) => l.acao === s }))} />
             )}
           </section>
           <details style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 16, marginBottom: 16 }}>
