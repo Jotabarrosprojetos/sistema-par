@@ -157,6 +157,10 @@
     [
      "Projeto concluído ou arquivado",
      "O Par deixa de ler o ClickUp desses projetos. Se voltarem a andar, voltam a ser lidos."
+    ],
+    [
+     "Reunião da Diretoria, só para ler",
+     "Você abre a Reunião da Diretoria no menu para preparar a reunião e ver o mesmo que a diretoria vê: saldos, contas a pagar, contas a receber, mês seguinte e entregas da semana. É só leitura. Use o botão \"Preparar reunião (imprimir / salvar PDF)\" para emitir o relatório. No saldo, o total mostra só o dinheiro disponível; o cartão de crédito aparece embaixo, fora da soma, porque a fatura já está nas contas a pagar."
     ]
    ],
    "passos": [
@@ -179,6 +183,17 @@
       "Projeto, Cliente e a busca (nome do projeto, cliente ou número da NF) afinam o resultado.",
       "As marcas de atraso mostram \"Medição vencida sem faturar\" (para o PO e o Comercial agirem) e \"Faturado vencido sem receber\" (para você cobrar).",
       "Os cartões de valor total, recebido e a receber somam só o que está filtrado. Excel e PDF saem com o mesmo filtro e podem ser agrupados por cliente ou por setor. O botão Limpar volta tudo ao normal."
+     ]
+    ],
+    [
+     "Como o agente financeiro opera os pagamentos da semana, em ordem",
+     [
+      "Em Pagamentos da semana, escolha o período e clique em \"Atualizar do OPP\" para ler o que está em aberto. Os cartões mostram quanto está em aberto no filtro, quanto está atrasado e quanto está marcado.",
+      "Marque o que vai para a diretoria (\"Marcar tudo do período\" ajuda). O que você não marcar aparece para a diretoria, à parte.",
+      "Escreva uma observação para a diretoria, se quiser, e clique em \"Encaminhar\". Só existe uma lista aberta por vez.",
+      "O Paulo dá a ciência, e o Beto e o Cláudio votam item a item: aprovar, ou adiar com o motivo.",
+      "Com os dois votos concluídos e a validação do Paulo, a lista volta como \"Encaminhada ao Financeiro\". É o que você paga, dentro do período da lista.",
+      "Depois da baixa no OPP, o Par confere se cada pagamento aprovado foi baixado e mostra quantos estão baixados e quantos continuam em aberto. O pagamento e a baixa continuam no OPP e no banco: o Par não paga nada."
      ]
     ],
     [
