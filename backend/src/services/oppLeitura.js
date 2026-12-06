@@ -6,6 +6,7 @@
 // - `forcar: true` (botão "Atualizar do OPP") ignora o cache. A cada 15 min o servidor atualiza sozinho (cron em server.js).
 // Só GET; nada é gravado.
 const TTL_MS = Number(process.env.OPP_CACHE_MS) > 0 ? Number(process.env.OPP_CACHE_MS) : 15 * 60 * 1000;
+const RETENTATIVA_MS = Number(process.env.OPP_RETENTATIVA_MS) > 0 ? Number(process.env.OPP_RETENTATIVA_MS) : 60 * 1000;
 const POR_PAGINA = 250;
 const MAX_PAGINAS = 200; // trava de segurança: 50.000 registros
 const ENDPOINTS = { receitas: '/contas-receber', despesas: '/contas-pagar' };
@@ -29,10 +30,13 @@ function atualizar(nome) {
   const e = estado[nome] || (estado[nome] = {});
   if (e.emAndamento) return e.emAndamento;
   e.emAndamento = lerTudo(ENDPOINTS[nome]).then((r) => {
-    // leitura vazia não derruba um dado bom: lista vazia só vale se nunca houve dado
-    if (r.dados.length === 0 && e.dados && e.dados.length > 0) return e.dados;
+    // leitura vazia não derruba um dado bom: lista vazia só vale se nunca houve dado; o prazo curto evita martelar o OPP
+    if (r.dados.length === 0 && e.dados && e.dados.length > 0) { e.expiraEm = Date.now() + RETENTATIVA_MS; return e.dados; }
     e.dados = r.dados; e.truncado = r.truncado; e.lidoEm = new Date().toISOString(); e.expiraEm = Date.now() + TTL_MS;
     return e.dados;
+  }).catch((err) => {
+    if (e.dados) e.expiraEm = Date.now() + RETENTATIVA_MS; // falhou com dado antigo: tenta de novo em 1 min, não a cada requisição
+    throw err;
   }).finally(() => { e.emAndamento = null; });
   return e.emAndamento;
 }

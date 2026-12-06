@@ -559,7 +559,6 @@ async function calcularMedicoesComOPP(db, filtros = {}) {
 // CACHE_TTL_MS, mesmo já com o dado novo no banco.
 function invalidarCache() {
   cacheResultado.clear();
-  require('./oppLeitura').limparCache();
 }
 
 // Recebido do OPP por título, por projeto aprovado com centro de custo confirmado (mudança B, 05/12/2026). Só leitura.

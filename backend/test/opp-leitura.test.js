@@ -1,4 +1,5 @@
 // Leitura única do OPP com cache de 15 min, stale-while-revalidate e leitura compartilhada. node --test
+process.env.OPP_CACHE_MS = '60'; process.env.OPP_RETENTATIVA_MS = '60';
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -53,4 +54,23 @@ test('leitura vazia não derruba um dado bom', async () => {
   await L.receitas();
   paginas = [[]];
   assert.equal((await L.receitas({ forcar: true })).length, 1);
+});
+
+test('vencido devolve o dado antigo na hora e atualiza por trás', async () => {
+  await L.receitas();
+  paginas = [[{ id: 1 }, { id: 2 }]];
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal((await L.receitas()).length, 1); // vencido: responde com o antigo
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal((await L.receitas()).length, 2); // a atualização por trás já entrou
+});
+
+test('falha na atualização com dado antigo mantém o dado e não martela o OPP a cada leitura', async () => {
+  await L.receitas();
+  await new Promise((r) => setTimeout(r, 90));
+  falha = true; chamadas = 0;
+  assert.equal((await L.receitas()).length, 1);
+  await new Promise((r) => setTimeout(r, 40));
+  await L.receitas(); await L.receitas();
+  assert.equal(chamadas, 1); // uma tentativa só; o prazo curto foi renovado
 });

@@ -78,6 +78,7 @@ async function fetchOppBatchSemCache() {
 
     for (const r of receitas) {
       if (r.lixeira === 'Sim') continue
+      if (/estornad|cancelad/i.test(String(r.situacao || ''))) continue // estornado ou cancelado não é receita (mesma regra de utils/recebidoOPP.js)
       const v = parseFloat(r.valor_rec || 0)
       const liquidado = r.liquidado_rec === 'Sim'
 
