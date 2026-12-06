@@ -81,3 +81,15 @@ test('total pago por projeto: só aprovado com centro de custo; o pago real, sem
   ]);
   assert.deepEqual(t, { a: 95, d: 0 });
 });
+
+test('título estornado ou cancelado no OPP não conta como receita (situacao com o texto do OPP)', () => {
+  const rs = [
+    { id_centro_custos: '9', liquidado_rec: 'Sim', valor_pago: '100.00', valor_rec: '100.00', situacao: 'Conta liquidada.' },
+    { id_centro_custos: '9', liquidado_rec: 'Sim', valor_pago: '70.00', valor_rec: '70.00', situacao: 'Conta estornada.' },
+    { id_centro_custos: '9', liquidado_rec: 'Nao', valor_rec: '50.00', situacao: 'Conta cancelada.' },
+  ];
+  const { titulosPorCentroCusto, resumoDosTitulos } = require('../src/utils/recebidoOPP');
+  const r = resumoDosTitulos(titulosPorCentroCusto(rs)['9'], '2026-12-06');
+  assert.equal(r.totalPago, 100);
+  assert.equal(r.totalAberto, 0);
+});

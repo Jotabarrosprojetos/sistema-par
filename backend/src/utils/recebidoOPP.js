@@ -30,6 +30,9 @@ function titulosPorCentroCusto(receitas) {
   const mapa = {};
   const poe = (cc, t) => { if (cc && cc !== '0') (mapa[cc] = mapa[cc] || []).push(t); };
   for (const r of receitas || []) {
+    // Título estornado ou cancelado não é receita (Beto, 06/12/2026). O OPP marca as despesas com situacao "Conta estornada."; nas receitas o campo
+    // `situacao` pode trazer o mesmo texto, e o Par nunca filtrou. Sem o campo, nada muda.
+    if (/estornad|cancelad/i.test(String(r.situacao || ''))) continue;
     const liquidado = r.liquidado_rec === 'Sim';
     const base = { doc: String(r.n_documento_rec || '').trim(), idConta: r.id_conta_rec ? String(r.id_conta_rec) : '', vencimento: r.vencimento_rec || '', pagamento: liquidado ? (r.data_pagamento || '') : '', liquidado };
     if (Array.isArray(r.centro_custo) && r.centro_custo.length) {
