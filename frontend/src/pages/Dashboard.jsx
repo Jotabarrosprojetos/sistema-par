@@ -124,7 +124,7 @@ function StatCard({ label, value, sub, icon, color = '#7C3AED', bg, warn, onClic
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position:'relative', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>{label}</div>
-          <div style={{ fontSize: String(value).length > 15 ? 21 : 26, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>{value}</div>
+          <div style={{ fontSize: String(value).length > 12 ? 20 : 26, whiteSpace: 'nowrap', fontWeight: 800, color: 'var(--text)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>{value}</div>
           {sub && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.4 }}>{sub}</div>}
         </div>
         <div style={{
