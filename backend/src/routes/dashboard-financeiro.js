@@ -1,7 +1,7 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { abaterRecebido } = require('../utils/receber');
-const { planosDaCarteira } = require('../utils/planosDaCarteira');
+const { planosDaCarteira, auditoriaDeSetor } = require('../utils/planosDaCarteira');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -108,8 +108,11 @@ router.get('/', async (req, res, next) => {
     // Para cada projeto aprovado: usa medições da tabela se existirem, senão usa Dados_JSON
     const todasMedicoes = []; // { idProjeto, valor, dataPrevisao, dataRecebimento, statusFinanceiro }
 
-    // 1. Medições reais da tabela (independente de planejamento aprovado)
+    // 1. Medições reais da tabela, só dos projetos da carteira aprovada. O a receber, o atraso e o aging seguem a mesma
+    //    regra do valor total e do recebido (Beto, 06/12/2026): projeto fora da carteira não entra em nenhum dos três.
+    const idsDaCarteira = new Set(aprovados.map(p => p.ID_Projeto));
     medicoesTabela.forEach(m => {
+      if (!idsDaCarteira.has(m.ID_Projeto)) return;
       todasMedicoes.push({
         idProjeto:       m.ID_Projeto,
         valor:           pBR(m.Valor),
@@ -447,8 +450,11 @@ router.get('/', async (req, res, next) => {
         aReceberPrevisto: Math.round(abatimento.previsto), // soma das medicoes planejadas ainda nao recebidas, antes de abater o OPP
         abatidoPeloOPP:   Math.round(abatimento.abatido),  // quanto do previsto o OPP ja recebeu
         totalAtrasado:  Math.round(totalAtrasado),
+        saldoCarteira:  Math.round(totalCarteira) - Math.round(totalRecebido), // carteira aprovada menos o recebido dos mesmos projetos
         qtdAprovados:   aprovados.length,
       },
+      auditoriaSetor: auditoriaDeSetor(planejamentos, projetosDaCarteira), // setor da sigla do nome x setor gravado no projeto e no plano
+      idsDaCarteira: [...idsDaCarteira], // projetos que entram em todos os cartões (carteira, recebido, a receber, atraso)
       receitaMensal,
       fluxoCaixa90,
       aging,

@@ -25,3 +25,29 @@ test('listas vazias ou ausentes não quebram', () => {
   assert.deepStrictEqual(planosDaCarteira(planos, []), []);
   assert.deepStrictEqual(planosDaCarteira([], projetos), []);
 });
+
+test('auditoria de setor: acusa plano e projeto com setor diferente da sigla do nome, e só olha projeto ativo da lista', () => {
+  const { auditoriaDeSetor, setorPeloNome } = require('../src/utils/planosDaCarteira');
+  assert.equal(setorPeloNome('inf-2026-3 Ponte'), 'Infraestrutura');
+  assert.equal(setorPeloNome('Centro Especializado de Reabilitação'), '');
+  const projetos = [
+    { ID_Projeto: '1', Nome: 'ARQ-2026-1 Escola', Status: 'Em Andamento', Setor: 'Arquitetura' },
+    { ID_Projeto: '2', Nome: 'INF-2026-2 Estrada', Status: 'Em Andamento', Setor: 'Infraestrutura' },
+    { ID_Projeto: '3', Nome: 'SAN-2026-3 Rede', Status: 'Em Andamento', Setor: '' },
+    { ID_Projeto: '4', Nome: 'ARQ-2025-9 Antigo', Status: 'Concluído', Setor: 'Saneamento' },
+    { ID_Projeto: '5', Nome: 'ADM-2026-1 Interno', Status: 'Em Andamento', Setor: 'Arquitetura' },
+    { ID_Projeto: '6', Nome: 'CENTRO ESPECIALIZADO DE REABILITAÇÃO', Status: 'Em Andamento', Setor: 'Arquitetura' },
+  ];
+  const planos = [
+    { ID_Projeto: '1', Status: 'Aprovado', Setor: 'arquitetura' },
+    { ID_Projeto: '2', Status: 'Aprovado', Setor: 'Saneamento' },
+    { ID_Projeto: '6', Status: 'Rascunho', Setor: 'Arquitetura' },
+  ];
+  const r = auditoriaDeSetor(planos, projetos);
+  assert.equal(r.conferidos, 4);
+  assert.deepEqual(r.divergencias.map((d) => d.idProjeto), ['2', '3', '6']);
+  assert.deepEqual(r.divergencias[0].motivos, ['setor do plano diferente da sigla']);
+  assert.equal(r.divergencias[0].planoAprovado, true);
+  assert.deepEqual(r.divergencias[1].motivos, ['projeto sem setor gravado']);
+  assert.deepEqual(r.divergencias[2].motivos, ['nome sem sigla de setor']);
+});

@@ -155,6 +155,7 @@ function gerarRelatorio(dados) {
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px">'+
     kpiCard('Carteira Aprovada', fV(kpis.totalCarteira), '#5B4B8A', kpis.qtdAprovados+' projeto(s) ativo(s) com plano aprovado')+
     kpiCard('Total Recebido', fV(kpis.totalRecebido), '#2F7D4F', fN(percRecebido)+'% da carteira')+
+    kpiCard('Saldo da carteira', fV(kpis.saldoCarteira != null ? kpis.saldoCarteira : (kpis.totalCarteira - kpis.totalRecebido)), '#5B4B8A', 'carteira aprovada menos o recebido')+
     kpiCard('A Receber (previsto)', fV(kpis.totalAReceber), '#5B4B8A', 'planejamento menos o recebido do OPP')+
     (dados.lancadoOPP != null ? kpiCard('A Receber lançado no OPP', fV(dados.lancadoOPP), '#5B4B8A', 'títulos em aberto no OPP, por projeto') : '')+
     kpiCard('Em Atraso', fV(kpis.totalAtrasado), kpis.totalAtrasado>0?'#A4262C':'#2F7D4F', kpis.totalAtrasado>0?'Medições vencidas':'Sem inadimplência')+
@@ -224,9 +225,9 @@ export default function DashboardFinanceiro() {
     try {
       const { data } = await api.get("/dashboard-financeiro")
       setDados(data)
-      // A receber lançado no OPP: mesma conta da tela inicial (Baseline x Real, títulos em aberto do OPP por projeto aprovado)
+      // A receber lançado no OPP: mesma conta da tela inicial (Baseline x Real, títulos em aberto do OPP, só dos projetos da carteira aprovada)
       api.get("/baseline-real")
-        .then(r => setLancadoOPP((r.data?.projetos || []).reduce((s, p) => s + (p.totalPendente || 0), 0)))
+        .then(r => { const daCarteira = new Set(data?.idsDaCarteira || []); setLancadoOPP((r.data?.projetos || []).filter(p => daCarteira.has(p.idProjeto)).reduce((s, p) => s + (p.totalPendente || 0), 0)) })
         .catch(() => setLancadoOPP(null))
     } catch (e) {
       console.error(e)
@@ -288,10 +289,34 @@ export default function DashboardFinanceiro() {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
         <KPI label="Carteira Aprovada"  value={fmtR(kpis.totalCarteira)}  icon={DollarSign}    cor="#7C3AED" sub={`${kpis.qtdAprovados} projeto(s) ativo(s) com plano aprovado`} />
         <KPI label="Total Recebido"     value={fmtR(kpis.totalRecebido)}  icon={CheckCircle}   cor="#16A34A" sub={`${kpis.totalCarteira > 0 ? fmtN(kpis.totalRecebido / kpis.totalCarteira * 100) : 0}% da carteira`} />
+        <KPI label="Saldo da carteira"  value={fmtR(kpis.saldoCarteira ?? (kpis.totalCarteira - kpis.totalRecebido))} icon={DollarSign} cor="#0F766E" sub="carteira aprovada menos o recebido" />
         <KPI label="A Receber (previsto)" value={fmtR(kpis.totalAReceber)}  icon={Clock}         cor="#2563EB" sub="planejamento menos o recebido do OPP" />
         {lancadoOPP !== null && <KPI label="A Receber lançado no OPP" value={fmtR(lancadoOPP)} icon={Clock} cor="#0EA5E9" sub="títulos em aberto no OPP, por projeto" />}
         <KPI label="Em Atraso"          value={fmtR(kpis.totalAtrasado)}  icon={AlertTriangle} cor="#DC2626" ok={kpis.totalAtrasado === 0} sub={kpis.totalAtrasado > 0 ? "Medições vencidas não recebidas" : "Sem inadimplência"} />
       </div>
+
+      {/* Auditoria de setor: sigla do nome do projeto x setor gravado no projeto e no plano (só leitura) */}
+      {dados.auditoriaSetor && dados.auditoriaSetor.divergencias.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <Secao titulo={`Auditoria de setor — ${dados.auditoriaSetor.divergencias.length} de ${dados.auditoriaSetor.conferidos} projetos ativos com setor diferente da sigla do nome`} T={T}>
+            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>A lista do Planejamento Financeiro filtra pela sigla do nome (ARQ, INF, SAN); os painéis filtram pelo setor gravado no plano. Nestes projetos os dois diferem, e os números por setor podem não bater. Nada é corrigido sozinho.</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Pela sigla</th><th style={{ padding: "4px 6px" }}>No projeto</th><th style={{ padding: "4px 6px" }}>No plano</th><th style={{ padding: "4px 6px" }}>O que diverge</th></tr></thead>
+              <tbody>
+                {dados.auditoriaSetor.divergencias.map(d => (
+                  <tr key={d.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
+                    <td style={{ padding: "4px 6px" }}>{d.nome}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorPeloNome || "—"}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorDoProjeto || "—"}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorDoPlano === null ? "sem plano" : (d.setorDoPlano || "—")}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.motivos.join("; ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Secao>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
         {/* A Receber vs A Pagar */}
