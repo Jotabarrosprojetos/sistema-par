@@ -4,6 +4,7 @@ const express = require('express');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { planosDaCarteira } = require('../utils/planosDaCarteira');
 const { conciliarCarteira } = require('../utils/conciliacaoCarteira');
+const { montarFila } = require('../utils/filaDeAjustes');
 const { conciliarOrdensServico } = require('../utils/conciliacaoOrdensServico');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -37,7 +38,8 @@ router.get('/', async (req, res, next) => {
       if (Array.isArray(ordens) && ordens.length > 0) ordensServico = conciliarOrdensServico({ ordens, receitas });
       else avisos.push('O OPP não devolveu as ordens de serviço agora: a lista de O.S. a ajustar não foi montada.');
     } catch { avisos.push('Não consegui ler as ordens de serviço do OPP agora: a lista de O.S. a ajustar não foi montada.'); }
-    res.json({ geradoEm: new Date().toISOString(), lidoEm: leitura ? leitura.lidoEm : null, oppDisponivel, titulosLidos: receitas.length, avisos, ...c, ordensServico });
+    const fila = montarFila({ linhas: c.linhas, ordensServico });
+    res.json({ geradoEm: new Date().toISOString(), lidoEm: leitura ? leitura.lidoEm : null, oppDisponivel, titulosLidos: receitas.length, avisos, ...c, ordensServico, fila });
   } catch (err) { next(err); }
 });
 

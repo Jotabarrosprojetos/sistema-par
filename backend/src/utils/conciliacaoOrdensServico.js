@@ -25,6 +25,7 @@ function conciliarOrdensServico({ ordens, receitas }) {
     if (String(o.lixeira || '').toLowerCase().startsWith('s')) continue;
     const status = String(o.status_pedido || '').trim();
     if (!status || /cancelad/i.test(status)) continue;
+    if (/cart[aã]o/i.test(String(o.nome_cliente || ''))) continue; // O.S. de cartão de crédito (conta da empresa) não é cobrança de cliente
     const t = porOS[String(o.id_ordem)] || [];
     const pagos = t.filter((x) => x.liquidado_rec === 'Sim');
     const quitada = t.length > 0 && pagos.length === t.length;

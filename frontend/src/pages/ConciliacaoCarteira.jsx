@@ -35,18 +35,15 @@ export default function ConciliacaoCarteira() {
     { chave: 'motivo', titulo: 'Por que não bate', largura: 520, valor: (l) => [l.motivo, ...l.alertas].join(' · '), render: (l) => <>{l.situacao === 'Conciliado' ? '' : l.motivo}{l.alertas.map((a) => <span key={a} style={{ display: 'block', color: '#B91C1C', fontSize: 11 }}>{a}</span>)}</>, exportar: (l) => [l.situacao === 'Conciliado' ? '' : l.motivo, ...l.alertas].filter(Boolean).join(' · ') },
   ]
 
-  const colunasOS = [
-    { chave: 'sit', titulo: 'Situação', largura: 230, fixa: true, valor: (l) => l.situacao, render: (l) => <b style={{ color: l.situacao === 'Quitada e ainda Em Aberto' ? '#B45309' : '#B91C1C' }}>{l.situacao}</b> },
-    { chave: 'os', titulo: 'O.S.', largura: 80, valor: (l) => Number(l.idOrdem) },
-    { chave: 'cli', titulo: 'Cliente', largura: 260, valor: (l) => l.cliente, render: (l) => <b>{l.cliente}</b> },
-    { chave: 'ref', titulo: 'Referência', largura: 300, valor: (l) => l.referencia },
-    { chave: 'st', titulo: 'Situação no OPP', largura: 130, valor: (l) => l.statusNoOPP },
-    { chave: 'vo', titulo: 'Valor da O.S.', largura: 140, alinhar: 'right', valor: (l) => l.valorOrdem, render: (l) => R(l.valorOrdem), exportar: (l) => R(l.valorOrdem) },
-    { chave: 'tit', titulo: 'Títulos pagos', largura: 120, alinhar: 'right', valor: (l) => l.qtdPagos, render: (l) => `${l.qtdPagos} de ${l.qtdTitulos}`, exportar: (l) => `${l.qtdPagos} de ${l.qtdTitulos}` },
-    { chave: 'vt', titulo: 'Valor dos títulos', largura: 140, alinhar: 'right', valor: (l) => l.valorTitulos, render: (l) => R(l.valorTitulos), exportar: (l) => R(l.valorTitulos) },
-    { chave: 'mot', titulo: 'O que o Financeiro ajusta', largura: 520, valor: (l) => l.motivo },
+  const COR_ACAO = { 'Cobrar título vencido': '#B91C1C', 'Lançar título no OPP': '#B45309', 'Mudar a O.S. para Atendido': '#1D4ED8', 'Conferir valor': '#B91C1C', 'Corrigir no Par': '#7C3AED' }
+  const colunasFila = [
+    { chave: 'acao', titulo: 'O que fazer', largura: 230, fixa: true, valor: (l) => l.acao, render: (l) => <b style={{ color: COR_ACAO[l.acao] }}>{l.acao}</b> },
+    { chave: 'item', titulo: 'Projeto ou O.S.', largura: 360, fixa: true, valor: (l) => l.item, render: (l) => <b>{l.item}</b> },
+    { chave: 'valor', titulo: 'Valor', largura: 150, alinhar: 'right', valor: (l) => l.valor ?? -1, render: (l) => R(l.valor), exportar: (l) => R(l.valor) },
+    { chave: 'onde', titulo: 'Onde', largura: 70, valor: (l) => l.onde },
+    { chave: 'setor', titulo: 'Setor', largura: 130, valor: (l) => l.setor },
+    { chave: 'como', titulo: 'Como resolver', largura: 640, valor: (l) => l.oQueFazer },
   ]
-  const OS_SIT = ['Quitada e ainda Em Aberto', 'Atendido sem estar quitada', 'Atendido sem título a receber', 'Em Aberto sem título a receber']
 
   return (
     <div style={{ maxWidth: 1400, margin: '0 auto', paddingBottom: 40 }}>
@@ -59,8 +56,19 @@ export default function ConciliacaoCarteira() {
       {d?.avisos?.map((a) => <div key={a} style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '8px 12px', fontSize: 13, marginBottom: 10 }}>{a}</div>)}
       {!d || !t ? <div style={{ color: c.suave, fontSize: 13 }}>{carregando ? 'Lendo o OPP...' : 'Sem conciliação agora. Confira o OPP; nada foi estimado.'}</div> : (
         <>
-          <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 16, marginBottom: 16 }}>
-            <div style={{ fontWeight: 800, color: c.texto, marginBottom: 8 }}>A conta, na carteira inteira ({t.projetos} projetos aprovados)</div>
+          <section style={{ marginBottom: 20 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>O que fazer agora ({d.fila ? d.fila.total : 0})</h2>
+            <p style={{ fontSize: 13, color: c.suave, marginBottom: 10 }}>Cada linha é uma pendência do Financeiro, com a ação e o lugar onde se resolve. Quando a lista zerar, o OPP e o Par estão batendo. Projetos e ordens de serviço aparecem juntos; o filtro "Onde" separa o que se faz no OPP do que se corrige no Par.</p>
+            {!d.fila ? <div style={{ color: c.suave, fontSize: 13 }}>Sem a fila agora.</div> : (
+              <ListaPadrao idTela="conciliacao-fila" titulo="O que fazer agora" nomeArquivo="Conciliacao_o_que_fazer" linhas={d.fila.itens} colunas={colunasFila}
+                chaveLinha={(l) => l.chave} vazio="Nada a ajustar: o OPP e o Par estão batendo." alturaMax="560px" busca={(l) => [l.item, l.acao, l.setor, l.oQueFazer].join(' ')} textoBusca="Buscar projeto, O.S., cliente ou ação"
+                setorGet={(l) => l.setor}
+                selecoes={[{ chave: 'acao', rotulo: 'O que fazer', get: (l) => l.acao }, { chave: 'onde', rotulo: 'Onde', get: (l) => l.onde }, { chave: 'tipo', rotulo: 'Tipo', get: (l) => l.tipo }]}
+                cards={(ls) => ['Cobrar título vencido', 'Lançar título no OPP', 'Mudar a O.S. para Atendido', 'Conferir valor', 'Corrigir no Par'].map((s) => ({ rotulo: s, valor: ls.filter((l) => l.acao === s).length, sub: R(ls.filter((l) => l.acao === s).reduce((x, l) => x + (l.valor || 0), 0)), tom: ls.some((l) => l.acao === s) ? 'critico' : 'ok', filtro: (l) => l.acao === s }))} />
+            )}
+          </section>
+          <details style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 16, marginBottom: 16 }}>
+            <summary style={{ fontWeight: 800, color: c.texto, cursor: 'pointer' }}>Como a conta fecha: carteira inteira ({t.projetos} projetos aprovados)</summary>
             <table style={{ fontSize: 14, borderCollapse: 'collapse' }}>
               <tbody>
                 <tr><td style={{ padding: '3px 16px 3px 0' }}>Contratos conferidos ({t.projetos - t.semConferencia.projetos} projetos)</td><td style={{ textAlign: 'right', fontWeight: 700 }}>{R(t.contratoConferido)}</td></tr>
@@ -73,7 +81,9 @@ export default function ConciliacaoCarteira() {
                 <tr><td style={{ padding: '10px 16px 3px 0', color: '#B91C1C' }}>Sem conferência (sem centro de custo confirmado ou sem valor): {t.semConferencia.projetos} projeto(s)</td><td style={{ padding: '10px 0 3px', textAlign: 'right', fontWeight: 700, color: '#B91C1C' }}>{R(t.semConferencia.valor)}</td></tr>
               </tbody>
             </table>
-          </section>
+          </details>
+          <h2 style={{ fontSize: 18, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.04em', margin: '8px 0 4px' }}>Todos os projetos da carteira</h2>
+          <p style={{ fontSize: 13, color: c.suave, marginBottom: 10 }}>A conferência projeto a projeto, inclusive os que já batem. As pendências daqui também estão na lista "O que fazer agora".</p>
           <ListaPadrao idTela="conciliacao-carteira" titulo="Conciliação da carteira" nomeArquivo="Conciliacao_da_carteira" linhas={d.linhas} colunas={colunas}
             chaveLinha={(l) => l.idProjeto} vazio="Nenhum projeto na carteira aprovada." alturaMax="620px" busca={(l) => [l.nome, l.setor, l.situacao, l.motivo].join(' ')} textoBusca="Buscar projeto, setor ou situação"
             setorGet={(l) => l.setor}
@@ -86,18 +96,6 @@ export default function ConciliacaoCarteira() {
               { rotulo: 'Com título vencido', valor: ls.filter((l) => l.vencido > 0).length, sub: R(ls.reduce((s, l) => s + (l.vencido || 0), 0)), filtro: (l) => l.vencido > 0 },
               { rotulo: 'Conciliados', valor: ls.filter((l) => l.situacao === 'Conciliado').length, tom: 'ok', filtro: (l) => l.situacao === 'Conciliado' },
             ]} />
-          {d.ordensServico && (
-            <div style={{ marginTop: 24 }}>
-              <h2 style={{ fontSize: 18, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Ordens de serviço no OPP: situação x títulos</h2>
-              <p style={{ fontSize: 13, color: c.suave, marginBottom: 10 }}>
-                A situação da ordem de serviço (Em Aberto, Atendido) é mudada à mão no OPP: receber todos os títulos não a muda sozinha. Aqui estão as ordens que o Financeiro precisa ajustar. A ligação entre título e ordem é o campo identificação do título (OS_ e o número da ordem); título sem essa marca não entra na conta.
-              </p>
-              <ListaPadrao idTela="conciliacao-ordens-servico" titulo="Ordens de serviço a ajustar" nomeArquivo="Ordens_de_servico_a_ajustar" linhas={d.ordensServico.linhas} colunas={colunasOS}
-                chaveLinha={(l) => l.idOrdem} vazio="Nenhuma ordem de serviço a ajustar." alturaMax="520px" busca={(l) => [l.cliente, l.referencia, l.idOrdem, l.situacao].join(' ')} textoBusca="Buscar cliente, referência ou número da O.S."
-                selecoes={[{ chave: 'sit', rotulo: 'Situação', get: (l) => l.situacao }]}
-                cards={(ls) => OS_SIT.map((s) => ({ rotulo: s, valor: ls.filter((l) => l.situacao === s).length, tom: ls.some((l) => l.situacao === s) ? 'critico' : 'ok', filtro: (l) => l.situacao === s }))} />
-            </div>
-          )}
         </>
       )}
       <p style={{ fontSize: 12, color: c.suave, marginTop: 12 }}>Fonte: títulos de contas a receber do OPP, pelo centro de custo confirmado no plano aprovado. Lido do OPP às {d ? new Date(d.lidoEm || d.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' }) : '—'}; {d ? d.titulosLidos : 0} títulos lidos. O Par guarda a leitura por até 15 minutos; "Atualizar do OPP" lê de novo agora.</p>

@@ -70,6 +70,8 @@ test('lista as ordens de serviço a ajustar; se a leitura das O.S. falha, a conc
   let c = (await ler('financeiro')).corpo;
   assert.equal(c.ordensServico.total, 1);
   assert.equal(c.ordensServico.linhas[0].situacao, 'Quitada e ainda Em Aberto');
+  assert.deepEqual(c.fila.itens.map((x) => x.acao).sort(), ['Lançar título no OPP', 'Mudar a O.S. para Atendido']); // projeto B falta lançar + O.S. 7 quitada em aberto
+  assert.equal(c.fila.total, 2);
   ordensResponde = false;
   c = (await ler('financeiro')).corpo;
   assert.equal(c.ordensServico, null);
