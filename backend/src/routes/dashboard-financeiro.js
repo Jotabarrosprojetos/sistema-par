@@ -1,6 +1,7 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { abaterRecebido } = require('../utils/receber');
+const { planosDaCarteira } = require('../utils/planosDaCarteira');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -67,8 +68,9 @@ const { totalPagoPorProjeto } = require('../utils/recebidoOPP');
 
 router.get('/', async (req, res, next) => {
   try {
-    const [planejamentos, medicoesTabela, oppReceitas, medicoesComOPP] = await Promise.all([
+    const [planejamentos, projetosDaCarteira, medicoesTabela, oppReceitas, medicoesComOPP] = await Promise.all([
       db.readSheet('Planejamentos'),
+      db.readSheet('Projetos_Contratos'),
       db.readSheet('Medicoes'),
       fetchOppReceitas(),
       calcularMedicoesComOPP(db, {}),
@@ -86,7 +88,8 @@ router.get('/', async (req, res, next) => {
       recebidoMedicoesPorProjeto[m.ID_Projeto] = (recebidoMedicoesPorProjeto[m.ID_Projeto] || 0) + (m.valorRecebidoOPP || 0);
     });
 
-    const aprovados = planejamentos.filter(p => p.Status === 'Aprovado');
+    // Carteira aprovada = planos aprovados de projetos ativos, um por projeto (mesma regra da lista do Planejamento Financeiro; Beto, 06/12/2026).
+    const aprovados = planosDaCarteira(planejamentos, projetosDaCarteira);
 
     // O OPP é a fonte do recebido (decisão do Beto, 05/12/2026): projeto com centro de custo confirmado usa o total PAGO dos títulos
     // do OPP (valor pago, não a soma das etapas do cronograma cobertas). Se o OPP não respondeu (lista vazia), mantém o cálculo antigo

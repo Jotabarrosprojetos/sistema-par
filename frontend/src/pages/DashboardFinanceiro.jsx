@@ -153,7 +153,7 @@ function gerarRelatorio(dados) {
     '<div style="font-size:10px;color:#66667A;margin-top:3px">Emitido em '+emissao+'</div></div>'+
 
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px">'+
-    kpiCard('Carteira Aprovada', fV(kpis.totalCarteira), '#5B4B8A', kpis.qtdAprovados+' projeto(s) aprovado(s)')+
+    kpiCard('Carteira Aprovada', fV(kpis.totalCarteira), '#5B4B8A', kpis.qtdAprovados+' projeto(s) ativo(s) com plano aprovado')+
     kpiCard('Total Recebido', fV(kpis.totalRecebido), '#2F7D4F', fN(percRecebido)+'% da carteira')+
     kpiCard('A Receber (previsto)', fV(kpis.totalAReceber), '#5B4B8A', 'planejamento menos o recebido do OPP')+
     (dados.lancadoOPP != null ? kpiCard('A Receber lançado no OPP', fV(dados.lancadoOPP), '#5B4B8A', 'títulos em aberto no OPP, por projeto') : '')+
@@ -286,7 +286,7 @@ export default function DashboardFinanceiro() {
 
       {/* KPIs */}
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
-        <KPI label="Carteira Aprovada"  value={fmtR(kpis.totalCarteira)}  icon={DollarSign}    cor="#7C3AED" sub={`${kpis.qtdAprovados} projeto(s) aprovado(s)`} />
+        <KPI label="Carteira Aprovada"  value={fmtR(kpis.totalCarteira)}  icon={DollarSign}    cor="#7C3AED" sub={`${kpis.qtdAprovados} projeto(s) ativo(s) com plano aprovado`} />
         <KPI label="Total Recebido"     value={fmtR(kpis.totalRecebido)}  icon={CheckCircle}   cor="#16A34A" sub={`${kpis.totalCarteira > 0 ? fmtN(kpis.totalRecebido / kpis.totalCarteira * 100) : 0}% da carteira`} />
         <KPI label="A Receber (previsto)" value={fmtR(kpis.totalAReceber)}  icon={Clock}         cor="#2563EB" sub="planejamento menos o recebido do OPP" />
         {lancadoOPP !== null && <KPI label="A Receber lançado no OPP" value={fmtR(lancadoOPP)} icon={Clock} cor="#0EA5E9" sub="títulos em aberto no OPP, por projeto" />}

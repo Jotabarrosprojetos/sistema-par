@@ -16,6 +16,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import PaineisClickUp from '../components/PaineisClickUp'
 import ProjetosClickUp from '../components/ProjetosClickUp'
 import { parseDinheiro } from '../utils/dinheiro'
+import { planosDaCarteira } from '../utils/planosDaCarteira'
 
 const fmt = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 }).format(v || 0)
 const fmtFull = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0)
@@ -474,7 +475,8 @@ export default function Dashboard() {
     : medicoes
 
   // ── Cálculos ──
-  const aprovados = planejamentos.filter(p => p.Status === 'Aprovado' && (!filtroSetor || p.Setor === filtroSetor))
+  // Carteira aprovada = planos aprovados de projetos ativos, um por projeto (mesma regra da lista do Planejamento Financeiro; Beto, 06/12/2026).
+  const aprovados = planosDaCarteira(planejamentos, projetos).filter(p => !filtroSetor || p.Setor === filtroSetor)
   const pendentesAprov = planejamentos.filter(p => p.Status === 'Pendente Aprovação')
   const emAndamento = projetosFiltrados.filter(p => p.Status?.includes('Em Andamento'))
   const aPlanejar = projetosFiltrados.filter(p => p.Status === 'A Planejar')
@@ -817,7 +819,7 @@ export default function Dashboard() {
       {vis('kpis') && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20, marginBottom: 28 }}>
           <StatCard label="Projetos em andamento" value={emAndamento.length} sub={`de ${projetosFiltrados.length} projetos ativos`} icon={<FolderOpen size={20} />} bg="#22C55E" onClick={() => navigate('/projetos')} />
-          <StatCard label="Carteira aprovada" value={fmt(totalContrato)} sub={`valor dos ${aprovados.length} contratos com planejamento aprovado`} icon={<Briefcase size={20} />} bg="#EF4444" />
+          <StatCard label="Carteira aprovada" value={fmt(totalContrato)} sub={`valor dos ${aprovados.length} projetos ativos com planejamento aprovado`} icon={<Briefcase size={20} />} bg="#EF4444" />
           <StatCard label="Recebido" value={totalRecebidoContratos !== null ? fmt(totalRecebidoContratos) : '—'} sub="valores recebidos dos contratos da carteira aprovada, pela baixa no OPP" icon={<CheckCircle2 size={20} />} bg="#0EA5E9" />
           <StatCard label="A receber lançado no OPP" value={fmt(totalAReceber)} sub={aReceberPrevisto !== null ? `títulos em aberto no OPP · previsto pelo planejamento: ${fmt(aReceberPrevisto)}` : 'títulos em aberto no OPP, por projeto'} icon={<BadgeDollarSign size={20} />} bg="#F59E0B"
             onClick={() => navigate('/medicoes')} />
