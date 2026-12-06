@@ -25,6 +25,8 @@ const reais = (n) => 'R$ ' + Number(n).toLocaleString('pt-BR', { minimumFraction
 function conciliarCarteira({ planos, projetos, receitas, hoje }) {
   const porId = new Map((projetos || []).map((p) => [p.ID_Projeto, p]));
   const porCC = titulosPorCentroCusto(receitas || []);
+  const usosDoCC = {}; // centro de custo usado por mais de um plano da carteira conta o recebido em dobro
+  for (const pl of planos || []) if (pl.ID_Centro_Custo_OPP) usosDoCC[String(pl.ID_Centro_Custo_OPP)] = (usosDoCC[String(pl.ID_Centro_Custo_OPP)] || 0) + 1;
   const linhas = (planos || []).map((pl) => {
     const proj = porId.get(pl.ID_Projeto) || {};
     const valor = parseDinheiro(pl.Valor_Contrato) > 0 ? parseDinheiro(pl.Valor_Contrato) : parseDinheiro(proj.Valor_Global);
@@ -39,6 +41,9 @@ function conciliarCarteira({ planos, projetos, receitas, hoje }) {
     const alertas = [];
     if (vencido > 0) alertas.push('Título vencido em aberto: ' + reais(vencido));
     if (titulos.length === 0) alertas.push('Nenhum título deste centro de custo no OPP');
+    if (usosDoCC[cc] > 1) alertas.push('Este centro de custo está em mais de um plano da carteira: recebido e em aberto podem estar contados em dobro');
+    const pagoDiferente = res.titulos.filter((x) => x.situacao === 'Pago' && Math.abs((x.valorPago || 0) - (x.valorTitulo || 0)) > TOLERANCIA);
+    if (pagoDiferente.length) alertas.push(`${pagoDiferente.length} título(s) pago(s) com valor diferente do lançado (retenção, desconto ou juros): a diferença pode aparecer como "a lançar" ou "acima do contrato"`);
     let situacao; let motivo;
     if (Math.abs(aLancar) <= TOLERANCIA) { situacao = SITUACAO.CONCILIADO; motivo = 'Contrato = recebido + em aberto no OPP.'; }
     else if (aLancar > 0) { situacao = SITUACAO.FALTA_LANCAR; motivo = `Contrato ${reais(valor)}, recebido ${reais(recebido)}, em aberto no OPP ${reais(emAberto)}: faltam ${reais(aLancar)} sem título lançado no OPP. O Financeiro lança o que está em execução e a receber.`; }

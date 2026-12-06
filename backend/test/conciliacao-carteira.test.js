@@ -52,3 +52,13 @@ test('diferença dentro de R$ 1,00 concilia e não vira anomalia', () => {
   assert.equal(r.linhas[0].situacao, SITUACAO.CONCILIADO);
   assert.equal(r.totais.fecha, true);
 });
+
+test('alerta quando o centro de custo está em dois planos e quando o pago difere do lançado', () => {
+  const dois = [{ ID_Projeto: 'a', Valor_Contrato: '1000,00', ID_Centro_Custo_OPP: '1' }, { ID_Projeto: 'b', Valor_Contrato: '500,00', ID_Centro_Custo_OPP: '1' }];
+  const r1 = conciliarCarteira({ planos: dois, projetos, receitas: [rec('1', '600.00', true)], hoje: '2026-12-06' });
+  assert.ok(r1.linhas.every((l) => l.alertas.some((x) => /mais de um plano/.test(x))));
+  const retido = { id_centro_custos: '1', valor_rec: '1000.00', valor_pago: '950.00', liquidado_rec: 'Sim', vencimento_rec: '2026-11-01', data_pagamento: '2026-11-05' };
+  const r2 = conciliarCarteira({ planos: [dois[0]], projetos, receitas: [retido], hoje: '2026-12-06' });
+  assert.ok(r2.linhas[0].alertas.some((x) => /valor diferente do lançado/.test(x)));
+  assert.equal(r2.linhas[0].aLancar, 50);
+});
