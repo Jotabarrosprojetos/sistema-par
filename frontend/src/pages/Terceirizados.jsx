@@ -236,6 +236,11 @@ export default function Terceirizados() {
           </div>
           <p style={{ margin: 0, fontSize: 13, color: T.text2 }}>{tercFiltrados.length} registros</p>
         </div>
+        {/* Ações da página no canto superior direito, como nas outras telas (Planejamento Físico, Relatório da semana) */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <BotaoPar onClick={sincronizarClickUp} disabled={sincronizando} title="Busca no ClickUp responsável, fornecedor e status, e roda o vínculo automático de terceirização" icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>{sincronizando ? 'Sincronizando...' : 'Sincronizar ClickUp'}</BotaoPar>
+          <BotaoPar onClick={load} title="Recarrega a lista na tela, sem consultar o ClickUp" icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>Atualizar</BotaoPar>
+        </div>
       </div>
 
       {/* Painel por etapa ClickUp */}
@@ -372,8 +377,6 @@ export default function Terceirizados() {
           <BotaoPar onClick={() => setMostrarConcluidosPagos((v) => !v)} title="Concluídos no ClickUp e já pagos por inteiro ficam escondidos; com saldo, aparecem sempre">
             {mostrarConcluidosPagos ? 'Ocultar concluídos e pagos' : 'Mostrar concluídos e pagos' + (qtdConcluidosPagosOcultos ? ' (' + qtdConcluidosPagosOcultos + ')' : '')}
           </BotaoPar>
-          <BotaoPar onClick={sincronizarClickUp} disabled={sincronizando} title="Busca no ClickUp responsável, fornecedor e status" icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>{sincronizando ? 'Sincronizando...' : 'Sincronizar ClickUp'}</BotaoPar>
-          <BotaoPar onClick={load} icone={<ArrowPathIcon style={{ width: 15, height: 15 }} />}>Atualizar</BotaoPar>
         </>}
         cards={(ls) => { const tt = somarLinhas(ls); return [
           { rotulo: 'Registros no filtro', valor: tt.linhas, sub: tt.canceladosFora > 0 ? tt.canceladosFora + ' cancelado(s) fora da soma' : undefined },
