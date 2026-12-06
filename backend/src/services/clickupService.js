@@ -1290,6 +1290,8 @@ async function syncTerceirizadosClickUp() {
       const existente = porTaskId[task.id];
       // Vínculo de terceirização (bloco 2.2): guarda as tarefas ligadas à comercial (só leitura do ClickUp); a tela casa com o idTarefa do item do plano.
       const tarefasLigadas = idsLigados(task).join(',');
+      // Criação da tarefa comercial no ClickUp (linha de corte do vínculo automático). Só leitura.
+      const tarefaCriadaEm = task.date_created && Number.isFinite(parseInt(task.date_created)) ? new Date(parseInt(task.date_created)).toISOString() : '';
       if (existente) {
         // Status simplificado (Solicitado/Confirmado) tem que acompanhar a
         // etapa atual — antes ficava travado no valor da primeira sincronização,
@@ -1313,7 +1315,8 @@ async function syncTerceirizadosClickUp() {
         // um sync antigo (antes desse campo existir) nunca se corrigia.
         const setorMudou = setorClickUp && existente.Setor !== setorClickUp;
         const ligadasMudaram = (existente.IDs_Tarefas_Ligadas || '') !== tarefasLigadas;
-        if (ocMudou || statusMudou || etapaMudou || respMudou || projetoMudou || fornecedorMudou || setorMudou || ligadasMudaram || statusDesatualizado || !existente.Responsavel) {
+        const faltaCriacao = !!tarefaCriadaEm && !existente.Tarefa_Criada_Em;
+        if (faltaCriacao || ocMudou || statusMudou || etapaMudou || respMudou || projetoMudou || fornecedorMudou || setorMudou || ligadasMudaram || statusDesatualizado || !existente.Responsavel) {
           await db.updateRowById('Terceirizados', 'ID', existente.ID, {
             ...existente,
             OC: oc || existente.OC || '',
@@ -1325,6 +1328,7 @@ async function syncTerceirizadosClickUp() {
             Setor: setorClickUp || existente.Setor || '',
             ID_Projeto: idProjeto || existente.ID_Projeto || '',
             IDs_Tarefas_Ligadas: tarefasLigadas,
+            Tarefa_Criada_Em: existente.Tarefa_Criada_Em || tarefaCriadaEm,
           });
           atualizados++;
         }
@@ -1353,6 +1357,7 @@ async function syncTerceirizadosClickUp() {
           Responsavel: responsavel,
           Fornecedor: fornecedor,
           IDs_Tarefas_Ligadas: tarefasLigadas,
+          Tarefa_Criada_Em: tarefaCriadaEm,
         });
         criados++;
       }
@@ -1369,6 +1374,8 @@ async function syncTerceirizadosClickUp() {
       removidos++;
     }
     console.log(`[ClickUp Terc] Concluído: ${criados} criados, ${atualizados} atualizados, ${removidos} removidos, ${allTasks.length} tarefas processadas.`);
+    // Vínculo automático das solicitações novas (atrás de chave; nunca derruba a sincronização).
+    try { await require('./vinculoTerceirizacaoAutomatico').vincularAutomaticamente(db); } catch (e) { console.error('[Vinculo Terc Auto] Erro:', e.message); }
     return allTasks.length;
   } catch (err) {
     console.error('[ClickUp Terc] Erro ao sincronizar terceirizados:', err.message);

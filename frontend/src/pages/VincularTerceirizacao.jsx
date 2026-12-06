@@ -82,8 +82,8 @@ export default function VincularTerceirizacao() {
     const l = []
     for (const p of projetos) {
       const base = { projeto: p.nome, setor: p.setor, cliente: p.cliente }
-      for (const c of p.semItem) l.push({ ...base, situacao: "Contratado sem item do plano", servico: c.servico, fornecedor: c.fornecedor, oc: c.oc, valor: c.valorContratado, item: c.sugestao ? `Sugestão: ${c.sugestao.nome}` : "", nota: c.motivo })
-      for (const v of p.vinculados) l.push({ ...base, situacao: "Vinculado", servico: v.servico, fornecedor: v.fornecedor, oc: v.oc, valor: v.valorContratado, item: v.item, nota: [AVISO[v.situacaoItem], v.excecao && `Exceção: ${v.justificativa}`, `Confirmado por ${v.confirmadoPor} em ${String(v.confirmadoEm || "").slice(0, 10)}`].filter(Boolean).join(". ") })
+      for (const c of p.semItem) l.push({ ...base, situacao: c.nova ? "Solicitação nova sem vínculo" : "Contratado sem item do plano", servico: c.servico, fornecedor: c.fornecedor, oc: c.oc, valor: c.valorContratado, item: c.sugestao ? `Sugestão: ${c.sugestao.nome}` : "", nota: c.motivo })
+      for (const v of p.vinculados) l.push({ ...base, situacao: "Vinculado", servico: v.servico, fornecedor: v.fornecedor, oc: v.oc, valor: v.valorContratado, item: v.item, nota: [AVISO[v.situacaoItem], v.excecao && `Exceção: ${v.justificativa}`, `${v.origem === "automatico" ? "Vinculado sozinho pelo Par" : `Confirmado por ${v.confirmadoPor}`} em ${String(v.confirmadoEm || "").slice(0, 10)}`].filter(Boolean).join(". ") })
       for (const i of p.itensSemContrato) l.push({ ...base, situacao: "Item ainda sem contrato", servico: "", fornecedor: "", oc: "", valor: "", item: i.nome, nota: i.nota })
     }
     const q = busca.trim().toLowerCase()
@@ -159,7 +159,7 @@ export default function VincularTerceirizacao() {
                       return (
                         <div key={c.idTerceirizado} style={{ borderTop: `1px solid ${brd}`, padding: "8px 0", display: "grid", gridTemplateColumns: "minmax(220px,2fr) minmax(220px,2fr) auto", gap: 12, alignItems: "center" }}>
                           <div>
-                            <div style={{ fontWeight: 600, fontSize: 13 }}>{c.servico || "(sem nome)"}</div>
+                            <div style={{ fontWeight: 600, fontSize: 13 }}>{c.servico || "(sem nome)"}{c.nova && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: "#DC2626" }}>SOLICITAÇÃO NOVA: não vinculou sozinha</span>}</div>
                             <div style={{ fontSize: 12, color: sub }}>{[c.fornecedor, c.oc && `OC ${c.oc}`, brl(c.valorContratado)].filter(Boolean).join(" · ")}</div>
                           </div>
                           <div>
@@ -183,7 +183,7 @@ export default function VincularTerceirizacao() {
                       <div key={v.idVinculo} style={{ borderTop: `1px solid ${brd}`, padding: "8px 0", display: "flex", gap: 12, alignItems: "center", fontSize: 13 }}>
                         <div style={{ flex: 1 }}>
                           <b>{v.item || "(item)"}</b>
-                          <span style={{ color: sub }}> · confirmado por {v.confirmadoPor} em {String(v.confirmadoEm || "").slice(0, 10)}</span>
+                          <span style={{ color: sub }}> · {v.origem === "automatico" ? "vinculado sozinho pelo Par" : `confirmado por ${v.confirmadoPor}`} em {String(v.confirmadoEm || "").slice(0, 10)}</span>
                           <div style={{ fontSize: 12, color: sub }}>Contrato: {[v.servico || "(sem nome)", v.fornecedor, v.oc && `OC ${v.oc}`, brl(v.valorContratado), v.statusContrato === "Cancelado" && "CANCELADO"].filter(Boolean).join(" · ")}</div>
                           {v.situacaoItem === "item-removido" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item saiu do plano aprovado. Confira e desfaça se for o caso.</div>}
                           {v.situacaoItem === "item-mudou" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item desta posição do plano mudou depois da confirmação. Confira.</div>}

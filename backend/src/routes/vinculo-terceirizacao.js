@@ -53,13 +53,15 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
     return {
       idTerceirizado: s.idTerceirizado, servico: c.Servico || c.Descricao_Servico || '', fornecedor: c.Fornecedor || '', status: c.Status || '',
       oc: c.OC || '', valorContratado: c.Valor_Contratado || '', tarefaComercial: c.ID_Tarefa_ClickUp || '',
+      // Solicitação criada a partir da linha de corte: deveria ter nascido vinculada; se está aqui, precisa de uma pessoa.
+      nova: V.ehSolicitacaoNova(c, process.env.VINCULO_TERC_CORTE || undefined),
       sugestao: s.chave ? { chave: s.chave, nome: nomeDoItem(s.chave), confianca: s.confianca } : null, motivo: s.motivo,
     };
   });
   // O contrato de cada vínculo (inclusive cancelado depois), para a linha "Vinculado" mostrar o que está ligado ao item.
   const contratoDe = (id) => contratos.find((c) => String(c.ID) === String(id)) || {};
   const dadosDoContrato = (c) => ({ servico: c.Servico || c.Descricao_Servico || '', fornecedor: c.Fornecedor || '', statusContrato: c.Status || '', oc: c.OC || '', valorContratado: c.Valor_Contratado || '', tarefaComercial: c.ID_Tarefa_ClickUp || '' });
-  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, ...dadosDoContrato(contratoDe(v.ID_Terceirizado)), chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave) || v.Item_Nome || '', confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens, temPlano), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
+  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, ...dadosDoContrato(contratoDe(v.ID_Terceirizado)), chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave) || v.Item_Nome || '', origem: v.Origem || '', confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens, temPlano), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
   const itensSemContrato = itens.filter((i) => !porItem.has(i.chave)).map((i) => ({ chave: i.chave, nome: i.nome, planoAntigo: !i.idTarefaFisica, nota: i.idTarefaFisica ? 'Ainda não solicitado.' : 'Plano antigo: sem tarefa física, não prova vínculo.' }));
   return {
     idProjeto: projeto.ID_Projeto, nome: projeto.Nome || projeto.Nome_Projeto || '', setor: projeto.Setor || '', cliente: projeto.Cliente || '',
