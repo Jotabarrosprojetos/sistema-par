@@ -186,7 +186,7 @@ export default function GestaoProjetos() {
     setSyncing(true)
     try {
       await api.post('/sync-clickup')
-      toast.success('Sync iniciado! Aguarde ~1 minuto e recarregue a página.')
+      toast.success('Sync de projetos e tarefas iniciado! Aguarde ~1 minuto e recarregue a página.')
     } catch {
       toast.error('Erro ao iniciar sync.')
     } finally {
@@ -408,8 +408,8 @@ export default function GestaoProjetos() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <BotaoPar onClick={syncClickUp} disabled={syncing} title="Sincronizar projetos do ClickUp" icone={<ArrowPathIcon className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />}>
-            {syncing ? 'Sincronizando...' : 'Sync ClickUp'}
+          <BotaoPar onClick={syncClickUp} disabled={syncing} title="Sincroniza só projetos e tarefas. A sincronização completa (OS, terceirizados e horas) está em Configurações." icone={<ArrowPathIcon className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />}>
+            {syncing ? 'Sincronizando...' : 'Sync projetos e tarefas'}
           </BotaoPar>
           <ColunasPar colunas={colunas} tabela={tabela} />
           <ExportarPar cartoes={cartoesResumo} titulo="Planejamento Físico" nomeArquivo="Planejamento_fisico" linhas={linhasTabela} colunas={tabela.colunasVisiveis}

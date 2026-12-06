@@ -140,9 +140,9 @@ initWebSocket(server);
 // completo sem autenticacao — e o sync e o processo mais pesado do servidor.
 app.post('/api/sync-clickup', require('./src/middleware/auth').authMiddleware, authorize(PERFIS.SINCRONIZAR), async (req, res) => {
   try {
-    console.log('[Manual] Sync ClickUp disparado manualmente.');
-    syncClickUp().then(() => checkAllAlerts()).catch(e => console.error('[Manual] Erro sync:', e.message));
-    res.json({ ok: true, message: 'Sync iniciado. Aguarde alguns instantes.' });
+    console.log('[Manual] Sync ClickUp leve (projetos e tarefas) disparado manualmente.');
+    syncClickUp(null, { leve: true }).then(() => checkAllAlerts()).catch(e => console.error('[Manual] Erro sync:', e.message));
+    res.json({ ok: true, leve: true, message: 'Sync de projetos e tarefas iniciado. Aguarde alguns instantes.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

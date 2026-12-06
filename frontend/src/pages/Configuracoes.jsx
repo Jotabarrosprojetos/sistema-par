@@ -326,14 +326,14 @@ export default function Configuracoes() {
 
       <Section title="Sincronização ClickUp" icon={RefreshCw}>
         <p style={{ fontSize: 13, color: "#64748B", marginBottom: 16 }}>
-          O sistema sincroniza automaticamente com o ClickUp a cada 15 minutos via cron job.
+          O sistema sincroniza automaticamente com o ClickUp via cron job, sempre a sincronização completa. O botão abaixo faz a mesma sincronização completa: projetos, tarefas, OS Cliente, OS Interna, terceirizados (com o vínculo automático) e horas. O botão do Planejamento Físico faz só projetos e tarefas.
         </p>
         <InfoRow label="Sincronização automática" value="A cada 15 minutos" status="ok" />
         <InfoRow label="Time ID" value="36936702" />
         <div style={{ marginTop: 16 }}>
           <button className="press-feedback" onClick={syncClickUp} disabled={syncing} style={btnPrimary}>
             <RefreshCw size={16} style={{ animation: syncing ? "spin 1s linear infinite" : "none" }} />
-            {syncing ? "Sincronizando..." : "Sincronizar ClickUp agora"}
+            {syncing ? "Sincronizando..." : "Sincronização completa agora"}
           </button>
         </div>
       </Section>

@@ -895,6 +895,9 @@ async function _doSync(opts = {}) {
   // nao veio na busca atual, entao reduzir a janela no ciclo frequente nao
   // perde historico: ele so deixa de ser re-verificado a cada 15min.
   const fullHistorico = opts.fullHistorico === true;
+  // Sync leve (botão do Planejamento Físico, 06/12/2026): só estrutura, projetos e tarefas. Fica de fora o que é pesado ou de outro assunto:
+  // OS Cliente, OS Interna, terceirizados (e o vínculo automático) e horas lançadas. A sincronização completa segue no ciclo automático e na Configuração.
+  const leve = opts.leve === true;
   const teamId = process.env.CLICKUP_TEAM_ID;
   const spaceIdsEnv = (process.env.CLICKUP_SPACE_IDS || '').trim();
 
@@ -1088,6 +1091,12 @@ async function _doSync(opts = {}) {
     if (p.gravado) console.log(`[Retrato] Passado reconstruído (${p.datas.join(', ')}): ${p.marcos} tarefas e ${p.linhas} medidas.`);
   } catch (err) {
     console.error('[Retrato] Falha ao gravar o retrato diário:', err.message);
+  }
+
+  if (leve) {
+    broadcast('sync', { type: 'SYNC_CONCLUIDO', totalTarefas: allTasks.length });
+    console.log(`[ClickUp] Sync leve concluído: ${allTasks.length} tarefas, ${allLists.length} listas (sem OS Cliente, OS Interna, terceirizados e horas).`);
+    return allTasks;
   }
 
   // 4a. Sincronizar campo "OS Cliente" das listas → Centro_Custo_OPP nos projetos
