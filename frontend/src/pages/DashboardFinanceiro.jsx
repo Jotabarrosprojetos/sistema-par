@@ -298,61 +298,6 @@ export default function DashboardFinanceiro() {
         <KPI label="Em Atraso"          value={fmtR(kpis.totalAtrasado)}  icon={AlertTriangle} cor="#DC2626" ok={kpis.totalAtrasado === 0} sub={kpis.totalAtrasado > 0 ? "Medições vencidas não recebidas" : "Sem inadimplência"} />
       </div>
 
-      {/* Auditoria de setor: sigla do nome do projeto x setor gravado no projeto e no plano (só leitura) */}
-      {dados.auditoriaSetor && dados.auditoriaSetor.divergencias.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <Secao titulo={`Auditoria de setor — ${dados.auditoriaSetor.divergencias.length} de ${dados.auditoriaSetor.conferidos} projetos ativos com setor diferente da sigla do nome`} T={T}>
-            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>A lista do Planejamento Financeiro filtra pela sigla do nome (ARQ, INF, SAN); os painéis filtram pelo setor gravado no plano. Nestes projetos os dois diferem, e os números por setor podem não bater. Nada é corrigido sozinho.</div>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Pela sigla</th><th style={{ padding: "4px 6px" }}>No projeto</th><th style={{ padding: "4px 6px" }}>No plano</th><th style={{ padding: "4px 6px" }}>O que diverge</th></tr></thead>
-              <tbody>
-                {dados.auditoriaSetor.divergencias.map(d => (
-                  <tr key={d.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
-                    <td style={{ padding: "4px 6px" }}>{d.nome}</td>
-                    <td style={{ padding: "4px 6px" }}>{d.setorPeloNome || "—"}</td>
-                    <td style={{ padding: "4px 6px" }}>{d.setorDoProjeto || "—"}</td>
-                    <td style={{ padding: "4px 6px" }}>{d.setorDoPlano === null ? "sem plano" : (d.setorDoPlano || "—")}</td>
-                    <td style={{ padding: "4px 6px" }}>{d.motivos.join("; ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Secao>
-        </div>
-      )}
-
-      {/* Simulação do "concluído do Par": recebeu tudo e sem conta a pagar. Só mostra a situação; nenhum cartão muda */}
-      {concluidoPar && (
-        <div style={{ marginBottom: 20 }}>
-          <Secao titulo="Concluídos no ClickUp — simulação do “concluído do Par”" T={T}>
-            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>
-              Simulação, para conferir antes de valer: o projeto só está concluído para o Par quando recebeu todo o valor do contrato e não tem conta a pagar em aberto. Os cartões acima seguem a carteira de hoje ({concluidoPar.carteira.hoje.projetos} projetos, {fmtR(concluidoPar.carteira.hoje.valor)}); com a regra nova seriam {concluidoPar.carteira.simulada.projetos} projetos, {fmtR(concluidoPar.carteira.simulada.valor)}.
-              {!concluidoPar.oppDisponivel && " O OPP não respondeu: os recebidos não puderam ser conferidos."}
-            </div>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Situação no Par</th><th style={{ padding: "4px 6px" }}>Contrato</th><th style={{ padding: "4px 6px" }}>Recebido</th><th style={{ padding: "4px 6px" }}>A receber</th><th style={{ padding: "4px 6px" }}>Por que</th></tr></thead>
-              <tbody>
-                {concluidoPar.concluidosComPlano.map(l => (
-                  <tr key={l.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
-                    <td style={{ padding: "4px 6px" }}>{l.nome}</td>
-                    <td style={{ padding: "4px 6px", fontWeight: 600 }}>{l.situacao}</td>
-                    <td style={{ padding: "4px 6px" }}>{fmtR(l.valor)}</td>
-                    <td style={{ padding: "4px 6px" }}>{l.recebido === null ? "—" : fmtR(l.recebido)}</td>
-                    <td style={{ padding: "4px 6px" }}>{l.aReceber === null ? "—" : fmtR(l.aReceber)}</td>
-                    <td style={{ padding: "4px 6px" }}>{l.motivos.join("; ") || "recebeu tudo e sem conta a pagar em aberto"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {concluidoPar.arquivadosComAviso.length > 0 && (
-              <div style={{ fontSize: 12, color: T.text2, marginTop: 8 }}>
-                Arquivados com saldo (ficam fora de tudo): {concluidoPar.arquivadosComAviso.map(l => `${l.nome} (${l.motivos.join("; ")})`).join(" · ")}
-              </div>
-            )}
-          </Secao>
-        </div>
-      )}
-
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
         {/* A Receber vs A Pagar */}
         <Secao titulo="A Receber vs. A Pagar — mês atual + 6 meses futuros" T={T}>
@@ -511,6 +456,61 @@ export default function DashboardFinanceiro() {
             { rotulo: "Margem abaixo de 23%", valor: ls.filter((r) => r.margemPerc < 23).length, tom: ls.some((r) => r.margemPerc < 23) ? "critico" : undefined, filtro: (r) => r.margemPerc < 23 },
           ]} />
       </Secao>
+
+      {/* Auditoria de setor: sigla do nome do projeto x setor gravado no projeto e no plano (só leitura) */}
+      {dados.auditoriaSetor && dados.auditoriaSetor.divergencias.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <Secao titulo={`Auditoria de setor — ${dados.auditoriaSetor.divergencias.length} de ${dados.auditoriaSetor.conferidos} projetos ativos com setor diferente da sigla do nome`} T={T}>
+            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>A lista do Planejamento Financeiro filtra pela sigla do nome (ARQ, INF, SAN); os painéis filtram pelo setor gravado no plano. Nestes projetos os dois diferem, e os números por setor podem não bater. Nada é corrigido sozinho.</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Pela sigla</th><th style={{ padding: "4px 6px" }}>No projeto</th><th style={{ padding: "4px 6px" }}>No plano</th><th style={{ padding: "4px 6px" }}>O que diverge</th></tr></thead>
+              <tbody>
+                {dados.auditoriaSetor.divergencias.map(d => (
+                  <tr key={d.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
+                    <td style={{ padding: "4px 6px" }}>{d.nome}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorPeloNome || "—"}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorDoProjeto || "—"}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.setorDoPlano === null ? "sem plano" : (d.setorDoPlano || "—")}</td>
+                    <td style={{ padding: "4px 6px" }}>{d.motivos.join("; ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Secao>
+        </div>
+      )}
+
+      {/* Simulação do "concluído do Par": recebeu tudo e sem conta a pagar. Só mostra a situação; nenhum cartão muda */}
+      {concluidoPar && (
+        <div style={{ marginBottom: 20 }}>
+          <Secao titulo="Concluídos no ClickUp — simulação do “concluído do Par”" T={T}>
+            <div style={{ fontSize: 12, color: T.text2, marginBottom: 8 }}>
+              Simulação, para conferir antes de valer: o projeto só está concluído para o Par quando recebeu todo o valor do contrato e não tem conta a pagar em aberto. Os cartões acima seguem a carteira de hoje ({concluidoPar.carteira.hoje.projetos} projetos, {fmtR(concluidoPar.carteira.hoje.valor)}); com a regra nova seriam {concluidoPar.carteira.simulada.projetos} projetos, {fmtR(concluidoPar.carteira.simulada.valor)}.
+              {!concluidoPar.oppDisponivel && " O OPP não respondeu: os recebidos não puderam ser conferidos."}
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead><tr style={{ textAlign: "left", color: T.text2 }}><th style={{ padding: "4px 6px" }}>Projeto</th><th style={{ padding: "4px 6px" }}>Situação no Par</th><th style={{ padding: "4px 6px" }}>Contrato</th><th style={{ padding: "4px 6px" }}>Recebido</th><th style={{ padding: "4px 6px" }}>A receber</th><th style={{ padding: "4px 6px" }}>Por que</th></tr></thead>
+              <tbody>
+                {concluidoPar.concluidosComPlano.map(l => (
+                  <tr key={l.idProjeto} style={{ borderTop: `1px solid ${T.grid}` }}>
+                    <td style={{ padding: "4px 6px" }}>{l.nome}</td>
+                    <td style={{ padding: "4px 6px", fontWeight: 600 }}>{l.situacao}</td>
+                    <td style={{ padding: "4px 6px" }}>{fmtR(l.valor)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.recebido === null ? "—" : fmtR(l.recebido)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.aReceber === null ? "—" : fmtR(l.aReceber)}</td>
+                    <td style={{ padding: "4px 6px" }}>{l.motivos.join("; ") || "recebeu tudo e sem conta a pagar em aberto"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {concluidoPar.arquivadosComAviso.length > 0 && (
+              <div style={{ fontSize: 12, color: T.text2, marginTop: 8 }}>
+                Arquivados com saldo (ficam fora de tudo): {concluidoPar.arquivadosComAviso.map(l => `${l.nome} (${l.motivos.join("; ")})`).join(" · ")}
+              </div>
+            )}
+          </Secao>
+        </div>
+      )}
     </div>
   )
 }
