@@ -4,6 +4,7 @@ const db = process.env.USE_POSTGRES === 'true'
   ? require('./postgresService')
   : require('./googleSheetsService');
 const { broadcast } = require('./websocketService');
+const { idsLigados } = require('../utils/vinculoTerceirizacao');
 
 const BASE_URL = 'https://api.clickup.com/api/v2';
 // Limite de 50MB por resposta para evitar OOM no parse de JSON grandes
@@ -1287,6 +1288,8 @@ async function syncTerceirizadosClickUp() {
       }
 
       const existente = porTaskId[task.id];
+      // Vínculo de terceirização (bloco 2.2): guarda as tarefas ligadas à comercial (só leitura do ClickUp); a tela casa com o idTarefa do item do plano.
+      const tarefasLigadas = idsLigados(task).join(',');
       if (existente) {
         // Status simplificado (Solicitado/Confirmado) tem que acompanhar a
         // etapa atual — antes ficava travado no valor da primeira sincronização,
@@ -1309,7 +1312,8 @@ async function syncTerceirizadosClickUp() {
         // Mesma lógica do Fornecedor: sem isso, um Setor vazio ou errado de
         // um sync antigo (antes desse campo existir) nunca se corrigia.
         const setorMudou = setorClickUp && existente.Setor !== setorClickUp;
-        if (ocMudou || statusMudou || etapaMudou || respMudou || projetoMudou || fornecedorMudou || setorMudou || statusDesatualizado || !existente.Responsavel) {
+        const ligadasMudaram = (existente.IDs_Tarefas_Ligadas || '') !== tarefasLigadas;
+        if (ocMudou || statusMudou || etapaMudou || respMudou || projetoMudou || fornecedorMudou || setorMudou || ligadasMudaram || statusDesatualizado || !existente.Responsavel) {
           await db.updateRowById('Terceirizados', 'ID', existente.ID, {
             ...existente,
             OC: oc || existente.OC || '',
@@ -1320,6 +1324,7 @@ async function syncTerceirizadosClickUp() {
             Fornecedor: fornecedor || existente.Fornecedor || '',
             Setor: setorClickUp || existente.Setor || '',
             ID_Projeto: idProjeto || existente.ID_Projeto || '',
+            IDs_Tarefas_Ligadas: tarefasLigadas,
           });
           atualizados++;
         }
@@ -1347,6 +1352,7 @@ async function syncTerceirizadosClickUp() {
           Etapa_ClickUp: etapa,
           Responsavel: responsavel,
           Fornecedor: fornecedor,
+          IDs_Tarefas_Ligadas: tarefasLigadas,
         });
         criados++;
       }

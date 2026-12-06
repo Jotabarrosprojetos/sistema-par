@@ -1,0 +1,131 @@
+/**
+ * Vínculo de terceirização (bloco 2.2, desenho aprovado pelo Beto em 06/12/2026).
+ *
+ * Liga o ITEM DO PLANO (terceirização planejada, tarefa física do ClickUp) ao CONTRATO do Par (registro de `Terceirizados`,
+ * que nasce da tarefa comercial). Chave: projeto + item do plano; fornecedor é atributo do contrato.
+ * Regra: um item tem no máximo um contrato ativo e um contrato tem no máximo um item ativo. Exceção só da Diretoria, com justificativa.
+ * Funções puras: quem lê e grava no banco é a rota.
+ */
+
+const SITUACAO_ATIVO = 'ativo';
+const SITUACAO_DESFEITO = 'desfeito';
+
+/** Chave estável do item do plano: `${ID do plano}#${índice}` (item sem id próprio; o índice vem da lista do plano aprovado). */
+const chaveDoItem = (idPlano, indice) => `${idPlano}#${indice}`;
+
+/** IDs das outras tarefas ligadas a `task` (formato `linked_tasks` do ClickUp: { task_id, link_id }), sem repetição. */
+function idsLigados(task) {
+  const meu = String((task && task.id) || '');
+  const vistos = new Set();
+  for (const l of (task && task.linked_tasks) || []) {
+    const outro = String(l && l.task_id) === meu ? String(l.link_id || '') : String((l && l.task_id) || '');
+    if (outro && outro !== meu) vistos.add(outro);
+  }
+  return [...vistos];
+}
+
+/** Lê o campo `IDs_Tarefas_Ligadas` (texto "a,b,c") de um contrato. */
+const ligadasDoContrato = (contrato) => String((contrato && contrato.IDs_Tarefas_Ligadas) || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Vínculos ativos de uma lista. */
+const ativos = (vinculos) => (vinculos || []).filter((v) => String(v.Situacao || SITUACAO_ATIVO) === SITUACAO_ATIVO);
+
+/**
+ * Itens do plano (já lidos de Dados_JSON.terceirizados do plano aprovado mais recente) numa lista simples:
+ * { chave, idPlano, idProjeto, indice, idTarefaFisica, nome }.
+ */
+function itensDoPlanoComChave(plano, itens) {
+  if (!plano) return [];
+  return (itens || []).map((item, i) => ({
+    chave: chaveDoItem(plano.ID, i),
+    idPlano: plano.ID,
+    idProjeto: plano.ID_Projeto,
+    indice: i,
+    idTarefaFisica: item && item.idTarefa ? String(item.idTarefa) : '',
+    nome: (item && (item.servico || item.descricao || item.nome)) || '',
+  }));
+}
+
+/**
+ * Sugestões para os contratos sem vínculo de UM projeto. `itens` = itensDoPlanoComChave; `vinculos` = todos os vínculos do projeto.
+ * Ordem de força: (1) tarefa ligada no ClickUp (confiança "alta", só quando o item tem tarefa física e ela está entre as ligadas ao contrato);
+ * (2) nome do serviço parecido (confiança "baixa": nunca confirma sozinha). Item já ocupado por vínculo ativo não é sugerido.
+ */
+function sugerirParaProjeto(contratos, itens, vinculos) {
+  const vincAtivos = ativos(vinculos);
+  const contratosVinculados = new Set(vincAtivos.map((v) => String(v.ID_Terceirizado)));
+  const itensOcupados = new Set(vincAtivos.map((v) => String(v.Item_Chave)));
+  const livres = (itens || []).filter((it) => !itensOcupados.has(it.chave));
+  const resultado = [];
+  for (const c of contratos || []) {
+    if (contratosVinculados.has(String(c.ID))) continue;
+    const ligadas = ligadasDoContrato(c);
+    const porTarefa = livres.filter((it) => it.idTarefaFisica && ligadas.includes(it.idTarefaFisica));
+    if (porTarefa.length === 1) {
+      resultado.push({ idTerceirizado: String(c.ID), chave: porTarefa[0].chave, confianca: 'alta', motivo: 'A tarefa física do item está ligada à tarefa comercial no ClickUp.' });
+      continue;
+    }
+    if (porTarefa.length > 1) {
+      resultado.push({ idTerceirizado: String(c.ID), chave: '', confianca: '', motivo: 'A tarefa comercial está ligada a mais de um item do plano; escolha o item.' });
+      continue;
+    }
+    const nomeC = normaliza(c.Servico || c.Descricao_Servico);
+    const parecidos = nomeC ? livres.filter((it) => nomesParecidos(nomeC, normaliza(it.nome))) : [];
+    if (parecidos.length === 1) {
+      resultado.push({ idTerceirizado: String(c.ID), chave: parecidos[0].chave, confianca: 'baixa', motivo: 'Só o nome do serviço é parecido; confirme com cuidado.' });
+      continue;
+    }
+    const semTarefaFisica = livres.filter((it) => !it.idTarefaFisica).length;
+    resultado.push({
+      idTerceirizado: String(c.ID),
+      chave: '',
+      confianca: '',
+      motivo: ligadas.length === 0
+        ? 'A tarefa comercial não tem tarefa ligada no ClickUp.'
+        : (semTarefaFisica ? 'Nenhum item do plano casa; itens de plano antigo não provam vínculo.' : 'Nenhum item do plano casa com as tarefas ligadas.'),
+    });
+  }
+  return resultado;
+}
+
+function normaliza(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/** Um nome contém o outro (ou são iguais), com pelo menos 6 letras; só sugestão fraca. */
+function nomesParecidos(a, b) {
+  if (!a || !b || a.length < 6 || b.length < 6) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
+/**
+ * Pode confirmar o vínculo contrato x item? Devolve { ok: true } ou { ok: false, codigo, erro, exigeExcecao }.
+ * `excecao` = { justificativa } só vale se `ehDiretoria`. A exceção libera um contrato para vários itens (ou o inverso).
+ */
+function avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria }) {
+  if (!contrato || !item) return { ok: false, codigo: 'DADOS_INCOMPLETOS', erro: 'Contrato e item do plano são obrigatórios.' };
+  if (String(contrato.ID_Projeto) !== String(item.idProjeto)) {
+    return { ok: false, codigo: 'OUTRO_PROJETO', erro: 'O contrato e o item do plano são de projetos diferentes.' };
+  }
+  const vinc = ativos(vinculos);
+  const mesmoPar = vinc.find((v) => String(v.ID_Terceirizado) === String(contrato.ID) && String(v.Item_Chave) === String(item.chave));
+  if (mesmoPar) return { ok: false, codigo: 'JA_VINCULADO', erro: 'Este contrato já está ligado a este item.' };
+  const contratoOcupado = vinc.some((v) => String(v.ID_Terceirizado) === String(contrato.ID));
+  const itemOcupado = vinc.some((v) => String(v.Item_Chave) === String(item.chave));
+  if (contratoOcupado || itemOcupado) {
+    const texto = contratoOcupado && itemOcupado ? 'O contrato e o item já têm outro vínculo.' : contratoOcupado ? 'Este contrato já está ligado a outro item do plano.' : 'Este item do plano já está ligado a outro contrato.';
+    const justificativa = String((excecao && excecao.justificativa) || '').trim();
+    if (!ehDiretoria) {
+      return { ok: false, codigo: 'UM_PARA_UM', erro: `${texto} A exceção só pode ser feita pela Diretoria, com justificativa.`, exigeExcecao: true };
+    }
+    if (justificativa.length < 10) {
+      return { ok: false, codigo: 'EXCECAO_SEM_JUSTIFICATIVA', erro: `${texto} Para abrir a exceção, escreva a justificativa (pelo menos 10 caracteres).`, exigeExcecao: true };
+    }
+    return { ok: true, excecao: true, justificativa };
+  }
+  return { ok: true, excecao: false };
+}
+
+module.exports = {
+  SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
+  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao,
+};

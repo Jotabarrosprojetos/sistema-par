@@ -1,0 +1,82 @@
+// Vínculo de terceirização (bloco 2.2): regras puras e sugestão. node --test
+const test = require('node:test');
+const assert = require('node:assert');
+const V = require('../src/utils/vinculoTerceirizacao');
+
+const plano = { ID: 'pl1', ID_Projeto: 'p1' };
+const itens = V.itensDoPlanoComChave(plano, [
+  { servico: 'Levantamento cadastral', idTarefa: 'F1' },
+  { servico: 'Topografia', idTarefa: 'F2' },
+  { servico: 'Sondagem geotécnica' },
+]);
+
+test('chave do item é plano#índice e carrega o projeto', () => {
+  assert.strictEqual(itens[1].chave, 'pl1#1');
+  assert.strictEqual(itens[1].idProjeto, 'p1');
+  assert.strictEqual(itens[2].idTarefaFisica, '');
+});
+
+test('idsLigados devolve a outra ponta, nos dois sentidos, sem repetir', () => {
+  assert.deepStrictEqual(V.idsLigados({ id: 'C1', linked_tasks: [{ task_id: 'C1', link_id: 'F1' }, { task_id: 'F1', link_id: 'C1' }] }), ['F1']);
+  assert.deepStrictEqual(V.idsLigados({ id: 'C1', linked_tasks: [{ task_id: 'F2', link_id: 'C1' }] }), ['F2']);
+  assert.deepStrictEqual(V.idsLigados({ id: 'C1' }), []);
+});
+
+test('sugestão alta quando a tarefa física do item está ligada ao contrato', () => {
+  const r = V.sugerirParaProjeto([{ ID: 'c1', Servico: 'X', IDs_Tarefas_Ligadas: 'F2' }], itens, []);
+  assert.strictEqual(r[0].confianca, 'alta');
+  assert.strictEqual(r[0].chave, 'pl1#1');
+});
+
+test('ligada a dois itens: não sugere, pede para escolher', () => {
+  const r = V.sugerirParaProjeto([{ ID: 'c1', IDs_Tarefas_Ligadas: 'F1,F2' }], itens, []);
+  assert.strictEqual(r[0].chave, '');
+  assert.match(r[0].motivo, /mais de um item/);
+});
+
+test('só nome parecido: confiança baixa; sem nada: motivo de não sugerir', () => {
+  const baixa = V.sugerirParaProjeto([{ ID: 'c1', Servico: 'Sondagem geotécnica - Agência X' }], itens, []);
+  assert.strictEqual(baixa[0].confianca, 'baixa');
+  const nada = V.sugerirParaProjeto([{ ID: 'c2', Servico: 'Outra coisa' }], itens, []);
+  assert.strictEqual(nada[0].chave, '');
+  assert.match(nada[0].motivo, /não tem tarefa ligada/);
+});
+
+test('item já ocupado e contrato já vinculado não entram na sugestão', () => {
+  const vinc = [{ ID_Terceirizado: 'c9', Item_Chave: 'pl1#1', Situacao: 'ativo' }];
+  const r = V.sugerirParaProjeto([{ ID: 'c1', IDs_Tarefas_Ligadas: 'F2' }, { ID: 'c9' }], itens, vinc);
+  assert.strictEqual(r.length, 1);
+  assert.strictEqual(r[0].chave, '');
+});
+
+test('vínculo desfeito não ocupa o item', () => {
+  const vinc = [{ ID_Terceirizado: 'c9', Item_Chave: 'pl1#1', Situacao: 'desfeito' }];
+  const r = V.sugerirParaProjeto([{ ID: 'c1', IDs_Tarefas_Ligadas: 'F2' }], itens, vinc);
+  assert.strictEqual(r[0].chave, 'pl1#1');
+});
+
+test('confirmação: livre passa; projeto diferente e repetido são recusados', () => {
+  const contrato = { ID: 'c1', ID_Projeto: 'p1' };
+  assert.deepStrictEqual(V.avaliarConfirmacao({ contrato, item: itens[0], vinculos: [] }), { ok: true, excecao: false });
+  assert.strictEqual(V.avaliarConfirmacao({ contrato: { ID: 'c1', ID_Projeto: 'p2' }, item: itens[0], vinculos: [] }).codigo, 'OUTRO_PROJETO');
+  const vinc = [{ ID_Terceirizado: 'c1', Item_Chave: 'pl1#0', Situacao: 'ativo' }];
+  assert.strictEqual(V.avaliarConfirmacao({ contrato, item: itens[0], vinculos: vinc }).codigo, 'JA_VINCULADO');
+});
+
+test('um para um: quem não é Diretoria é barrado; Diretoria precisa de justificativa', () => {
+  const contrato = { ID: 'c1', ID_Projeto: 'p1' };
+  const vinc = [{ ID_Terceirizado: 'c1', Item_Chave: 'pl1#0', Situacao: 'ativo' }];
+  const barrado = V.avaliarConfirmacao({ contrato, item: itens[1], vinculos: vinc, ehDiretoria: false, excecao: { justificativa: 'x'.repeat(30) } });
+  assert.strictEqual(barrado.codigo, 'UM_PARA_UM');
+  const semTexto = V.avaliarConfirmacao({ contrato, item: itens[1], vinculos: vinc, ehDiretoria: true, excecao: { justificativa: 'curto' } });
+  assert.strictEqual(semTexto.codigo, 'EXCECAO_SEM_JUSTIFICATIVA');
+  const ok = V.avaliarConfirmacao({ contrato, item: itens[1], vinculos: vinc, ehDiretoria: true, excecao: { justificativa: 'Um contrato cobre dois serviços do plano.' } });
+  assert.deepStrictEqual([ok.ok, ok.excecao], [true, true]);
+});
+
+test('o inverso também: item já ocupado por outro contrato', () => {
+  const vinc = [{ ID_Terceirizado: 'c9', Item_Chave: 'pl1#0', Situacao: 'ativo' }];
+  const r = V.avaliarConfirmacao({ contrato: { ID: 'c1', ID_Projeto: 'p1' }, item: itens[0], vinculos: vinc, ehDiretoria: false });
+  assert.strictEqual(r.codigo, 'UM_PARA_UM');
+  assert.match(r.erro, /item do plano já está ligado/);
+});

@@ -29,6 +29,7 @@ const authRoutes = require('./src/routes/auth');
 const projectsRoutes = require('./src/routes/projects');
 const planejamentoRoutes = require('./src/routes/planejamento');
 const terceirizadosRoutes = require('./src/routes/terceirizados');
+const vinculoTerceirizacaoRoutes = require('./src/routes/vinculo-terceirizacao');
 const medicoesRoutes = require('./src/routes/medicoes');
 const fisicoFinanceiroRoutes = require('./src/routes/fisicoFinanceiro');
 const clickupRoutes = require('./src/routes/clickup');
@@ -75,6 +76,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/projetos', projectsRoutes);
 app.use('/api/planejamento', planejamentoRoutes);
 app.use('/api/terceirizados', terceirizadosRoutes);
+app.use('/api/vinculo-terceirizacao', vinculoTerceirizacaoRoutes); // item do plano x contrato; ligado por VINCULO_TERCEIRIZACAO=true
 app.use('/api/medicoes', medicoesRoutes);
 app.use('/api/fisico-financeiro', fisicoFinanceiroRoutes);
 app.use('/api/clickup/dashboards', clickupDashboardsRoutes); // antes de /api/clickup

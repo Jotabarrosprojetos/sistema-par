@@ -13,6 +13,7 @@ export const ACESSO_TELAS = {
   '/mudancas-de-data': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
   '/terceirizados': ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
   '/terceirizados-dashboard': ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
+  '/vincular-terceirizacao': ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
   '/comercial': ['Comercial', 'Financeiro', 'Diretoria', 'Leitura-Financeiro', 'Leitura-Comercial'],
   '/importacao-opp': ['Financeiro', 'Coordenador', 'Diretoria'],
   '/auditoria': ['Admin', 'Diretoria'],

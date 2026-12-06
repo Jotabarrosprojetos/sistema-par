@@ -158,6 +158,15 @@ async function ensureSheetsExist() {
     // OPP com o projeto certo.
     `ALTER TABLE "Projetos_Contratos" ADD COLUMN IF NOT EXISTS "ID_OPP_Cliente" TEXT`,
     `ALTER TABLE "Alertas" ADD COLUMN IF NOT EXISTS "Visto_Registro" TEXT`,
+    // Vínculo de terceirização (bloco 2.2, 06/12/2026): item do plano x contrato (Terceirizados). Só acréscimo; nada é apagado (Situacao).
+    `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "IDs_Tarefas_Ligadas" TEXT`,
+    `CREATE TABLE IF NOT EXISTS "Vinculo_Terceirizacao" (
+      "ID" TEXT PRIMARY KEY, "ID_Projeto" TEXT, "ID_Plano" TEXT, "Item_Chave" TEXT, "Item_Indice" TEXT,
+      "ID_Terceirizado" TEXT, "ID_Tarefa_Fisica" TEXT, "ID_Tarefa_Comercial" TEXT, "Origem" TEXT,
+      "Confirmado_Por" TEXT, "Confirmado_Em" TEXT, "Excecao_Justificativa" TEXT, "Excecao_Por" TEXT, "Excecao_Em" TEXT,
+      "Situacao" TEXT, "Desfeito_Por" TEXT, "Desfeito_Em" TEXT, "Motivo" TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS "idx_vinc_terc_projeto" ON "Vinculo_Terceirizacao" ("ID_Projeto")`,
     // ── Índices úteis ────────────────────────────────────────────────────────
     `CREATE INDEX IF NOT EXISTS "idx_plan_projeto" ON "Planejamentos" ("ID_Projeto")`,
     `CREATE INDEX IF NOT EXISTS "idx_med_projeto" ON "Medicoes" ("ID_Projeto")`,

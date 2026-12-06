@@ -30,6 +30,7 @@ import Autorizacao from './pages/Autorizacao'
 import ListaPagamento from './pages/ListaPagamento'
 import Auditoria from './pages/Auditoria'
 import VincularOS from './pages/VincularOS'
+import VincularTerceirizacao from './pages/VincularTerceirizacao'
 import DashboardFinanceiro from './pages/DashboardFinanceiro'
 import BaselineReal from './pages/BaselineReal'
 import MudancasDeData from './pages/MudancasDeData'
@@ -91,6 +92,7 @@ export default function App() {
               <Route path="pagamentos/:id" element={<ListaPagamento />} />
               <Route path="auditoria" element={<Auditoria />} />
               <Route path="vincular-os" element={<VincularOS />} />
+              <Route path="vincular-terceirizacao" element={<VincularTerceirizacao />} />
               <Route path="dashboard-financeiro" element={<DashboardFinanceiro />} />
               <Route path="baseline-real" element={<BaselineReal />} />
               <Route path="mudancas-de-data" element={<MudancasDeData />} />
