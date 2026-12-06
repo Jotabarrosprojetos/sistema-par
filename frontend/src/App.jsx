@@ -24,6 +24,7 @@ import RelatoriosPlanejamentoPAR from './pages/RelatoriosPlanejamentoPAR'
 import ChecklistIntegridade from './pages/ChecklistIntegridade'
 import ExtratoProjeto from './pages/ExtratoProjeto'
 import ReuniaoDiretoria from './pages/ReuniaoDiretoria'
+import ConciliacaoCarteira from './pages/ConciliacaoCarteira'
 import Pagamentos from './pages/Pagamentos'
 import Autorizacoes from './pages/Autorizacoes'
 import Autorizacao from './pages/Autorizacao'
@@ -94,6 +95,7 @@ export default function App() {
               <Route path="vincular-os" element={<VincularOS />} />
               <Route path="vincular-terceirizacao" element={<VincularTerceirizacao />} />
               <Route path="dashboard-financeiro" element={<DashboardFinanceiro />} />
+              <Route path="conciliacao-carteira" element={<ConciliacaoCarteira />} />
               <Route path="baseline-real" element={<BaselineReal />} />
               <Route path="mudancas-de-data" element={<MudancasDeData />} />
               <Route path="relatorio-semanal" element={<RelatorioSemanal />} />

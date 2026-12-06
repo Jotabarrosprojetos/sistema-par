@@ -51,6 +51,7 @@ const NAV_GROUPS = [
     label: 'Financeiro',
     items: [
       { to: '/dashboard-financeiro',  label: 'Dashboard Financeiro',     icon: PresentationChartLineIcon,   perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
+      { to: '/conciliacao-carteira', label: 'Conciliação da carteira', icon: ScaleIcon,                  perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
       { to: '/baseline-real',         label: 'Previsto × recebido',      icon: ScaleIcon,                   perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'] },
       { to: '/mudancas-de-data',      label: 'Mudanças de data',         icon: CalendarDaysIcon,            perfis: ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'] },
       { to: '/pagamentos',            label: 'Pagamentos da semana',     icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Diretoria'] },

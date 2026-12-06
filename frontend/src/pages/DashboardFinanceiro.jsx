@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { comEmissor } from '../utils/emissor'
 import { carimboEmissao } from '../utils/carimbo'
 import { esc } from "../utils/escapeHtml"
@@ -297,6 +298,16 @@ export default function DashboardFinanceiro() {
         {lancadoOPP !== null && <KPI label="A Receber lançado no OPP" value={fmtR(lancadoOPP)} icon={Clock} cor="#0EA5E9" sub="títulos em aberto no OPP, por projeto" />}
         <KPI label="Em Atraso"          value={fmtR(kpis.totalAtrasado)}  icon={AlertTriangle} cor="#DC2626" ok={kpis.totalAtrasado === 0} sub={kpis.totalAtrasado > 0 ? "Medições vencidas não recebidas" : "Sem inadimplência"} />
       </div>
+
+      {/* Conciliação da carteira: contrato x recebido x lançado no OPP (resumo; o detalhe está na tela própria) */}
+      {dados.conciliacao && (
+        <div style={{ background: dados.conciliacao.naoBatem > 0 ? "#FEF3C7" : "#DCFCE7", border: `1px solid ${dados.conciliacao.naoBatem > 0 ? "#F59E0B" : "#86EFAC"}`, color: dados.conciliacao.naoBatem > 0 ? "#92400E" : "#166534", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 600, marginBottom: 20 }}>
+          Conciliação da carteira: {dados.conciliacao.naoBatem > 0
+            ? `${dados.conciliacao.naoBatem} de ${dados.conciliacao.projetos} projetos não batem com o OPP (${fmtR(dados.conciliacao.faltaLancar)} de contrato sem título lançado; ${dados.conciliacao.semConferencia.projetos} sem conferência). `
+            : "todos os projetos batem com o OPP. "}
+          <Link to="/conciliacao-carteira" style={{ color: "inherit", textDecoration: "underline" }}>Ver projeto a projeto e o porquê</Link>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
         {/* A Receber vs A Pagar */}

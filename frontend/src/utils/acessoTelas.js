@@ -9,6 +9,7 @@ export const ACESSO_TELAS = {
   '/medicoes': ['PO', 'Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
   '/extrato': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'],
   '/dashboard-financeiro': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'],
+  '/conciliacao-carteira': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'],
   '/baseline-real': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria'],
   '/mudancas-de-data': ['Financeiro', 'Comercial', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],
   '/terceirizados': ['PO', 'Comercial', 'Financeiro', 'Coordenador', 'Diretoria', 'Leitura-Financeiro'],

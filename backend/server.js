@@ -45,6 +45,7 @@ const extratoRoutes = require('./src/routes/extrato');
 const auditoriaRoutes = require('./src/routes/auditoria');
 const dashboardFinanceiroRoutes = require('./src/routes/dashboard-financeiro');
 const concluidoDoParRoutes = require('./src/routes/concluido-do-par');
+const conciliacaoCarteiraRoutes = require('./src/routes/conciliacao-carteira');
 const baselineRealRoutes = require('./src/routes/baseline-real');
 const mudancasDeDataRoutes = require('./src/routes/mudancas-de-data');
 const conferenciaDiariaRoutes = require('./src/routes/conferencia-diaria');
@@ -92,6 +93,7 @@ app.use('/api/checklist', checklistRoutes);
 app.use('/api/extrato', extratoRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
 app.use('/api/dashboard-financeiro', dashboardFinanceiroRoutes);
+app.use('/api/conciliacao-carteira', conciliacaoCarteiraRoutes); // contrato x recebido x lançado no OPP, com o motivo de cada divergência
 app.use('/api/concluido-do-par', concluidoDoParRoutes); // simulação do "concluído do Par": desligada sem CONCLUIDO_DO_PAR
 app.use('/api/baseline-real', baselineRealRoutes);
 app.use('/api/mudancas-de-data', mudancasDeDataRoutes);

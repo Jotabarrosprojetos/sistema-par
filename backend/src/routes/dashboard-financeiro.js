@@ -2,6 +2,7 @@ const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { abaterRecebido } = require('../utils/receber');
 const { planosDaCarteira, auditoriaDeSetor } = require('../utils/planosDaCarteira');
+const { conciliarCarteira } = require('../utils/conciliacaoCarteira');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 
@@ -454,6 +455,7 @@ router.get('/', async (req, res, next) => {
         qtdAprovados:   aprovados.length,
       },
       auditoriaSetor: auditoriaDeSetor(planejamentos, projetosDaCarteira), // setor da sigla do nome x setor gravado no projeto e no plano
+      conciliacao: oppReceitas.length > 0 ? (() => { const c = conciliarCarteira({ planos: aprovados, projetos: projetosDaCarteira, receitas: oppReceitas, hoje: new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10) }); return { naoBatem: c.naoBatem, projetos: c.totais.projetos, faltaLancar: c.totais.faltaLancar, excesso: c.totais.excesso, semConferencia: c.totais.semConferencia, fecha: c.totais.fecha }; })() : null, // resumo; o detalhe está em /conciliacao-carteira
       idsDaCarteira: [...idsDaCarteira], // projetos que entram em todos os cartões (carteira, recebido, a receber, atraso)
       receitaMensal,
       fluxoCaixa90,
