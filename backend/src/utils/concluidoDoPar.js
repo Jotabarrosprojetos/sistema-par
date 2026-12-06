@@ -21,10 +21,12 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const brl = (n) => 'R$ ' + r2(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Despesa do OPP ainda não liquidada (conta a pagar em aberto). A cópia já traz as contas a vencer (conferido em 06/12/2026). */
-const contaAPagarEmAberto = (l) => !!l && semAcento(l.Tipo) === 'despesa' && semAcento(l.Situacao) !== 'liquidado';
+// Cancelada e estornada não são conta a pagar (o extrato também as ignora).
+const contaAPagarEmAberto = (l) => !!l && semAcento(l.Tipo) === 'despesa' && semAcento(l.Situacao) !== 'liquidado' && !/^cancelad|estornad/.test(semAcento(l.Situacao));
 
 /** Terceirizado cadastrado ainda sem tarefa comercial encerrada e não cancelado. Fonte 2 e 3 do desenho (seção 3.2). */
-const terceirizadoAtivo = (t) => !!t && semAcento(t.Status) !== 'cancelado' && !tarefaComercialEncerrada({ status: t.Status_ClickUp });
+const STATUS_CLICKUP_ENCERRADO = ['concluido', 'arquivada', 'arquivado', 'closed', 'complete', 'fechado', 'cancelado', 'cancelada'];
+const terceirizadoAtivo = (t) => !!t && semAcento(t.Status) !== 'cancelado' && !STATUS_CLICKUP_ENCERRADO.includes(semAcento(t.Status_ClickUp)) && !tarefaComercialEncerrada({ status: t.Status_ClickUp });
 
 /**
  * Situação do projeto no Par.
@@ -65,3 +67,16 @@ function situacaoNoPar({ projeto, plano, recebido, lancamentos, terceirizados, t
 }
 
 module.exports = { SITUACAO, TOLERANCIA_RECEBEU_TUDO, situacaoNoPar, contaAPagarEmAberto, terceirizadoAtivo };
+
+test('despesa cancelada ou estornada não é conta em aberto; "Conta editada." e "Aberto" são', () => {
+  const l = (s) => ({ Tipo: 'Despesa', Situacao: s, Valor: '100,00' });
+  assert.equal(sit({ lancamentos: [l('Cancelada'), l('Conta estornada.'), l('Cancelado')] }).situacao, SITUACAO.CONCLUIDO_DO_PAR);
+  assert.equal(sit({ lancamentos: [l('Conta editada.')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
+  assert.equal(sit({ lancamentos: [l('Aberto')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
+});
+
+test('tarefa comercial encerrada em qualquer grafia do ClickUp não segura o projeto; valor em texto BR', () => {
+  const t = (st) => ({ Status: 'Confirmado', Status_ClickUp: st, Valor_Contratado: '3.600,00', Valor_Pago: '0,00' });
+  for (const st of ['closed', 'complete', 'fechado', 'cancelado', 'Concluído']) assert.equal(sit({ terceirizados: [t(st)] }).situacao, SITUACAO.CONCLUIDO_DO_PAR, st);
+  assert.equal(sit({ terceirizados: [t('em andamento')] }).situacao, SITUACAO.CONCLUIDO_COM_SALDO);
+});
