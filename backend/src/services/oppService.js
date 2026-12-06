@@ -302,15 +302,16 @@ async function syncReceitasDespesas(db) {
   _syncEmAndamento = true;
   try {
   const agora = new Date();
-  const inicio = new Date(agora);
-  inicio.setMonth(inicio.getMonth() - 12);
-  const fmt = (d) => d.toISOString().split('T')[0];
+  // Despesas vão também até N meses à frente (padrão 12; OPP_SYNC_MESES_A_FRENTE, 0 a 36): conta a pagar a vencer ficava fora da cópia.
+  // Receitas seguem até hoje. Decisão do Beto, 06/12/2026.
+  const { mesesAFrente, janelaDeSync } = require('../utils/janelaOpp');
+  const janela = janelaDeSync(agora, mesesAFrente(process.env.OPP_SYNC_MESES_A_FRENTE));
 
-  console.log('[OPP Sync] Iniciando sync de receitas/despesas do OPP...');
+  console.log(`[OPP Sync] Iniciando sync de receitas/despesas do OPP (receitas ${janela.inicio} a ${janela.fimReceitas}; despesas ${janela.inicio} a ${janela.fimDespesas})...`);
 
   const [receitas, despesas] = await Promise.allSettled([
-    listarReceitas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }),
-    listarDespesas({ data_inicio: fmt(inicio), data_fim: fmt(agora) }),
+    listarReceitas({ data_inicio: janela.inicio, data_fim: janela.fimReceitas }),
+    listarDespesas({ data_inicio: janela.inicio, data_fim: janela.fimDespesas }),
   ]);
 
   const rows = [];

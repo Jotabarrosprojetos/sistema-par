@@ -2,6 +2,7 @@ const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { COMISSAO_FIXA_PERC } = require('../utils/regrasAprovacao');
 const { lancamentosDoProjeto } = require('../utils/centroCusto');
+const { contaAPagarAVencer } = require('../utils/janelaOpp');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
@@ -122,7 +123,10 @@ router.get('/:idProjeto', async (req, res, next) => {
     // 3. Financeiro OPP filtrado pelo centro de custo
     const ccLower = centroCusto.toLowerCase().trim();
     // Pelo ID do centro de custo do plano quando a cópia do OPP já o tem; senão pelo nome (regra de 30/11, sem lançamento vazio).
-    const { linhas: lancamentos } = lancamentosDoProjeto(financeiro, { idCentroCusto: plano?.ID_Centro_Custo_OPP, nomeCentroCusto: centroCusto });
+    const { linhas: todasLinhas } = lancamentosDoProjeto(financeiro, { idCentroCusto: plano?.ID_Centro_Custo_OPP, nomeCentroCusto: centroCusto });
+    // Conta a pagar em aberto com vencimento depois de hoje é compromisso, não custo realizado: a cópia do OPP passou a trazê-la (06/12/2026) e o executado não muda.
+    const hojeIso = new Date().toISOString().split('T')[0];
+    const lancamentos = todasLinhas.filter((l) => !contaAPagarAVencer(l, hojeIso));
 
     // 4. Agrupa por categoria
     const gruposExec = {};
