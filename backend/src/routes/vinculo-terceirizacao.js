@@ -54,7 +54,7 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
       idTerceirizado: s.idTerceirizado, servico: c.Servico || c.Descricao_Servico || '', fornecedor: c.Fornecedor || '', status: c.Status || '',
       oc: c.OC || '', valorContratado: c.Valor_Contratado || '', tarefaComercial: c.ID_Tarefa_ClickUp || '',
       // Solicitação criada a partir da linha de corte: deveria ter nascido vinculada; se está aqui, precisa de uma pessoa.
-      nova: V.ehSolicitacaoNova(c, process.env.VINCULO_TERC_CORTE || undefined),
+      nova: V.ehSolicitacaoNova(c, V.linhaDeCorte(process.env.VINCULO_TERC_CORTE)),
       sugestao: s.chave ? { chave: s.chave, nome: nomeDoItem(s.chave), confianca: s.confianca } : null, motivo: s.motivo,
     };
   });

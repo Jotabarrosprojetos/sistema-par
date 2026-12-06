@@ -47,8 +47,20 @@ test('não vincula: item já ocupado, contrato já vinculado, dois contratos par
     assert.deepStrictEqual(r.vincular, []);
     assert.ok(r.pendentes.some((p) => p.idTerceirizado === 'n1' && /mesmo item/.test(p.motivo)));
   }
-  // vínculo desfeito não ocupa
+  // vínculo desfeito de OUTRO contrato não ocupa o item
   assert.strictEqual(V.planejarAutomaticos({ contratos: [c('n1', 'F1')], itens, vinculos: [{ ...ocupado[0], Situacao: 'desfeito' }] }).vincular.length, 1);
+  // mas se o vínculo desfeito era DESTE contrato, o Par não refaz sozinho (senão voltaria a cada sincronização)
+  const desfeitoDele = V.planejarAutomaticos({ contratos: [c('n1', 'F1')], itens, vinculos: [{ ID: 'd', ID_Terceirizado: 'n1', Item_Chave: 't:F1', Situacao: 'desfeito' }] });
+  assert.deepStrictEqual(desfeitoDele.vincular, []);
+  assert.match(desfeitoDele.pendentes[0].motivo, /desfeito/);
+  // ligado a dois itens com um deles já ocupado: não é prova única, não vincula ao que sobrou
+  const doisComUmOcupado = V.planejarAutomaticos({ contratos: [c('n1', 'F1,F2')], itens, vinculos: ocupado });
+  assert.deepStrictEqual(doisComUmOcupado.vincular, []);
+  assert.match(doisComUmOcupado.pendentes[0].motivo, /mais de um item/);
+  // linha de corte mal escrita cai na padrão (não marca tudo como novo)
+  assert.strictEqual(V.linhaDeCorte('06/12/2026'), '2026-12-06');
+  assert.strictEqual(V.ehSolicitacaoNova({ Tarefa_Criada_Em: VELHO }, 'xx'), false);
+  assert.strictEqual(V.ehSolicitacaoNova({ Tarefa_Criada_Em: VELHO }, '2026-11-01'), true);
 });
 
 test('não vincula: sem plano aprovado e com a trava do plano antigo', () => {

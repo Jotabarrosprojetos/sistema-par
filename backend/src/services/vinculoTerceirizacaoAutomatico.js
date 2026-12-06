@@ -20,7 +20,7 @@ const modo = () => {
   if (m === 'true' && process.env.VINCULO_TERCEIRIZACAO === 'true') return 'gravar';
   return 'desligado';
 };
-const corte = () => (/^\d{4}-\d{2}-\d{2}$/.test(String(process.env.VINCULO_TERC_CORTE || '')) ? process.env.VINCULO_TERC_CORTE : V.LINHA_DE_CORTE_PADRAO);
+const corte = () => V.linhaDeCorte(process.env.VINCULO_TERC_CORTE);
 
 async function vincularAutomaticamente(db, { agora = new Date() } = {}) {
   const m = modo();

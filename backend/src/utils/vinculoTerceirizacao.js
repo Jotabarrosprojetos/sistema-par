@@ -182,12 +182,15 @@ function criadaEm(contrato) {
   if (!bruto || Number.isNaN(d.getTime())) return '';
   return new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
-const ehSolicitacaoNova = (contrato, corte = LINHA_DE_CORTE_PADRAO) => { const d = criadaEm(contrato); return !!d && d >= corte; };
+/** Linha de corte em uso: a da variável de ambiente só vale se estiver no formato AAAA-MM-DD; senão, a padrão. */
+const linhaDeCorte = (valor) => (/^\d{4}-\d{2}-\d{2}$/.test(String(valor || '')) ? String(valor) : LINHA_DE_CORTE_PADRAO);
+const ehSolicitacaoNova = (contrato, corte = LINHA_DE_CORTE_PADRAO) => { const d = criadaEm(contrato); return !!d && d >= linhaDeCorte(corte); };
 
 /**
  * Vínculo automático de UM projeto (Beto, 06/12/2026: a solicitação nova já nasce vinculada; o Par só lê o ClickUp).
  * Só vincula sozinho quando não há o que decidir: contrato criado a partir da linha de corte, ainda sem vínculo, com EXATAMENTE UMA tarefa
- * física ligada que é a de um item do plano aprovado, item livre, e nenhum outro contrato sem vínculo apontando para o mesmo item.
+ * física ligada que é a de um item do plano aprovado (contando itens livres e ocupados), item livre, nenhum outro contrato sem vínculo
+ * apontando para o mesmo item, e contrato que NUNCA teve vínculo: se alguém desfez um vínculo dele, o Par não refaz sozinho.
  * `contratos` = contratos do projeto (não cancelados); `itens` = itensDoPlanoComChave; `vinculos` = vínculos do projeto já com a chave atual.
  * Devolve { vincular: [{ contrato, item }], pendentes: [{ idTerceirizado, motivo }] }. Não grava nada.
  */
@@ -195,6 +198,7 @@ function planejarAutomaticos({ contratos, itens, vinculos, temPlanoAprovado = tr
   const novos = (contratos || []).filter((c) => ehSolicitacaoNova(c, corte));
   const jaVinculados = new Set(ativos(vinculos).map((v) => String(v.ID_Terceirizado)));
   const semVinculo = novos.filter((c) => !jaVinculados.has(String(c.ID)));
+  const jaTeveVinculo = new Set((vinculos || []).map((v) => String(v.ID_Terceirizado)));
   const pendentes = []; const vincular = [];
   if (!semVinculo.length) return { vincular, pendentes };
   const pendente = (c, motivo) => pendentes.push({ idTerceirizado: String(c.ID), motivo });
@@ -205,6 +209,9 @@ function planejarAutomaticos({ contratos, itens, vinculos, temPlanoAprovado = tr
   const porChave = new Map();
   for (const s of sugestoes) if (s.confianca === 'alta') porChave.set(s.chave, (porChave.get(s.chave) || 0) + 1);
   for (const c of semVinculo) {
+    if (jaTeveVinculo.has(String(c.ID))) { pendente(c, 'Este contrato já teve um vínculo desfeito; o Par não refaz sozinho.'); continue; }
+    const ligadas = ligadasDoContrato(c);
+    if ((itens || []).filter((i) => i.idTarefaFisica && ligadas.includes(i.idTarefaFisica)).length > 1) { pendente(c, 'A tarefa comercial está ligada a mais de um item do plano; escolha o item.'); continue; }
     const s = sugestoes.find((x) => x.idTerceirizado === String(c.ID));
     if (!s || s.confianca !== 'alta') { pendente(c, (s && s.motivo) || 'Sem tarefa física ligada que prove o item.'); continue; }
     if (porChave.get(s.chave) > 1) { pendente(c, 'Mais de um contrato aponta para o mesmo item do plano (possível solicitação repetida).'); continue; }
@@ -217,7 +224,7 @@ function planejarAutomaticos({ contratos, itens, vinculos, temPlanoAprovado = tr
 }
 
 module.exports = {
-  LINHA_DE_CORTE_PADRAO, criadaEm, ehSolicitacaoNova, planejarAutomaticos,
+  LINHA_DE_CORTE_PADRAO, linhaDeCorte, criadaEm, ehSolicitacaoNova, planejarAutomaticos,
   SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
   itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual, pendenciasDoPlanoAntigo,
 };
