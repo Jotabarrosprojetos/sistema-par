@@ -83,7 +83,7 @@ export default function VincularTerceirizacao() {
     for (const p of projetos) {
       const base = { projeto: p.nome, setor: p.setor, cliente: p.cliente }
       for (const c of p.semItem) l.push({ ...base, situacao: "Contratado sem item do plano", servico: c.servico, fornecedor: c.fornecedor, oc: c.oc, valor: c.valorContratado, item: c.sugestao ? `Sugestão: ${c.sugestao.nome}` : "", nota: c.motivo })
-      for (const v of p.vinculados) l.push({ ...base, situacao: "Vinculado", servico: "", fornecedor: "", oc: "", valor: "", item: v.item, nota: [AVISO[v.situacaoItem], v.excecao && `Exceção: ${v.justificativa}`, `Confirmado por ${v.confirmadoPor} em ${String(v.confirmadoEm || "").slice(0, 10)}`].filter(Boolean).join(". ") })
+      for (const v of p.vinculados) l.push({ ...base, situacao: "Vinculado", servico: v.servico, fornecedor: v.fornecedor, oc: v.oc, valor: v.valorContratado, item: v.item, nota: [AVISO[v.situacaoItem], v.excecao && `Exceção: ${v.justificativa}`, `Confirmado por ${v.confirmadoPor} em ${String(v.confirmadoEm || "").slice(0, 10)}`].filter(Boolean).join(". ") })
       for (const i of p.itensSemContrato) l.push({ ...base, situacao: "Item ainda sem contrato", servico: "", fornecedor: "", oc: "", valor: "", item: i.nome, nota: i.nota })
     }
     const q = busca.trim().toLowerCase()
@@ -149,6 +149,8 @@ export default function VincularTerceirizacao() {
                 <div style={{ fontSize: 12, color: sub, marginBottom: 12 }}>{[p.setor, p.cliente].filter(Boolean).join(" · ")}</div>
                 {p.planoEmReplanejamento && <div style={{ fontSize: 12, color: "#D97706", marginBottom: 8 }}>O plano deste projeto está em replanejamento. Os vínculos continuam guardados; a conferência com os itens volta quando o plano for aprovado.</div>}
 
+                {p.travaPlanoAntigo && <div style={{ fontSize: 12, color: "#DC2626", marginBottom: 8 }}>Há vínculo de plano antigo cujo item mudou de nome ou de posição (em vermelho abaixo). Enquanto ele não for desfeito, este projeto não aceita vínculo novo.</div>}
+
                 {p.semItem.length > 0 && (
                   <>
                     <h3 style={{ fontSize: 13, margin: "0 0 6px" }}>Contratados sem item do plano</h3>
@@ -182,6 +184,7 @@ export default function VincularTerceirizacao() {
                         <div style={{ flex: 1 }}>
                           <b>{v.item || "(item)"}</b>
                           <span style={{ color: sub }}> · confirmado por {v.confirmadoPor} em {String(v.confirmadoEm || "").slice(0, 10)}</span>
+                          <div style={{ fontSize: 12, color: sub }}>Contrato: {[v.servico || "(sem nome)", v.fornecedor, v.oc && `OC ${v.oc}`, brl(v.valorContratado), v.statusContrato === "Cancelado" && "CANCELADO"].filter(Boolean).join(" · ")}</div>
                           {v.situacaoItem === "item-removido" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item saiu do plano aprovado. Confira e desfaça se for o caso.</div>}
                           {v.situacaoItem === "item-mudou" && <div style={{ fontSize: 12, color: "#DC2626" }}>O item desta posição do plano mudou depois da confirmação. Confira.</div>}
                           {v.excecao && <div style={{ fontSize: 12, color: "#D97706" }}>Exceção da Diretoria: {v.justificativa}</div>}

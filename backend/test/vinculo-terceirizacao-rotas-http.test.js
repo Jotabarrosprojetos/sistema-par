@@ -186,3 +186,50 @@ test('confirmar, desfazer e confirmar de novo o mesmo par funciona', async () =>
   assert.strictEqual(de_novo.status, 200);
   assert.strictEqual(vinculos.filter((x) => x.ID_Terceirizado === 'cI1' && x.Situacao === 'ativo').length, 1);
 });
+
+// Plano antigo (item sem tarefa física): a rota precisa trazer o vínculo para a chave atual e travar quando o item mudou.
+test('plano antigo na rota: item que ganha tarefa física segue ocupado (chave atual) e a linha "Vinculado" mostra o contrato', async () => {
+  projetos.push({ ID_Projeto: 'pZ', Nome: 'SAN Z', Setor: 'Saneamento' });
+  planos.push({ ID: 'plZ', ID_Projeto: 'pZ', Status: 'Aprovado', Aprovado_Em: '2026-12-01', Dados_JSON: JSON.stringify({ terceirizados: [{ servico: 'Sondagem geotécnica' }, { servico: 'Batimetria' }] }) });
+  contratos.push({ ID: 'cZ1', ID_Projeto: 'pZ', Servico: 'Sondagem', Fornecedor: 'Forn Z1', Status: 'Confirmado', OC: '321', Valor_Contratado: '1500,00', ID_Tarefa_ClickUp: 'CZ1' });
+  contratos.push({ ID: 'cZ2', ID_Projeto: 'pZ', Servico: 'Segundo', Fornecedor: 'Forn Z2', Status: 'Solicitado', ID_Tarefa_ClickUp: 'CZ2' });
+  const ok = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cZ1', chave: 'plZ#0' });
+  assert.strictEqual(ok.status, 200);
+  // o replanejamento dá tarefa física ao mesmo item, na mesma posição e com o mesmo nome
+  planos.find((p) => p.ID === 'plZ').Dados_JSON = JSON.stringify({ terceirizados: [{ servico: 'Sondagem geotécnica', idTarefa: 'F70' }, { servico: 'Batimetria' }] });
+  const z = (await chamar('diretoria', 'GET', R + '?projeto=pZ')).corpo.projetos[0];
+  assert.strictEqual(z.vinculados[0].chave, 't:F70');
+  assert.strictEqual(z.vinculados[0].situacaoItem, 'ok');
+  assert.strictEqual(z.travaPlanoAntigo, false);
+  assert.deepStrictEqual([z.vinculados[0].servico, z.vinculados[0].fornecedor, z.vinculados[0].oc, z.vinculados[0].valorContratado], ['Sondagem', 'Forn Z1', '321', '1500,00']);
+  assert.ok(!z.itensSemContrato.some((i) => i.chave === 't:F70'));
+  // segundo contrato no mesmo item, agora pela chave nova: barrado na rota
+  const dois = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cZ2', chave: 't:F70' });
+  assert.strictEqual(dois.status, 409);
+  assert.strictEqual(dois.corpo.codigo, 'UM_PARA_UM');
+});
+
+test('plano antigo na rota: item renomeado ou reordenado trava vínculo novo no projeto até desfazer o antigo', async () => {
+  const pl = planos.find((p) => p.ID === 'plZ');
+  // renomeado ao ganhar tarefa física: pela chave nova o item pareceria livre
+  pl.Dados_JSON = JSON.stringify({ terceirizados: [{ servico: 'Sondagem SPT e rotativa', idTarefa: 'F70' }, { servico: 'Batimetria' }] });
+  let z = (await chamar('diretoria', 'GET', R + '?projeto=pZ')).corpo.projetos[0];
+  assert.strictEqual(z.vinculados[0].situacaoItem, 'item-mudou');
+  assert.strictEqual(z.travaPlanoAntigo, true);
+  for (const chave of ['t:F70', 'plZ#1']) {
+    for (const quem of ['comercial', 'diretoria']) {
+      const r = await chamar(quem, 'POST', R + '/confirmar', { idTerceirizado: 'cZ2', chave, excecao: { justificativa: 'tentativa com justificativa longa' } });
+      assert.strictEqual(r.status, 409);
+      assert.strictEqual(r.corpo.codigo, 'PLANO_ANTIGO_MUDOU');
+    }
+  }
+  // reordenado sem tarefa física: mesma trava
+  pl.Dados_JSON = JSON.stringify({ terceirizados: [{ servico: 'Batimetria' }, { servico: 'Sondagem geotécnica' }] });
+  assert.strictEqual((await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cZ2', chave: 'plZ#1' })).corpo.codigo, 'PLANO_ANTIGO_MUDOU');
+  // desfeito o vínculo antigo, o projeto volta a aceitar
+  const v = vinculos.find((x) => x.ID_Terceirizado === 'cZ1' && x.Situacao === 'ativo');
+  assert.strictEqual((await chamar('comercial', 'POST', R + '/desfazer', { idVinculo: v.ID, motivo: 'item reordenado no plano' })).status, 200);
+  z = (await chamar('diretoria', 'GET', R + '?projeto=pZ')).corpo.projetos[0];
+  assert.strictEqual(z.travaPlanoAntigo, false);
+  assert.strictEqual((await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cZ2', chave: 'plZ#1' })).status, 200);
+});

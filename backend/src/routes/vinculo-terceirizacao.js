@@ -56,11 +56,16 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
       sugestao: s.chave ? { chave: s.chave, nome: nomeDoItem(s.chave), confianca: s.confianca } : null, motivo: s.motivo,
     };
   });
-  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave) || v.Item_Nome || '', confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens, temPlano), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
+  // O contrato de cada vínculo (inclusive cancelado depois), para a linha "Vinculado" mostrar o que está ligado ao item.
+  const contratoDe = (id) => contratos.find((c) => String(c.ID) === String(id)) || {};
+  const dadosDoContrato = (c) => ({ servico: c.Servico || c.Descricao_Servico || '', fornecedor: c.Fornecedor || '', statusContrato: c.Status || '', oc: c.OC || '', valorContratado: c.Valor_Contratado || '', tarefaComercial: c.ID_Tarefa_ClickUp || '' });
+  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, ...dadosDoContrato(contratoDe(v.ID_Terceirizado)), chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave) || v.Item_Nome || '', confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens, temPlano), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
   const itensSemContrato = itens.filter((i) => !porItem.has(i.chave)).map((i) => ({ chave: i.chave, nome: i.nome, planoAntigo: !i.idTarefaFisica, nota: i.idTarefaFisica ? 'Ainda não solicitado.' : 'Plano antigo: sem tarefa física, não prova vínculo.' }));
   return {
     idProjeto: projeto.ID_Projeto, nome: projeto.Nome || projeto.Nome_Projeto || '', setor: projeto.Setor || '', cliente: projeto.Cliente || '',
     planoEmReplanejamento: !temPlano && vinculados.length > 0,
+    // Plano antigo com vínculo cujo item mudou ou sumiu da posição: vínculo novo no projeto fica travado até resolver.
+    travaPlanoAntigo: temPlano && V.pendenciasDoPlanoAntigo(meusVinculos, itens).length > 0,
     itens: itens.map((i) => ({ chave: i.chave, nome: i.nome })), semItem, vinculados, itensSemContrato,
   };
 }
@@ -106,6 +111,10 @@ router.post('/confirmar', authorize(PERFIS_CONFIRMA), async (req, res, next) => 
     const item = itens.find((i) => i.chave === String(chave));
     if (!item) return res.status(404).json({ error: 'Item do plano aprovado não encontrado (o plano pode ter mudado; recarregue a página).' });
     const vinculos = V.comChaveAtual((await db.readSheet('Vinculo_Terceirizacao')).filter((v) => v.ID_Projeto === contrato.ID_Projeto), itens);
+    // Trava do plano antigo: vale para qualquer item do projeto, porque o item renomeado ou reordenado pode ter ganhado tarefa física.
+    if (V.pendenciasDoPlanoAntigo(vinculos, itens).length) {
+      return res.status(409).json({ error: 'Este projeto tem vínculo de plano antigo cujo item mudou de nome ou de posição. Desfaça esse vínculo (e refaça, se for o caso) antes de ligar outro contrato neste projeto.', codigo: 'PLANO_ANTIGO_MUDOU' });
+    }
     const ehDiretoria = perfilCadastroDe(req.user) === 'Diretoria';
     const r = V.avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria });
     if (!r.ok) return res.status(r.codigo === 'OUTRO_PROJETO' || r.codigo === 'DADOS_INCOMPLETOS' ? 400 : 409).json({ error: r.erro, codigo: r.codigo, exigeExcecao: !!r.exigeExcecao });

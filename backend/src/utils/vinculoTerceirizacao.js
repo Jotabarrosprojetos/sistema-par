@@ -60,6 +60,17 @@ function situacaoDoVinculo(vinculo, itens, temPlanoAprovado = true) {
   return 'ok';
 }
 
+/**
+ * Trava do plano antigo. Vínculos ativos feitos por posição (`plano#i`, item sem tarefa física) cujo item mudou ou sumiu daquela posição:
+ * o item pode ter sido renomeado ou reordenado no replanejamento, e aí apareceria "livre" para um segundo contrato. Enquanto houver um
+ * desses no projeto, a rota recusa qualquer vínculo novo no projeto (o item renomeado pode ter ganhado tarefa física), até alguém desfazer
+ * (e refazer, se for o caso) o vínculo antigo.
+ * `vinculos` já com a chave atual (comChaveAtual). Não desfaz nada sozinha.
+ */
+function pendenciasDoPlanoAntigo(vinculos, itens) {
+  return ativos(vinculos).filter((v) => !String(v.Item_Chave || '').startsWith('t:') && situacaoDoVinculo(v, itens, true) !== 'ok');
+}
+
 /** Lê o campo `IDs_Tarefas_Ligadas` (texto "a,b,c") de um contrato. */
 const ligadasDoContrato = (contrato) => String((contrato && contrato.IDs_Tarefas_Ligadas) || '').split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -164,5 +175,5 @@ function avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria }) 
 
 module.exports = {
   SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
-  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual,
+  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual, pendenciasDoPlanoAntigo,
 };

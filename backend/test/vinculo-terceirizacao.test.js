@@ -123,3 +123,16 @@ test('posição que mudou de serviço não herda a chave nova; sem plano aprovad
   assert.strictEqual(V.situacaoDoVinculo(v, depois), 'item-mudou');
   assert.strictEqual(V.situacaoDoVinculo(v, [], false), 'plano-em-replanejamento');
 });
+
+test('pendenciasDoPlanoAntigo: só vínculo ativo por posição cujo item mudou ou sumiu; vínculo por tarefa física não trava', () => {
+  const itens = V.itensDoPlanoComChave(plano, [{ servico: 'Batimetria' }, { servico: 'Topografia', idTarefa: 'F8' }]);
+  const base = [
+    { ID: 'a', Item_Chave: 'pl1#0', Item_Nome: 'Batimetria', Situacao: 'ativo' },          // ok
+    { ID: 'b', Item_Chave: 't:F999', Item_Nome: 'Saiu do plano', Situacao: 'ativo' },      // item-removido, mas por tarefa física: não trava
+    { ID: 'c', Item_Chave: 'pl1#0', Item_Nome: 'Sondagem', Situacao: 'desfeito' },         // desfeito
+  ];
+  assert.deepStrictEqual(V.pendenciasDoPlanoAntigo(base, itens), []);
+  const mudou = { ID: 'd', Item_Chave: 'pl1#0', Item_Nome: 'Sondagem', Situacao: 'ativo' };
+  const sumiu = { ID: 'e', Item_Chave: 'pl1#7', Item_Nome: 'Batimetria', Situacao: 'ativo' };
+  assert.deepStrictEqual(V.pendenciasDoPlanoAntigo([...base, mudou, sumiu], itens).map((v) => v.ID), ['d', 'e']);
+});
