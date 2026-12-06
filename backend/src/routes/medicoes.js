@@ -51,6 +51,24 @@ router.get('/', authMiddleware, authorize('PO','Comercial','Financeiro','Coorden
 });
 
 
+// GET /api/medicoes/recebido-opp — recebido do OPP por título, por projeto (o OPP é a fonte do recebido, decisão de 05/12/2026).
+// Só leitura. PO só vê o setor dele. Se o OPP não responder, devolve 503 (não mostra zero como se nada tivesse sido pago).
+router.get('/recebido-opp', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {
+  try {
+    const { recebidoOPPPorProjeto } = require('../services/medicoesService');
+    let projetos;
+    try { projetos = await recebidoOPPPorProjeto(db); }
+    catch (e) { console.error('[Medicoes] recebido-opp: OPP indisponível:', e.message); return res.status(503).json({ error: 'Não foi possível ler o Contas a Receber do OPP agora. Tente de novo em instantes.' }); }
+    const visiveis = filtrarPorSetor(req.user, projetos, (p) => p.setor);
+    res.json({
+      projetos: visiveis,
+      total: ['totalPago', 'totalAberto', 'totalVencido'].reduce((t, k) => ({ ...t, [k]: Math.round(visiveis.reduce((n, p) => n + p[k], 0) * 100) / 100 }), {}),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/medicoes/projeto/:id/fisico-financeiro — as medições do financeiro batem com as tarefas de Medição do planejamento físico (ClickUp)?
 // Só lê e avisa (regra do Beto, 02/12/2026): nada é gravado e nada trava. PO só vê projeto do seu setor.
 router.get('/projeto/:id/fisico-financeiro', authMiddleware, authorize('PO','Comercial','Financeiro','Coordenador','Diretoria','Leitura-Financeiro'), async (req, res, next) => {

@@ -1,4 +1,5 @@
 const { parseDinheiro } = require('../utils/dinheiro');
+const { valorPagoDe, titulosPorCentroCusto, pagosEmOrdem, tituloQueCobre, resumoDosTitulos } = require('../utils/recebidoOPP');
 ﻿// Motor de cálculo das Medições & Faturamento, reaproveitado por mais de uma
 // tela (originalmente só vivia dentro da rota GET /api/medicoes, em
 // medicoes.js). Extraído pra cá pra poder ser usado também pelo
@@ -18,29 +19,34 @@ const { parseDinheiro } = require('../utils/dinheiro');
 // casamento afeta as duas telas igual, o que é o comportamento certo (evita
 // as duas telas mostrarem números diferentes pro mesmo projeto).
 
+// Busca receitas do OPP via API (todos os registros, sem limite de 12 meses)
+async function fetchReceitasDoOPP({ propagarErro = false } = {}) {
+  try {
+    const { oppRequest } = require('./oppService');
+    let offset = 0, todos = [];
+    while (true) {
+      const r = await oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
+      const lista = Array.isArray(r) ? r : (r?.data || []);
+      if (lista.length === 0) break;
+      todos.push(...lista);
+      if (lista.length < 250) break;
+      offset += 250;
+      if (offset > 10000) break;
+    }
+    return todos;
+  } catch (e) {
+    if (propagarErro) throw e;
+    return [];
+  }
+}
+
 async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
   const { projeto, status } = filtros;
   let rows = await db.readSheet('Medicoes');
   if (projeto) rows = rows.filter((r) => r.ID_Projeto === projeto);
   if (status) rows = rows.filter((r) => r.Status_Financeiro === status);
 
-  // Busca receitas do OPP via API (todos os registros, sem limite de 12 meses)
-  async function fetchReceitasOPP() {
-    try {
-      const { oppRequest } = require('./oppService');
-      let offset = 0, todos = [];
-      while (true) {
-        const r = await oppRequest('GET', `/contas-receber?limit=250&offset=${offset}&lixeira=Nao`);
-        const lista = Array.isArray(r) ? r : (r?.data || []);
-        if (lista.length === 0) break;
-        todos.push(...lista);
-        if (lista.length < 250) break;
-        offset += 250;
-        if (offset > 10000) break;
-      }
-      return todos;
-    } catch { return []; }
-  }
+  const fetchReceitasOPP = fetchReceitasDoOPP;
 
   // Carrega projetos, planejamentos e receitas OPP em paralelo
   const [projects, planejamentos, receitasOPP, ordensServicoOPP] = await Promise.all([
@@ -106,7 +112,8 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
       continue;
     }
 
-    const v = parseFloat(r.valor_rec || 0);
+    // Valor que entrou de verdade (valor_pago), não o de face do título: pagamento parcial não pode inflar o recebido (mudança B, 05/12/2026).
+    const v = valorPagoDe(r);
 
     const ccIdNum = String(r.id_centro_custos || '');
     if (ccIdNum && ccIdNum !== '0') {
@@ -126,11 +133,16 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
   // projetos que ainda não têm esse vínculo confirmado.
   const totalRecebidoPorProjeto = {};
   const nfPorProjeto = {};
+  const ccDoProjeto = {}; // projetos com centro de custo confirmado: o recebido vem dos títulos desse centro
+  const titulosCC = titulosPorCentroCusto(receitasOPP);
+  // Título do OPP em que o recebido acumulado do projeto passa a cobrir a etapa (do mais antigo ao mais novo).
+  const tituloDaEtapa = (idProjeto, acumulado) => (ccDoProjeto[idProjeto] ? tituloQueCobre(pagosEmOrdem(titulosCC[ccDoProjeto[idProjeto]]), acumulado) : null);
   for (const plan of planejamentos) {
     if (!plan.ID_Projeto) continue;
 
     if (plan.ID_Centro_Custo_OPP) {
       const ccIdNum = String(plan.ID_Centro_Custo_OPP);
+      ccDoProjeto[plan.ID_Projeto] = ccIdNum;
       totalRecebidoPorProjeto[plan.ID_Projeto] = recebidoPorCCId[ccIdNum] || 0;
       if (nfPorCCId[ccIdNum]) nfPorProjeto[plan.ID_Projeto] = nfPorCCId[ccIdNum];
       continue;
@@ -408,7 +420,11 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
     const osReal = nrOsResolvido ? osPorNumero[String(nrOsResolvido)] : null;
     const nfDoOSReal = osReal ? ((String(osReal.Referencia || '').match(reNF) || [])[1] || '') : '';
 
-    const nrNF = m.Nr_NF || nfDoOSReal || (cobertoPeloOPP ? (nfPorProjeto[m.ID_Projeto] || '') : '');
+    // NF/conta/data de cada etapa vêm do título que a cobriu, não mais do primeiro título do projeto copiado para todas as etapas (mudança B).
+    const titulo = cobertoPeloOPP ? tituloDaEtapa(m.ID_Projeto, acumulado) : null;
+    const semNFPropria = !m.Nr_NF && !nfDoOSReal;
+    const nfDoProjetoSemCC = cobertoPeloOPP && !ccDoProjeto[m.ID_Projeto] ? (nfPorProjeto[m.ID_Projeto] || '') : '';
+    const nrNF = m.Nr_NF || nfDoOSReal || (titulo ? titulo.doc : nfDoProjetoSemCC);
 
     return {
       ...m,
@@ -423,9 +439,9 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
       // reserva.
       Data_Vencimento: m.Data_Vencimento || vencimentoDoNF(nrNF),
       // Só com a NF da própria medição: a NF aproximada do projeto (nfPorProjeto) pode ser de outra parcela e traria a data da baixa errada.
-      Data_Recebimento: dataRecebimentoDoNF(m.Nr_NF || nfDoOSReal || '') || m.Data_Recebimento || '',
+      Data_Recebimento: dataRecebimentoDoNF(m.Nr_NF || nfDoOSReal || '') || m.Data_Recebimento || ((semNFPropria && titulo) ? titulo.pagamento : ''),
       // ID interno da Conta a Receber — pro link direto dela no OPP.
-      ID_Conta_Receber_OPP: idContaReceberDoNF(nrNF),
+      ID_Conta_Receber_OPP: (semNFPropria && titulo && titulo.idConta) ? titulo.idConta : idContaReceberDoNF(nrNF),
       // Só preenche o motivo quando realmente não achou nenhuma data (se já
       // tem Data_Vencimento gravada manualmente, não tem motivo nenhum).
       NF_Sem_Vencimento_Motivo: (m.Data_Vencimento || vencimentoDoNF(nrNF)) ? '' : motivoSemVencimentoDoNF(nrNF),
@@ -489,7 +505,10 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
       const cobertoPeloOPP = totalRecebido > 0 && acumulado <= totalRecebido + 0.5;
       const isAtrasada = dataPrevisao && new Date(dataPrevisao + 'T00:00:00') < hojeZero;
       const statusFin = cobertoPeloOPP ? 'Recebido' : (isAtrasada ? 'Atrasado' : 'Pendente');
-      const nfDaEtapa = nfDoOSRealPlano || (cobertoPeloOPP ? (nfPorProjeto[plan.ID_Projeto] || '') : '');
+      const titulo = cobertoPeloOPP ? tituloDaEtapa(plan.ID_Projeto, acumulado) : null;
+      const nfDoProjetoSemCC = cobertoPeloOPP && !ccDoProjeto[plan.ID_Projeto] ? (nfPorProjeto[plan.ID_Projeto] || '') : '';
+      const nfDaEtapa = nfDoOSRealPlano || (titulo ? titulo.doc : nfDoProjetoSemCC);
+      const tituloPropria = !nfDoOSRealPlano && titulo;
       doPlanejamento.push({
         ID_Medicao: `plan_${plan.ID_Projeto}_${idx}`,
         ID_Projeto: plan.ID_Projeto,
@@ -504,8 +523,8 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
         valorRecebidoOPP: cobertoPeloOPP ? valorMed : 0,
         Nr_NF: nfDaEtapa,
         Data_Vencimento: vencimentoDoNF(nfDaEtapa),
-        Data_Recebimento: dataRecebimentoDoNF(nfDaEtapa),
-        ID_Conta_Receber_OPP: idContaReceberDoNF(nfDaEtapa),
+        Data_Recebimento: tituloPropria ? (titulo.pagamento || dataRecebimentoDoNF(nfDaEtapa)) : dataRecebimentoDoNF(nfDaEtapa),
+        ID_Conta_Receber_OPP: (tituloPropria && titulo.idConta) ? titulo.idConta : idContaReceberDoNF(nfDaEtapa),
         NF_Sem_Vencimento_Motivo: motivoSemVencimentoDoNF(nfDaEtapa),
         // Mesma regra da linha "enriched" acima: nunca cola mais de uma
         // O.S. numa etapa de prévia. Com mais de uma O.S. no projeto, essa
@@ -555,4 +574,22 @@ function invalidarCache() {
   cacheResultado.clear();
 }
 
-module.exports = { calcularMedicoesComOPP, invalidarCache };
+// Recebido do OPP por título, por projeto aprovado com centro de custo confirmado (mudança B, 05/12/2026). Só leitura.
+// Erro do OPP sobe (503 na rota): aqui zero não pode passar por "nada recebido".
+let cacheRecebido = null;
+async function recebidoOPPPorProjeto(db, { hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) } = {}) { // dia de Fortaleza (UTC-3)
+  if (cacheRecebido && cacheRecebido.expiraEm > Date.now() && cacheRecebido.hoje === hoje) return cacheRecebido.dados;
+  const [receitas, planejamentos, projetos] = await Promise.all([fetchReceitasDoOPP({ propagarErro: true }), db.readSheet('Planejamentos'), db.readSheet('Projetos_Contratos')]);
+  const porCC = titulosPorCentroCusto(receitas);
+  const projMap = Object.fromEntries(projetos.map((p) => [p.ID_Projeto, p]));
+  const dados = [];
+  for (const pl of planejamentos) {
+    if (pl.Status !== 'Aprovado' || !pl.ID_Projeto || !pl.ID_Centro_Custo_OPP) continue;
+    const proj = projMap[pl.ID_Projeto] || {};
+    dados.push({ ID_Projeto: pl.ID_Projeto, nomeProjeto: proj.Nome || pl.Nome_Projeto || '', cliente: proj.Cliente || proj.Nome_Cliente || '', setor: proj.Setor || '', centroCusto: String(pl.ID_Centro_Custo_OPP), ...resumoDosTitulos(porCC[String(pl.ID_Centro_Custo_OPP)], hoje) });
+  }
+  cacheRecebido = { dados, hoje, expiraEm: Date.now() + CACHE_TTL_MS };
+  return dados;
+}
+
+module.exports = { calcularMedicoesComOPP, invalidarCache, recebidoOPPPorProjeto };
