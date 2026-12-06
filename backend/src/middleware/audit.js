@@ -8,7 +8,6 @@ const TABLE_CONFIG = {
   Medicoes:           { idField: 'ID_Medicao', nameField: 'Descricao' },
   Terceirizados:      { idField: 'ID_Terceirizado', nameField: 'Empresa' },
   Alertas:            { idField: 'ID_Alerta', nameField: 'Tipo_Alerta' },
-  Vinculo_Terceirizacao: { idField: 'ID', nameField: 'Item_Chave' },
   USER:               { idField: 'ID', nameField: 'Nome' },
 };
 

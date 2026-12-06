@@ -101,3 +101,25 @@ test('idsLigados devolve em ordem estável', () => {
   assert.deepStrictEqual(a, ['A', 'Z']);
   assert.deepStrictEqual(a, b);
 });
+
+test('plano antigo que ganha tarefa física: o vínculo por posição passa a valer pela chave nova e ocupa o item', () => {
+  const antes = V.itensDoPlanoComChave(plano, [{ servico: 'Sondagem geotécnica' }]);
+  const vinc = [{ ID_Terceirizado: 'c1', Item_Chave: antes[0].chave, Item_Nome: 'Sondagem geotécnica', Situacao: 'ativo' }];
+  const depois = V.itensDoPlanoComChave(plano, [{ servico: 'Sondagem geotécnica', idTarefa: 'F3' }]);
+  assert.strictEqual(V.chaveAtualDoVinculo(vinc[0], depois), 't:F3');
+  const atual = V.comChaveAtual(vinc, depois);
+  assert.strictEqual(V.situacaoDoVinculo(atual[0], depois), 'ok');
+  // segundo contrato no mesmo item: barrado
+  const r = V.avaliarConfirmacao({ contrato: { ID: 'c2', ID_Projeto: 'p1' }, item: depois[0], vinculos: atual, ehDiretoria: false });
+  assert.strictEqual(r.codigo, 'UM_PARA_UM');
+  // e o item não é sugerido a outro contrato
+  assert.strictEqual(V.sugerirParaProjeto([{ ID: 'c2', IDs_Tarefas_Ligadas: 'F3' }], depois, atual)[0].chave, '');
+});
+
+test('posição que mudou de serviço não herda a chave nova; sem plano aprovado, situação é plano-em-replanejamento', () => {
+  const depois = V.itensDoPlanoComChave(plano, [{ servico: 'Outro serviço qualquer', idTarefa: 'F3' }]);
+  const v = { Item_Chave: 'pl1#0', Item_Nome: 'Sondagem geotécnica', Situacao: 'ativo' };
+  assert.strictEqual(V.chaveAtualDoVinculo(v, depois), 'pl1#0');
+  assert.strictEqual(V.situacaoDoVinculo(v, depois), 'item-mudou');
+  assert.strictEqual(V.situacaoDoVinculo(v, [], false), 'plano-em-replanejamento');
+});

@@ -19,6 +19,7 @@ const planos = [
 const contratos = [
   { ID: 'cA1', ID_Projeto: 'pA', Servico: 'Levantamento - Agência', Fornecedor: 'Forn 1', Status: 'Confirmado', IDs_Tarefas_Ligadas: 'F1', ID_Tarefa_ClickUp: 'C1' },
   { ID: 'cA2', ID_Projeto: 'pA', Servico: 'Outro', Fornecedor: 'Forn 2', Status: 'Solicitado', IDs_Tarefas_Ligadas: '', ID_Tarefa_ClickUp: 'C2' },
+  { ID: 'cSemProj', ID_Projeto: '', Servico: 'Solto', Fornecedor: 'Forn 4', Setor: 'Infraestrutura', Status: 'Solicitado', ID_Tarefa_ClickUp: 'C4' },
   { ID: 'cI1', ID_Projeto: 'pI', Servico: 'Estrada', Fornecedor: 'Forn 3', Status: 'Confirmado', IDs_Tarefas_Ligadas: 'F9', ID_Tarefa_ClickUp: 'C3' },
 ];
 const vinculos = [];
@@ -35,6 +36,8 @@ function injetar(rel, exportado) {
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
 }
 injetar('src/services/googleSheetsService.js', bancoFalso);
+const auditoria = [];
+injetar('src/middleware/audit.js', { registrarAuditoria: (a) => { auditoria.push(a); }, auditMiddleware: () => (req, res, next) => next(), registrarRecusa: () => (req, res, next) => next() });
 
 const app = express();
 app.use(express.json());
@@ -140,4 +143,46 @@ test('a lista avisa quando o item do vínculo saiu do plano aprovado', async () 
   const l = await chamar('diretoria', 'GET', R + '?setor=Infraestrutura');
   planos.find((p) => p.ID === 'plI').Dados_JSON = antes;
   assert.strictEqual(l.corpo.projetos[0].vinculados[0].situacaoItem, 'item-removido');
+});
+
+test('auditoria: confirmar grava CRIACAO, desfazer grava EDICAO com antes e depois, recusa não grava nada', async () => {
+  const criacoes = auditoria.filter((a) => a.acao === 'CRIACAO');
+  const edicoes = auditoria.filter((a) => a.acao === 'EDICAO');
+  assert.ok(criacoes.length >= 3 && criacoes.every((a) => a.tabela === 'Vinculo_Terceirizacao' && a.dadosDepois.ID));
+  assert.strictEqual(edicoes.length, 1);
+  assert.strictEqual(edicoes[0].dadosAntes.Situacao, 'ativo');
+  assert.strictEqual(edicoes[0].dadosDepois.Situacao, 'desfeito');
+  const antes = auditoria.length;
+  await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cA1', chave: 't:F1' }); // 409
+  await chamar('poArq', 'POST', R + '/desfazer', { idVinculo: 'x', motivo: 'sem permissão' }); // 403
+  assert.strictEqual(auditoria.length, antes);
+});
+
+test('contrato sem projeto aparece à parte, respeitando o setor do PO; desfazer por PO ou Financeiro é 403', async () => {
+  const d = await chamar('diretoria', 'GET', R);
+  assert.deepStrictEqual(d.corpo.semProjeto.map((c) => c.idTerceirizado), ['cSemProj']);
+  assert.strictEqual(d.corpo.cartoes.semProjeto, 1);
+  assert.strictEqual((await chamar('poArq', 'GET', R)).corpo.semProjeto.length, 0);
+  assert.strictEqual((await chamar('financeiro', 'POST', R + '/desfazer', { idVinculo: vinculos[0].ID, motivo: 'tentativa' })).status, 403);
+});
+
+test('projeto sem plano aprovado (replanejamento): avisa na lista e não deixa confirmar', async () => {
+  const pl = planos.find((p) => p.ID === 'plI');
+  pl.Status = 'Em Elaboração';
+  const l = await chamar('diretoria', 'GET', R + '?setor=Infraestrutura');
+  const proj = l.corpo.projetos.find((p) => p.idProjeto === 'pI');
+  assert.strictEqual(proj.planoEmReplanejamento, true);
+  assert.strictEqual(proj.vinculados[0].situacaoItem, 'plano-em-replanejamento');
+  assert.strictEqual(proj.vinculados[0].item, 'Estrada');
+  const r = await chamar('diretoria', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F9' });
+  pl.Status = 'Aprovado';
+  assert.strictEqual(r.corpo.codigo, 'SEM_PLANO_APROVADO');
+});
+
+test('confirmar, desfazer e confirmar de novo o mesmo par funciona', async () => {
+  const v = vinculos.find((x) => x.ID_Terceirizado === 'cI1' && x.Situacao === 'ativo');
+  assert.strictEqual((await chamar('comercial', 'POST', R + '/desfazer', { idVinculo: v.ID, motivo: 'refazer o vínculo' })).status, 200);
+  const de_novo = await chamar('comercial', 'POST', R + '/confirmar', { idTerceirizado: 'cI1', chave: 't:F9' });
+  assert.strictEqual(de_novo.status, 200);
+  assert.strictEqual(vinculos.filter((x) => x.ID_Terceirizado === 'cI1' && x.Situacao === 'ativo').length, 1);
 });

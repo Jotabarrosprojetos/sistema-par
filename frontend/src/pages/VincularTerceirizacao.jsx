@@ -6,6 +6,7 @@ import { useTheme } from "../contexts/ThemeContext"
 import { useAuth } from "../contexts/AuthContext"
 import { perfilReal } from "../utils/acessoTelas"
 import { formatarMoeda, parseDinheiro } from "../utils/dinheiro"
+import ExportarPar from "../components/tabelaPar/ExportarPar"
 
 // Vínculo de terceirização (bloco 2.2, desenho aprovado em 06/12/2026): item do plano (tarefa física) x contrato do Par (tarefa comercial).
 // Confirmam: Comercial e Diretoria. Exceção ao um para um: só Diretoria, com justificativa. Nada é escrito no ClickUp nem no OPP.
@@ -75,6 +76,26 @@ export default function VincularTerceirizacao() {
     const q = busca.trim().toLowerCase()
     return (dados?.projetos || []).filter((p) => !q || p.nome.toLowerCase().includes(q) || (p.cliente || "").toLowerCase().includes(q))
   }, [dados, busca])
+  // Tudo o que está na tela (no filtro), em linhas simples, para o Excel e o PDF do padrão do Par.
+  const AVISO = { "item-removido": "Item saiu do plano", "item-mudou": "Item mudou de posição", "plano-em-replanejamento": "Plano em replanejamento" }
+  const linhasExportar = useMemo(() => {
+    const l = []
+    for (const p of projetos) {
+      const base = { projeto: p.nome, setor: p.setor, cliente: p.cliente }
+      for (const c of p.semItem) l.push({ ...base, situacao: "Contratado sem item do plano", servico: c.servico, fornecedor: c.fornecedor, oc: c.oc, valor: c.valorContratado, item: c.sugestao ? `Sugestão: ${c.sugestao.nome}` : "", nota: c.motivo })
+      for (const v of p.vinculados) l.push({ ...base, situacao: "Vinculado", servico: "", fornecedor: "", oc: "", valor: "", item: v.item, nota: [AVISO[v.situacaoItem], v.excecao && `Exceção: ${v.justificativa}`, `Confirmado por ${v.confirmadoPor} em ${String(v.confirmadoEm || "").slice(0, 10)}`].filter(Boolean).join(". ") })
+      for (const i of p.itensSemContrato) l.push({ ...base, situacao: "Item ainda sem contrato", servico: "", fornecedor: "", oc: "", valor: "", item: i.nome, nota: i.nota })
+    }
+    const q = busca.trim().toLowerCase()
+    for (const c of (dados?.semProjeto || [])) if (!q) l.push({ projeto: "(sem projeto)", setor: c.setor, cliente: "", situacao: "Contrato sem projeto", servico: c.servico, fornecedor: c.fornecedor, oc: c.oc, valor: c.valorContratado, item: "", nota: "Ligar a tarefa comercial ao projeto no ClickUp" })
+    return l
+  }, [projetos, dados, busca])
+  const colunasExportar = [
+    { chave: "projeto", titulo: "Projeto", largura: 260 }, { chave: "setor", titulo: "Setor", largura: 110 }, { chave: "cliente", titulo: "Cliente", largura: 180 },
+    { chave: "situacao", titulo: "Situação", largura: 190 }, { chave: "servico", titulo: "Serviço contratado", largura: 240 }, { chave: "fornecedor", titulo: "Fornecedor", largura: 180 },
+    { chave: "oc", titulo: "OC", largura: 80 }, { chave: "valor", titulo: "Valor contratado", largura: 130, valor: (r) => brl(r.valor) },
+    { chave: "item", titulo: "Item do plano", largura: 240 }, { chave: "nota", titulo: "Observação", largura: 300 },
+  ]
   const setores = useMemo(() => [...new Set((dados?.projetos || []).map((p) => p.setor).filter(Boolean))].sort(), [dados])
 
   return (
@@ -86,7 +107,12 @@ export default function VincularTerceirizacao() {
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Vincular terceirização</h1>
             <p style={{ margin: 0, fontSize: 13, color: sub }}>Liga cada item do plano (tarefa física) ao contrato do Par (tarefa comercial). Um item, um contrato.</p>
           </div>
-          <button className="press-feedback" onClick={carregar} disabled={loading} style={{ ...btn(card), marginLeft: "auto", color: txt, border: `1px solid ${brd}` }}><RefreshCw size={14} /> Atualizar</button>
+          <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+            {!desligado && dados && <ExportarPar titulo="Vínculo de terceirização" nomeArquivo="Vinculo_de_terceirizacao" linhas={linhasExportar} colunas={colunasExportar}
+              opcoesAgrupar={[{ rotulo: "Projeto", get: (r) => r.projeto }, { rotulo: "Setor", get: (r) => r.setor }, { rotulo: "Situação", get: (r) => r.situacao }]}
+              descricaoFiltro={[setor && `Setor: ${setor}`, busca && `Busca: ${busca}`].filter(Boolean).join(" · ")} />}
+            <button className="press-feedback" onClick={carregar} disabled={loading} style={{ ...btn(card), color: txt, border: `1px solid ${brd}` }}><RefreshCw size={14} /> Atualizar</button>
+          </div>
         </div>
 
         {desligado && (
@@ -98,7 +124,7 @@ export default function VincularTerceirizacao() {
         {!desligado && dados && (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 16 }}>
-              {[["Contratados", dados.cartoes.contratados], ["Vinculados", dados.cartoes.vinculados], ["Sem item do plano", dados.cartoes.semItem], ["Itens ainda sem contrato", dados.cartoes.itensSemContrato]].map(([t, v]) => (
+              {[["Contratados", dados.cartoes.contratados], ["Vinculados", dados.cartoes.vinculados], ["Sem item do plano", dados.cartoes.semItem], ["Itens ainda sem contrato", dados.cartoes.itensSemContrato], ["Contratos sem projeto", dados.cartoes.semProjeto ?? 0]].map(([t, v]) => (
                 <div key={t} style={{ background: card, border: `1px solid ${brd}`, borderRadius: 12, padding: "12px 16px" }}>
                   <div style={{ fontSize: 12, color: sub }}>{t}</div><div style={{ fontSize: 24, fontWeight: 700 }}>{v}</div>
                 </div>
@@ -116,11 +142,12 @@ export default function VincularTerceirizacao() {
             </div>
             {!podeConfirmar && <p style={{ fontSize: 12, color: sub }}>Você pode consultar. Quem confirma o vínculo é o Comercial e a Diretoria.</p>}
 
-            {projetos.length === 0 && <p style={{ color: sub }}>Nada a mostrar neste filtro.</p>}
+            {projetos.length === 0 && !(dados.semProjeto || []).length && <p style={{ color: sub }}>Nada a mostrar neste filtro.</p>}
             {projetos.map((p) => (
               <section key={p.idProjeto} style={{ background: card, border: `1px solid ${brd}`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
                 <h2 style={{ margin: "0 0 4px", fontSize: 16 }}>{p.nome}</h2>
                 <div style={{ fontSize: 12, color: sub, marginBottom: 12 }}>{[p.setor, p.cliente].filter(Boolean).join(" · ")}</div>
+                {p.planoEmReplanejamento && <div style={{ fontSize: 12, color: "#D97706", marginBottom: 8 }}>O plano deste projeto está em replanejamento. Os vínculos continuam guardados; a conferência com os itens volta quando o plano for aprovado.</div>}
 
                 {p.semItem.length > 0 && (
                   <>
@@ -175,6 +202,17 @@ export default function VincularTerceirizacao() {
                 )}
               </section>
             ))}
+            {!busca.trim() && (dados.semProjeto || []).length > 0 && (
+              <section style={{ background: card, border: `1px solid ${brd}`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+                <h2 style={{ margin: "0 0 4px", fontSize: 16 }}>Contratos sem projeto</h2>
+                <div style={{ fontSize: 12, color: sub, marginBottom: 8 }}>A tarefa comercial não está ligada a nenhum projeto no ClickUp. Ligue lá (tarefa ligada ou "Local da Tarefa no projeto"); depois da sincronização o contrato aparece no projeto.</div>
+                {dados.semProjeto.map((c) => (
+                  <div key={c.idTerceirizado} style={{ borderTop: `1px solid ${brd}`, padding: "6px 0", fontSize: 13 }}>
+                    <b>{c.servico || "(sem nome)"}</b> <span style={{ color: sub, fontSize: 12 }}>· {[c.setor, c.fornecedor, c.oc && `OC ${c.oc}`, brl(c.valorContratado)].filter(Boolean).join(" · ")}</span>
+                  </div>
+                ))}
+              </section>
+            )}
           </>
         )}
         {loading && !dados && !desligado && <p style={{ color: sub }}>Carregando…</p>}

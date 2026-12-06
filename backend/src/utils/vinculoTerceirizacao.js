@@ -29,13 +29,33 @@ function idsLigados(task) {
 }
 
 /**
- * Situação de cada vínculo ativo diante do plano atual: 'ok', 'item-removido' (o item saiu do plano aprovado) ou 'item-mudou'
- * (chave por posição e o nome do item naquela posição não é mais o que foi confirmado). Só avisa; nada é desfeito sozinho.
+ * Chave ATUAL do item de um vínculo. Vínculo feito por posição (`plano#i`, plano antigo) cujo item ganhou tarefa física depois
+ * passa a valer pela chave nova (`t:<id>`), desde que o nome do item daquela posição continue o mesmo. Sem isso, o mesmo item teria
+ * duas chaves e aceitaria um segundo contrato.
  */
-function situacaoDoVinculo(vinculo, itens) {
-  const item = (itens || []).find((i) => i.chave === String(vinculo.Item_Chave));
+function chaveAtualDoVinculo(vinculo, itens) {
+  const chave = String(vinculo.Item_Chave || '');
+  if (chave.startsWith('t:')) return chave;
+  const item = (itens || []).find((i) => i.chavePorPosicao === chave);
+  if (!item) return chave;
+  if (vinculo.Item_Nome && normaliza(vinculo.Item_Nome) !== normaliza(item.nome)) return chave;
+  return item.chave;
+}
+
+/** Vínculos com `Item_Chave` trazida para a chave atual do item (não grava nada; só para comparar). */
+const comChaveAtual = (vinculos, itens) => (vinculos || []).map((v) => ({ ...v, Item_Chave: chaveAtualDoVinculo(v, itens) }));
+
+/**
+ * Situação de cada vínculo ativo diante do plano atual: 'ok', 'plano-em-replanejamento' (não há plano aprovado agora: nada a comparar),
+ * 'item-removido' (o item saiu do plano aprovado) ou 'item-mudou' (chave por posição e o nome do item naquela posição não é mais o
+ * que foi confirmado). Só avisa; nada é desfeito sozinho.
+ */
+function situacaoDoVinculo(vinculo, itens, temPlanoAprovado = true) {
+  if (!temPlanoAprovado) return 'plano-em-replanejamento';
+  const chave = String(vinculo.Item_Chave || '');
+  const porPosicao = !chave.startsWith('t:');
+  const item = (itens || []).find((i) => i.chave === chave || (porPosicao && i.chavePorPosicao === chave));
   if (!item) return 'item-removido';
-  const porPosicao = !String(vinculo.Item_Chave).startsWith('t:');
   if (porPosicao && vinculo.Item_Nome && normaliza(vinculo.Item_Nome) !== normaliza(item.nome)) return 'item-mudou';
   return 'ok';
 }
@@ -54,6 +74,7 @@ function itensDoPlanoComChave(plano, itens) {
   if (!plano) return [];
   return (itens || []).map((item, i) => ({
     chave: chaveDoItem(plano.ID, i, item && item.idTarefa ? String(item.idTarefa) : ''),
+    chavePorPosicao: `${plano.ID}#${i}`,
     idPlano: plano.ID,
     idProjeto: plano.ID_Projeto,
     indice: i,
@@ -143,5 +164,5 @@ function avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria }) 
 
 module.exports = {
   SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
-  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo,
+  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual,
 };

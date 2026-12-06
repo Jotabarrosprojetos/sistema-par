@@ -11,14 +11,15 @@ const db = process.env.USE_POSTGRES === 'true'
   : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
-const { filtrarPorSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
-const { auditMiddleware } = require('../middleware/audit');
+const { filtrarPorSetor, negarSeOutroSetor, podeVerSetor } = require('../utils/setorDoPO');
+const { registrarAuditoria } = require('../middleware/audit');
 const { planoAprovadoMaisRecente, terceirizadosDoPlano } = require('../services/fisicoFinanceiroTerceirizados');
 const V = require('../utils/vinculoTerceirizacao');
 
 const router = express.Router();
 router.use(authMiddleware);
-const audit = auditMiddleware('Vinculo_Terceirizacao');
+// Auditoria feita na própria rota, só quando grava: confirmar = CRIACAO; desfazer = EDICAO com o antes e o depois (tentativa recusada não gera linha).
+const auditar = (req, acao, antes, depois) => registrarAuditoria({ tabela: 'Vinculo_Terceirizacao', acao, idRegistro: depois.ID, nomeRegistro: depois.Item_Nome || depois.Item_Chave, dadosAntes: antes, dadosDepois: depois, usuario: req.user });
 
 const ligado = () => process.env.VINCULO_TERCEIRIZACAO === 'true';
 router.use((req, res, next) => {
@@ -34,7 +35,8 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
   const plano = planoAprovadoMaisRecente(planos.filter((p) => p.ID_Projeto === projeto.ID_Projeto));
   const itens = V.itensDoPlanoComChave(plano, terceirizadosDoPlano(plano));
   const meusContratos = contratos.filter((c) => c.ID_Projeto === projeto.ID_Projeto && c.Status !== 'Cancelado');
-  const meusVinculos = vinculos.filter((v) => v.ID_Projeto === projeto.ID_Projeto);
+  // Chave do vínculo trazida para a chave atual do item (plano antigo que ganhou tarefa física depois).
+  const meusVinculos = V.comChaveAtual(vinculos.filter((v) => v.ID_Projeto === projeto.ID_Projeto), itens);
   const ativos = V.ativos(meusVinculos);
   const porContrato = new Map(); const porItem = new Map();
   for (const v of ativos) {
@@ -45,6 +47,7 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
   }
   const sugestoes = V.sugerirParaProjeto(meusContratos, itens, meusVinculos);
   const nomeDoItem = (chave) => (itens.find((i) => i.chave === chave) || {}).nome || '';
+  const temPlano = !!plano;
   const semItem = sugestoes.map((s) => {
     const c = meusContratos.find((x) => String(x.ID) === s.idTerceirizado) || {};
     return {
@@ -53,10 +56,11 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
       sugestao: s.chave ? { chave: s.chave, nome: nomeDoItem(s.chave), confianca: s.confianca } : null, motivo: s.motivo,
     };
   });
-  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave), confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
+  const vinculados = ativos.map((v) => ({ idVinculo: v.ID, idTerceirizado: v.ID_Terceirizado, chave: v.Item_Chave, item: nomeDoItem(v.Item_Chave) || v.Item_Nome || '', confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em, situacaoItem: V.situacaoDoVinculo(v, itens, temPlano), excecao: !!v.Excecao_Justificativa, justificativa: v.Excecao_Justificativa || '' }));
   const itensSemContrato = itens.filter((i) => !porItem.has(i.chave)).map((i) => ({ chave: i.chave, nome: i.nome, planoAntigo: !i.idTarefaFisica, nota: i.idTarefaFisica ? 'Ainda não solicitado.' : 'Plano antigo: sem tarefa física, não prova vínculo.' }));
   return {
     idProjeto: projeto.ID_Projeto, nome: projeto.Nome || projeto.Nome_Projeto || '', setor: projeto.Setor || '', cliente: projeto.Cliente || '',
+    planoEmReplanejamento: !temPlano && vinculados.length > 0,
     itens: itens.map((i) => ({ chave: i.chave, nome: i.nome })), semItem, vinculados, itensSemContrato,
   };
 }
@@ -73,15 +77,21 @@ router.get('/', authorize(PERFIS.LEITURA_FINANCEIRA), async (req, res, next) => 
     const projetosSit = lista.map((p) => situacaoDoProjeto(p, planos, contratos, vinculos))
       .filter((s) => s.semItem.length || s.vinculados.length || s.itensSemContrato.length);
     const soma = (f) => projetosSit.reduce((n, s) => n + f(s), 0);
+    // Contrato sem projeto (a tarefa comercial não está ligada a nenhum projeto no ClickUp): não dá para vincular a item; só aparece, para ser arrumado no ClickUp.
+    const semProjeto = (req.query.projeto ? [] : contratos)
+      .filter((c) => !c.ID_Projeto && c.Status !== 'Cancelado' && podeVerSetor(req.user, c.Setor))
+      .filter((c) => !req.query.setor || String(c.Setor || '').trim().toLowerCase() === String(req.query.setor).trim().toLowerCase())
+      .map((c) => ({ idTerceirizado: String(c.ID), servico: c.Servico || c.Descricao_Servico || '', fornecedor: c.Fornecedor || '', setor: c.Setor || '', status: c.Status || '', oc: c.OC || '', valorContratado: c.Valor_Contratado || '', tarefaComercial: c.ID_Tarefa_ClickUp || '' }));
     res.json({
-      cartoes: { contratados: soma((s) => s.semItem.length + s.vinculados.length), vinculados: soma((s) => s.vinculados.length), semItem: soma((s) => s.semItem.length), itensSemContrato: soma((s) => s.itensSemContrato.length) },
+      semProjeto,
+      cartoes: { contratados: soma((s) => s.semItem.length + new Set(s.vinculados.map((v) => String(v.idTerceirizado))).size) + semProjeto.length, semProjeto: semProjeto.length, vinculados: soma((s) => s.vinculados.length), semItem: soma((s) => s.semItem.length), itensSemContrato: soma((s) => s.itensSemContrato.length) },
       projetos: projetosSit,
     });
   } catch (err) { next(err); }
 });
 
 // POST /api/vinculo-terceirizacao/confirmar { idTerceirizado, chave, excecao?: { justificativa } }
-router.post('/confirmar', authorize(PERFIS_CONFIRMA), audit, async (req, res, next) => {
+router.post('/confirmar', authorize(PERFIS_CONFIRMA), async (req, res, next) => {
   try {
     const { idTerceirizado, chave, excecao } = req.body || {};
     if (!idTerceirizado || !chave) return res.status(400).json({ error: 'idTerceirizado e chave do item são obrigatórios.' });
@@ -91,9 +101,11 @@ router.post('/confirmar', authorize(PERFIS_CONFIRMA), audit, async (req, res, ne
     if (projeto && negarSeOutroSetor(req, res, projeto.Setor)) return;
     const planos = (await db.readSheet('Planejamentos')).filter((p) => p.ID_Projeto === contrato.ID_Projeto);
     const plano = planoAprovadoMaisRecente(planos);
-    const item = V.itensDoPlanoComChave(plano, terceirizadosDoPlano(plano)).find((i) => i.chave === String(chave));
+    if (!plano) return res.status(409).json({ error: 'O projeto não tem plano aprovado agora (pode estar em replanejamento). Vincule depois da aprovação.', codigo: 'SEM_PLANO_APROVADO' });
+    const itens = V.itensDoPlanoComChave(plano, terceirizadosDoPlano(plano));
+    const item = itens.find((i) => i.chave === String(chave));
     if (!item) return res.status(404).json({ error: 'Item do plano aprovado não encontrado (o plano pode ter mudado; recarregue a página).' });
-    const vinculos = (await db.readSheet('Vinculo_Terceirizacao')).filter((v) => v.ID_Projeto === contrato.ID_Projeto);
+    const vinculos = V.comChaveAtual((await db.readSheet('Vinculo_Terceirizacao')).filter((v) => v.ID_Projeto === contrato.ID_Projeto), itens);
     const ehDiretoria = perfilCadastroDe(req.user) === 'Diretoria';
     const r = V.avaliarConfirmacao({ contrato, item, vinculos, excecao, ehDiretoria });
     if (!r.ok) return res.status(r.codigo === 'OUTRO_PROJETO' || r.codigo === 'DADOS_INCOMPLETOS' ? 400 : 409).json({ error: r.erro, codigo: r.codigo, exigeExcecao: !!r.exigeExcecao });
@@ -110,12 +122,13 @@ router.post('/confirmar', authorize(PERFIS_CONFIRMA), audit, async (req, res, ne
     // O banco recusa em silêncio (ON CONFLICT DO NOTHING) quando dois pedidos simultâneos tentam o mesmo contrato ou item: confere se a linha entrou.
     const gravada = (await db.readSheet('Vinculo_Terceirizacao')).some((v) => v.ID === linha.ID);
     if (!gravada) return res.status(409).json({ error: 'Outra pessoa acabou de ligar este contrato ou este item. Recarregue a página.', codigo: 'CONFLITO' });
+    auditar(req, 'CRIACAO', null, linha);
     res.json(linha);
   } catch (err) { next(err); }
 });
 
 // POST /api/vinculo-terceirizacao/desfazer { idVinculo, motivo }  (nada é apagado: Situacao vira "desfeito")
-router.post('/desfazer', authorize(PERFIS_CONFIRMA), audit, async (req, res, next) => {
+router.post('/desfazer', authorize(PERFIS_CONFIRMA), async (req, res, next) => {
   try {
     const { idVinculo, motivo } = req.body || {};
     if (!idVinculo) return res.status(400).json({ error: 'idVinculo é obrigatório.' });
@@ -127,6 +140,7 @@ router.post('/desfazer', authorize(PERFIS_CONFIRMA), audit, async (req, res, nex
     if (String(v.Situacao) !== V.SITUACAO_ATIVO) return res.status(409).json({ error: 'Este vínculo já foi desfeito.', codigo: 'JA_DESFEITO' });
     const novo = { ...v, Situacao: V.SITUACAO_DESFEITO, Desfeito_Por: quem(req), Desfeito_Em: new Date().toISOString(), Motivo: String(motivo).trim() };
     await db.updateRowById('Vinculo_Terceirizacao', 'ID', v.ID, novo);
+    auditar(req, 'EDICAO', v, novo);
     res.json(novo);
   } catch (err) { next(err); }
 });
