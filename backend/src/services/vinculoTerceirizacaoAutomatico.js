@@ -27,6 +27,10 @@ async function vincularAutomaticamente(db, { agora = new Date() } = {}) {
   if (m === 'desligado') return { modo: m, vinculados: 0, pendentes: 0 };
   const linhaDeCorte = corte();
   const contratos = (await db.readSheet('Terceirizados')).filter((c) => c.ID_Projeto && c.Status !== 'Cancelado');
+  // Uma linha por rodada (só quando o serviço está ligado): sem ela, "nenhuma solicitação nova" e "chave não lida" são indistinguíveis no log.
+  const comData = contratos.filter((c) => V.criadaEm(c)).length;
+  const novas = contratos.filter((c) => V.ehSolicitacaoNova(c, linhaDeCorte)).length;
+  console.log(`[Vinculo Terc Auto] Modo ${m}: ${contratos.length} contratos, ${comData} com data de criação lida, ${novas} solicitação(ões) nova(s) desde ${linhaDeCorte}.`);
   const projetosComNova = [...new Set(contratos.filter((c) => V.ehSolicitacaoNova(c, linhaDeCorte)).map((c) => c.ID_Projeto))];
   if (!projetosComNova.length) return { modo: m, vinculados: 0, pendentes: 0 };
   const [planos, todosVinculos] = await Promise.all([db.readSheet('Planejamentos'), db.readSheet('Vinculo_Terceirizacao')]);

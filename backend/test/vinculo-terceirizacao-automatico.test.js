@@ -125,3 +125,13 @@ test('modo gravar: se o banco recusa a linha (índice único), não conta nem au
   assert.deepStrictEqual([r.vinculados, r.pendentes], [0, 1]);
   assert.strictEqual(auditoria.length, antes);
 });
+
+test('modo simular escreve uma linha de diagnóstico mesmo sem solicitação nova; desligado não escreve nada', async () => {
+  const linhas = []; const original = console.log; console.log = (...a) => { linhas.push(a.join(' ')); };
+  try {
+    await comChaves(null, 'simular', () => vincularAutomaticamente(banco([c('v1', 'F1', VELHO)], [])));
+    await comChaves(null, null, () => vincularAutomaticamente(banco([c('v1', 'F1', VELHO)], [])));
+  } finally { console.log = original; }
+  assert.strictEqual(linhas.length, 1);
+  assert.match(linhas[0], /Modo simular: 1 contratos, 1 com data de criação lida, 0 solicitação\(ões\) nova\(s\)/);
+});
