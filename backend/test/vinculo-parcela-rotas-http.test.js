@@ -122,3 +122,16 @@ test('desfazer pede motivo, não apaga e libera o título', async () => {
   assert.strictEqual((await chamar('financeiro', 'POST', R + '/desfazer', { idVinculo: id, motivo: 'de novo aqui' })).corpo.codigo, 'JA_DESFEITO');
   assert.ok((await chamar('financeiro', 'POST', R + '/confirmar', { idProjeto: 'pA', idMedicao: 'plan_pA_1', idConta: '901' })).status === 200);
 });
+
+test('atualizar=1 só para Financeiro e Diretoria; vínculo órfão aparece e pode ser desfeito', async () => {
+  assert.strictEqual((await chamar('poInf', 'GET', R + '?projeto=pI&atualizar=1')).status, 403);
+  assert.strictEqual((await chamar('financeiro', 'GET', R + '?projeto=pA&atualizar=1')).status, 200);
+  vinculos.push({ ID: 'orfao1', ID_Projeto: 'pA', ID_Medicao: 'plan_pA_9', ID_Conta_Rec_OPP: '902', Doc_OPP: 'NF9', Situacao: 'ativo', Confirmado_Por: 'x', Confirmado_Em: '2026-12-01' });
+  const r = await chamar('diretoria', 'GET', R + '?projeto=pA');
+  assert.strictEqual(r.corpo.vinculosOrfaos.length, 1);
+  assert.strictEqual(r.corpo.vinculosOrfaos[0].idVinculo, 'orfao1');
+  assert.ok(!r.corpo.titulosSemParcela.some((t) => t.idConta === '902'));
+  const d = await chamar('financeiro', 'POST', R + '/desfazer', { idVinculo: 'orfao1', motivo: 'plano mudou' });
+  assert.strictEqual(d.status, 200);
+  assert.strictEqual((await chamar('diretoria', 'GET', R + '?projeto=pA')).corpo.vinculosOrfaos.length, 0);
+});

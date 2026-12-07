@@ -124,9 +124,11 @@ router.get('/', async (req, res, next) => {
     ])
     // O setor vale o do projeto cadastrado (o gravado no plano vem do formulário e pode estar vazio ou errado)
     const setorDoProjeto = {}
-    projetosCadastro.forEach(pr => { setorDoProjeto[pr.ID_Projeto] = pr.Setor })
+    const statusDoProjeto = {}
+    projetosCadastro.forEach(pr => { setorDoProjeto[pr.ID_Projeto] = pr.Setor; statusDoProjeto[pr.ID_Projeto] = pr.Status })
 
-    const aprovados = planejamentos.filter(p => p.Status === 'Aprovado')
+    // Projeto arquivado (como os duplicados de 06/12, SAN-28 Urandi e o Túnel) não entra: o plano antigo continua "Aprovado", mas o projeto saiu da carteira.
+    const aprovados = planejamentos.filter(p => p.Status === 'Aprovado' && statusDoProjeto[p.ID_Projeto] !== 'Arquivado')
 
     const medPorProjeto = {}
     medicoes.forEach(m => {

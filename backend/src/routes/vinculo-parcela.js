@@ -9,6 +9,7 @@ const db = process.env.USE_POSTGRES === 'true'
   ? require('../services/postgresService')
   : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
+const { perfilCadastroDe } = require('../utils/perfis');
 const { filtrarPorSetor, negarSeOutroSetor } = require('../utils/setorDoPO');
 const { registrarAuditoria } = require('../middleware/audit');
 const { planoAprovadoMaisRecente } = require('../services/fisicoFinanceiroTerceirizados');
@@ -47,6 +48,9 @@ router.get('/', authorize(PERFIS.LEITURA_FINANCEIRA), async (req, res, next) => 
   try {
     const idProjeto = req.query.projeto;
     if (!idProjeto) return res.status(400).json({ error: 'Informe o projeto (?projeto=).' });
+    // Forçar a releitura do OPP pesa no OPP: só quem confirma (Financeiro e Diretoria) pode.
+    const perfil = perfilCadastroDe(req.user);
+    if (req.query.atualizar === '1' && perfil !== 'Diretoria' && !PERFIS_CONFIRMA.includes(perfil)) return res.status(403).json({ error: 'Só o Financeiro e a Diretoria podem atualizar a leitura do OPP.' });
     const [projetos, planos, vinculos] = await Promise.all([db.readSheet('Projetos_Contratos'), db.readSheet('Planejamentos'), db.readSheet('Vinculo_Parcela')]);
     const projeto = filtrarPorSetor(req.user, projetos, (p) => p.Setor).find((p) => p.ID_Projeto === idProjeto);
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado.' });
@@ -72,10 +76,14 @@ router.get('/', authorize(PERFIS.LEITURA_FINANCEIRA), async (req, res, next) => 
         recebido: dela.length ? rec : null, sugestao: sugestoes.get(p.id) || null,
       };
     });
+    // Vínculo ativo cuja parcela não existe mais (o plano mudou): aparece aqui para poder ser desfeito.
+    const idsParcelas = new Set(parcelas.map((p) => p.id));
+    const vinculosOrfaos = meus.filter((v) => !idsParcelas.has(v.ID_Medicao)).map((v) => ({ idVinculo: v.ID, idMedicao: v.ID_Medicao, idConta: v.ID_Conta_Rec_OPP, doc: v.Doc_OPP, confirmadoPor: v.Confirmado_Por, confirmadoEm: v.Confirmado_Em }));
+    if (vinculosOrfaos.length) avisos.push(`${vinculosOrfaos.length} vínculo(s) apontam para parcela que não existe mais (o plano mudou). Desfaça e ligue de novo.`);
     const ligados = new Set(todosAtivos.map((v) => String(v.ID_Conta_Rec_OPP)));
     const titulosSemParcela = titulos.filter((t) => t.idConta && !ligados.has(String(t.idConta))).map((t) => ({ idConta: t.idConta, doc: t.doc, valorTitulo: t.face, valorPago: t.pago, liquidado: t.liquidado, vencimento: t.vencimento }));
     res.set('Cache-Control', 'no-store');
-    res.json({ idProjeto, nome: projeto.Nome || '', centroCusto: cc, oppDisponivel: true, avisos, parcelas: linhas, titulosSemParcela });
+    res.json({ idProjeto, nome: projeto.Nome || '', centroCusto: cc, oppDisponivel: true, avisos, parcelas: linhas, vinculosOrfaos, titulosSemParcela });
   } catch (err) { next(err); }
 });
 
