@@ -172,6 +172,15 @@ async function ensureSheetsExist() {
     // Um para um garantido no banco: no máximo um vínculo ATIVO SEM exceção por contrato e por item. A exceção da Diretoria (com justificativa) fica fora do índice.
     `CREATE UNIQUE INDEX IF NOT EXISTS "uq_vinc_terc_contrato" ON "Vinculo_Terceirizacao" ("ID_Terceirizado") WHERE "Situacao" = 'ativo' AND COALESCE("Excecao_Justificativa", '') = ''`,
     `CREATE UNIQUE INDEX IF NOT EXISTS "uq_vinc_terc_item" ON "Vinculo_Terceirizacao" ("Item_Chave") WHERE "Situacao" = 'ativo' AND COALESCE("Excecao_Justificativa", '') = ''`,
+    // Vínculo por parcela (bloco 1.2, 07/12/2026): parcela (medição) x título do OPP pelo código do título. Só acréscimo; nada é apagado (Situacao). Atrás da chave VINCULO_PARCELA.
+    `CREATE TABLE IF NOT EXISTS "Vinculo_Parcela" (
+      "ID" TEXT PRIMARY KEY, "ID_Projeto" TEXT, "ID_Plano" TEXT, "ID_Medicao" TEXT, "Idx_Etapa" TEXT, "ID_Conta_Rec_OPP" TEXT, "Doc_OPP" TEXT,
+      "Origem" TEXT, "Confianca_Sugestao" TEXT, "Confirmado_Por" TEXT, "Confirmado_Em" TEXT,
+      "Situacao" TEXT, "Desfeito_Por" TEXT, "Desfeito_Em" TEXT, "Motivo" TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS "idx_vinc_parc_projeto" ON "Vinculo_Parcela" ("ID_Projeto")`,
+    // Um título só pode estar ATIVO em uma parcela (uma parcela pode ter vários títulos: baixa em partes).
+    `CREATE UNIQUE INDEX IF NOT EXISTS "uq_vinc_parc_titulo" ON "Vinculo_Parcela" ("ID_Conta_Rec_OPP") WHERE "Situacao" = 'ativo'`,
     // ── Índices úteis ────────────────────────────────────────────────────────
     `CREATE INDEX IF NOT EXISTS "idx_plan_projeto" ON "Planejamentos" ("ID_Projeto")`,
     `CREATE INDEX IF NOT EXISTS "idx_med_projeto" ON "Medicoes" ("ID_Projeto")`,
