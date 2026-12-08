@@ -88,7 +88,7 @@ function calcKpisFromPlan(plan) {
     const despesasInternas = (d.despesasInternas || []).reduce((s, x) => s + parseBR(x.custo || 0), 0)
     const custoTotal = custoEquipe + custoTerc + despesas + despesasInternas
     const lucro = recLiq - custoTotal
-    return { V, lucroPerc: (lucro / V) * 100, tercPerc: (custoTerc / V) * 100, prodPerc: ((custoEquipe + custoTerc) / V) * 100 }
+    return { V, lucroPerc: (lucro / V) * 100, tercPerc: (custoTerc / V) * 100, prodPerc: ((custoEquipe + custoTerc + despesas + despesasInternas) / V) * 100 }
   } catch { return null }
 }
 

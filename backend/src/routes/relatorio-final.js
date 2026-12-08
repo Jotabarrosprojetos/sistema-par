@@ -54,7 +54,8 @@ router.get('/:idProjeto', async (req, res, next) => {
     }, 0);
     const custoTerceirosPlanejado = (dadosPlan.terceirizados || []).reduce((s, t) => s + parseFloat(t.custo || 0), 0);
     const despesasPlanejadas = (dadosPlan.despesas || []).reduce((s, d) => s + pBR(d.valor || 0), 0);
-    const custoTotalPlanejado = custoEquipePlanejado + custoTerceirosPlanejado + despesasPlanejadas;
+    const despesasInternasPlanejadas = (dadosPlan.despesasInternas || []).reduce((s, d) => s + pBR(d.custo || 0), 0);
+    const custoTotalPlanejado = custoEquipePlanejado + custoTerceirosPlanejado + despesasInternasPlanejadas + despesasPlanejadas;
     const lucroPlanejado = receitaLiquida - custoTotalPlanejado;
     const lucroPercPlanejado = V > 0 ? (lucroPlanejado / V) * 100 : 0;
 

@@ -27,3 +27,16 @@ test('o lucro do servidor desconta as despesas internas (igual à tela)', () => 
   const t = calcularTotais({ valorContrato: '100000,00', despesasInternas: [{ custo: '10000,00' }] });
   assert.equal(t.totalCustos, 10000);
 });
+
+test('o alerta usa a mesma conta do planejamento (quatro parcelas, hora do plano, vazia = 36,40)', () => {
+  const { custoProducaoDoPlano } = require('../src/services/alertService');
+  const planos = [
+    { valorContrato: '100000,00', terceirizados: [{ custo: '10000,00' }], equipe: [{ horas: '100', mediaHora: '100,00' }], despesasInternas: [{ custo: '5000,00' }], despesas: [{ valor: '5000,00' }] },
+    { valorContrato: '50000,00', equipe: [{ horas: '10' }, { horas: '20', mediaHora: '50,00' }], despesas: [{ valor: '1.234,56' }] },
+    { valorContrato: '1000,00' },
+  ];
+  for (const p of planos) {
+    assert.equal(Math.round(custoProducaoDoPlano(p) * 100), Math.round(calcularTotais(p).custoProducao * 100));
+  }
+  assert.equal(custoProducaoDoPlano(planos[1]), 10 * 36.4 + 1000 + 1234.56);
+});

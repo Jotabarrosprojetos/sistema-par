@@ -1,5 +1,5 @@
 const db = process.env.USE_POSTGRES === 'true' ? require('./postgresService') : require('./googleSheetsService');
-const { parseDinheiro } = require('../utils/dinheiro');
+const { parseDinheiro, passaDoLimitePercentual } = require('../utils/dinheiro');
 const { broadcast } = require('./websocketService');
 const { v4: uuidv4 } = require('uuid');
 const { calcularMedicoesComOPP } = require('./medicoesService');
@@ -359,9 +359,7 @@ async function checkAllAlerts() {
       const ta = Math.max(parseBR(dados.taxaAdmPerc || 12), 5);
       const deductPct = ip + ta + 7.5;
       const recLiq = V * (1 - deductPct / 100);
-      const custos = (dados.terceirizados || []).reduce((s, t) => s + parseBR(t.custo), 0)
-        + (dados.equipe || []).reduce((s, e) => s + parseBR(e.horas) * 36.4, 0)
-        + (dados.despesas || []).reduce((s, d) => s + parseBR(d.valor), 0);
+      const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
       if (lucroPerc >= MARGEM_MINIMA) toResolveIds.add(a.ID);
     }
@@ -376,9 +374,7 @@ async function checkAllAlerts() {
       const ta = Math.max(parseBR(dados.taxaAdmPerc || 12), 5);
       const deductPct = ip + ta + 7.5;
       const recLiq = V * (1 - deductPct / 100);
-      const custos = (dados.terceirizados || []).reduce((s, t) => s + parseBR(t.custo), 0)
-        + (dados.equipe || []).reduce((s, e) => s + parseBR(e.horas) * 36.4, 0)
-        + (dados.despesas || []).reduce((s, d) => s + parseBR(d.valor), 0);
+      const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
       if (lucroPerc < MARGEM_MINIMA) {
         const proj = projectMap[pl.ID_Projeto];
@@ -392,7 +388,7 @@ async function checkAllAlerts() {
 
     // ─────────────────────────────────────────
     // 2h. CUSTO_PRODUCAO_ULTRAPASSOU
-    // Custo equipe + terceirizados > 30% do contrato
+    // Custo de produção (terceirizados + equipe + despesas internas + despesas gerais) > 30% do contrato
     // ─────────────────────────────────────────
     for (const a of activeAlerts) {
       if (a.Tipo_Alerta !== 'CUSTO_PRODUCAO_ULTRAPASSOU') continue;
@@ -402,9 +398,8 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) { toResolveIds.add(a.ID); continue; }
-      const prod = (dados.equipe || []).reduce((s, e) => s + parseBR(e.horas) * 36.4, 0)
-        + (dados.terceirizados || []).reduce((s, t) => s + parseBR(t.custo), 0);
-      if ((prod / V) * 100 <= TETO_CUSTO_PROD) toResolveIds.add(a.ID);
+      const prod = custoProducaoDoPlano(dados);
+      if (!passaDoLimitePercentual(prod, V, TETO_CUSTO_PROD)) toResolveIds.add(a.ID);
     }
     for (const pl of planejamentos) {
       if (!['Aprovado', 'Pendente Aprovação'].includes(pl.Status)) continue;
@@ -413,10 +408,9 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) continue;
-      const prod = (dados.equipe || []).reduce((s, e) => s + parseBR(e.horas) * 36.4, 0)
-        + (dados.terceirizados || []).reduce((s, t) => s + parseBR(t.custo), 0);
+      const prod = custoProducaoDoPlano(dados);
       const prodPerc = (prod / V) * 100;
-      if (prodPerc > TETO_CUSTO_PROD) {
+      if (passaDoLimitePercentual(prod, V, TETO_CUSTO_PROD)) {
         const proj = projectMap[pl.ID_Projeto];
         toCreate.push({
           tipo: 'CUSTO_PRODUCAO_ULTRAPASSOU', idProjeto: pl.ID_Projeto,
@@ -593,4 +587,14 @@ async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setor
   return alerta;
 }
 
-module.exports = { createAlert, checkAllAlerts };
+// Custo de produção (Custo Direto), regra do Beto de 08/12/2026: terceirizados + equipe + despesas internas + despesas gerais.
+// Mesma conta de calcularTotais em routes/planejamento.js (hora da equipe = mediaHora do plano, ou R$ 36,40 se vazia).
+function custoProducaoDoPlano(dados) {
+  const num = (v) => parseDinheiro(v);
+  return (dados.terceirizados || []).reduce((s, t) => s + num(t.custo), 0)
+    + (dados.equipe || []).reduce((s, e) => s + num(e.horas) * (num(e.mediaHora) || 36.4), 0)
+    + (dados.despesasInternas || []).reduce((s, d) => s + num(d.custo), 0)
+    + (dados.despesas || []).reduce((s, d) => s + num(d.valor), 0);
+}
+
+module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano };
