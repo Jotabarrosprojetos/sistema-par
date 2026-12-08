@@ -279,8 +279,8 @@ export default function Aprovacao() {
               // soma dos terceirizados sobre o contrato: 20% (decisão do Beto, 29/11/2026)
               const tercSomaOk = !passaDoLimitePercentual(totalTerc, V, 20)
               const tercOk = itensTerc25.length === 0 && tercSomaOk
-              const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt) / V * 100) : 0) <= 30
-              const custoProducao = totalTerc + totalEq + totalDespInt
+              const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt + totalDesp) / V * 100) : 0) <= 30
+              const custoProducao = totalTerc + totalEq + totalDespInt + totalDesp
               const custoProducaoPerc = V > 0 ? custoProducao / V * 100 : 0
               const medicoes = d.medicoesCronograma || d.medicoes || []
 

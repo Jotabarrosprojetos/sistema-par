@@ -170,10 +170,11 @@ function calcularTotais(dados) {
     return s + (hh * hr);
   }, 0);
   const totalDespesas  = despesas.reduce((s, d) => s + parseBR(d.valor), 0);
-  const totalCustos    = totalTerceiros + totalEquipe + totalDespesas;
+  const totalDespesasInternas = (dados.despesasInternas || []).reduce((s, d) => s + parseBR(d.custo), 0);
+  const totalCustos    = totalTerceiros + totalEquipe + totalDespesasInternas + totalDespesas;
 
-  // Custo de Produção = Equipe Interna + Terceirizados (sem despesas gerais)
-  const custoProducao     = totalEquipe + totalTerceiros;
+  // Custo de Produção (Custo Direto, regra do Beto de 08/12/2026) = Terceirizados + Equipe + Despesas internas + Despesas gerais; teto de 30% do contrato
+  const custoProducao     = totalEquipe + totalTerceiros + totalDespesasInternas + totalDespesas;
   const custoProducaoPerc = V > 0 ? (custoProducao / V) * 100 : 0;
 
   const lucroEstimado = receitaLiquida - totalCustos;

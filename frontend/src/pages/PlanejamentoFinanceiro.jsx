@@ -147,7 +147,7 @@ function calcPAR(form) {
   const lucroPerc = V > 0 ? (lucro / V) * 100 : 0
   const percTerceiros = V > 0 ? (totalTerceiros / V) * 100 : 0
   const percDespesasGerais = V > 0 ? (totalDespesas / V) * 100 : 0
-  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalTerceiros) / V) * 100 : 0
+  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalDespesas + totalTerceiros) / V) * 100 : 0 // Custo Direto: terceirizados + equipe + despesas internas + despesas gerais
   return { V, ip, ta, co, impostos, taxaAdm, comissao, receitaLiquida, totalTerceiros, totalEquipe, totalDespesasInternas, totalDespesas, totalCustos, custoTotalDisplay, lucro, lucroPerc, percTerceiros, percDespesasGerais, custoProducaoPerc }
 }
 
@@ -1445,7 +1445,7 @@ export default function PlanejamentoFinanceiro() {
               { label: "Valor do Contrato",   val: fmt(par.V),   color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
               { label: "Custo Total",         val: fmt(par.custoTotalDisplay), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
               { label: "Lucro Estimado",      val: fmt(par.lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? "#F0FDF4" : "#FEF2F2", border: margemOk ? "#86EFAC" : "#FECACA", sub: `${fmtN(par.lucroPerc)}% · mín 23%` },
-              { label: "Custo de Produção",   val: fmt(par.totalEquipe + par.totalDespesasInternas + par.totalTerceiros), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? "#FFFBEB" : "#FEF2F2", border: prodOk ? "#FDE68A" : "#FECACA", sub: `${fmtN(par.custoProducaoPerc)}% · máx 30%` },
+              { label: "Custo de Produção",   val: fmt(par.totalEquipe + par.totalDespesasInternas + par.totalDespesas + par.totalTerceiros), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? "#FFFBEB" : "#FEF2F2", border: prodOk ? "#FDE68A" : "#FECACA", sub: `${fmtN(par.custoProducaoPerc)}% · máx 30%` },
               { label: "Total Terceirizados", val: fmt(par.totalTerceiros), color: tercOk ? "#4B3B74" : "#DC2626", bg: tercOk ? "#F1EFF6" : "#FEF2F2", border: tercOk ? "#DCD7EA" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `soma em ${fmtN(par.percTerceiros)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
             ].map(k => (
               <div key={k.label} style={{ background: k.bg, borderRadius: 12, padding: "14px 16px", border: `1.5px solid ${k.border}`, minWidth: 0 }}>
