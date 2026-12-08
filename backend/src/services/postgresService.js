@@ -263,6 +263,8 @@ async function ensureSheetsExist() {
       "Encaminhada_Por" TEXT, "Encaminhada_Em" TEXT, "Encerrada_Por" TEXT, "Encerrada_Em" TEXT, "Cancelada_Por" TEXT, "Cancelada_Em" TEXT, "Cancelada_Motivo" TEXT,
       "Opp_Lido_Em" TEXT, "Aviso" TEXT, "Aviso_Tipo" TEXT, "Codigo_Autenticidade" TEXT
     )`,
+    // Lista de pagamentos devolvida pelo Paulo à Roberta para ajuste (08/12/2026): JSON com os pedidos e os reenvios. Só acréscimo.
+    `ALTER TABLE "Pagamentos_Listas" ADD COLUMN IF NOT EXISTS "Ajustes" TEXT`,
     `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Pode_Encaminhar_Pagamentos" TEXT`,
     `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Aprova_Pagamentos" TEXT`,
     `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Deve_Trocar_Senha" TEXT`,

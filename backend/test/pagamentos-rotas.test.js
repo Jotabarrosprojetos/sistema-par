@@ -87,6 +87,43 @@ test('candidatos: só quem encaminha (Gabriela, Beto e TI não)', async () => {
 });
 
 let listaDaRoberta;
+test('devolver para ajuste: o Paulo devolve à Roberta antes da Diretoria; ela retira um item e reenvia; ninguém mais mexe', async () => {
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: idsTitulos(3) });
+  assert.equal(criada.status, 201);
+  const idL = criada.corpo.id;
+  const itens = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.itens.filter((i) => i.encaminhado);
+  assert.equal(itens.length, 3);
+  // quem não é o Paulo não devolve; motivo curto não vale; ainda não há ajuste aberto para a Roberta mexer
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o item três por favor' })).status, 403);
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o item três por favor' })).status, 404, 'o Beto nem vê a lista antes da ciência');
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'curto' })).status, 400);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: [itens[0].id] })).status, 409);
+  const antesAlertas = alertas.length;
+  const dev = await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o terceiro, não é desta semana', itens: [{ idItem: itens[2].id, texto: 'não é desta semana' }] });
+  assert.equal(dev.status, 200);
+  assert.ok(alertas.slice(antesAlertas).some((a) => a.tipo === 'PAGAMENTOS_AJUSTE' && a.setorDestino[0] === 'Financeiro'), 'o aviso vai ao perfil de quem deve agir (a Roberta)');
+  const d = (await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  assert.equal(d.status, 'Devolvida para ajuste');
+  assert.equal(d.ajustes.length, 1);
+  // devolvida: o Paulo não dá a ciência, o Beto continua sem ver, a Roberta (e só ela) ajusta
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ciencia`)).status, 409);
+  assert.equal((await chamar('beto', 'GET', `/api/pagamentos/listas/${idL}`)).status, 404);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: [itens[2].id] })).status, 403);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: ['NAO-EXISTE'] })).status, 400);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: [itens[2].id] })).status, 200);
+  assert.equal((await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.itens.filter((i) => i.encaminhado).length, 2);
+  // reenvio: só a Roberta; volta a "Aguardando ciência"
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/reenviar`)).status, 403);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/reenviar`)).status, 200);
+  const volta = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  assert.equal(volta.status, 'Aguardando ciência');
+  assert.equal(volta.ajustes[0].reenviadoPor, 'Roberta');
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: [itens[1].id] })).status, 409, 'fora do ajuste ninguém edita');
+  assert.ok(auditorias.some((x) => x.acao === 'DEVOLVIDA_PARA_AJUSTE') && auditorias.some((x) => x.acao === 'AJUSTE_DE_ITENS') && auditorias.some((x) => x.acao === 'REENVIADA_APOS_AJUSTE'));
+  // limpa: cancela para liberar a lista do teste seguinte
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste de ajuste' })).status, 200);
+});
+
 test('criar lista: a Roberta encaminha 8 de 10; o Beto só vê depois da ciência do Paulo; os 2 que ficaram fora aparecem à parte', async () => {
   assert.equal((await chamar('gabriela', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['T1'] })).status, 403);
   assert.equal((await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['NAO-EXISTE'] })).status, 409);

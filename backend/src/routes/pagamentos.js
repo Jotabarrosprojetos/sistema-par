@@ -119,7 +119,7 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
     fechadaPor: lista.Fechada_Por || '', fechadaEm: lista.Fechada_Em || '', encaminhadaPor: lista.Encaminhada_Por || '', encaminhadaEm: lista.Encaminhada_Em || '',
     canceladaPor: lista.Cancelada_Por || '', canceladaEm: lista.Cancelada_Em || '', canceladaMotivo: lista.Cancelada_Motivo || '',
     concluidos: concl.map((x) => ({ por: x.por, em: x.em })), jaConclui: concl.some((x) => String(x.porId) === String(meuId)),
-    devolucoes, aprovadoresNecessarios: necessarios, aprovadoresIds: ids, itens: its, totais: P.totais(its),
+    devolucoes, ajustes: P.ajustesDe(lista), aprovadoresNecessarios: necessarios, aprovadoresIds: ids, itens: its, totais: P.totais(its),
     conciliacao: conciliacao ? { baixados: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'BAIXADO').length, emAberto: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'EM_ABERTO').length, naoLocalizados: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'NAO_LOCALIZADO').length } : null,
   };
 }
@@ -402,6 +402,73 @@ router.post('/listas/:id/devolver', async (req, res, next) => {
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Devolucoes: JSON.stringify(devolucoes), Concluidos: '[]', Fechada_Por: '', Fechada_Em: '' });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'DEVOLVIDA_PARA_REAVALIACAO', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { itensComRessalva: porItem.length, devolucoes: devolucoes.length }, usuario: req.user });
     try { await createAlert({ tipo: 'PAGAMENTOS_REAVALIACAO', mensagem: `${nome(req)} devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) pedindo reavaliação: ${String(justificativa).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+// POST /api/pagamentos/listas/:id/devolver-ajuste { motivo, itens: [{ idItem, texto }] }: quem dá a ciência (Paulo) devolve a lista a quem a criou, ANTES de passar à Diretoria.
+// A lista fica com quem criou (status "Devolvida para ajuste") até ser reenviada; nenhum aprovador a vê nesse intervalo.
+router.post('/listas/:id/devolver-ajuste', async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res, true); if (!c) return;
+    if (!c.p.daCiencia) return res.status(403).json({ error: 'Só um diretor com a permissão de encaminhar devolve a lista para ajuste.' });
+    if (P.statusLista(c.lista) !== P.STATUS.CIENCIA) return res.status(409).json({ error: 'Só uma lista que aguarda a ciência pode ser devolvida para ajuste.' });
+    const { motivo, itens } = req.body || {};
+    if (String(motivo || '').trim().length < 10) return res.status(400).json({ error: 'Explique o que a Roberta deve ajustar (mínimo 10 caracteres).' });
+    const validos = new Set(c.itens.map((i) => String(i.ID)));
+    const porItem = (Array.isArray(itens) ? itens : []).filter((x) => x && validos.has(String(x.idItem)) && String(x.texto || '').trim()).map((x) => ({ idItem: String(x.idItem), texto: String(x.texto).trim().slice(0, 300) }));
+    const ajustes = P.ajustesDe(c.lista);
+    ajustes.push({ por: nome(req), porId: String(req.user.id), em: agoraISO(), motivo: String(motivo).trim().slice(0, 500), itens: porItem });
+    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ajustes: JSON.stringify(ajustes) });
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'DEVOLVIDA_PARA_AJUSTE', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { itensComPedido: porItem.length, pedidos: ajustes.length }, usuario: req.user });
+    try {
+      const criador = await db.findOne('USER', (x) => String(x.ID) === String(c.lista.Criada_Por_ID));
+      await createAlert({ tipo: 'PAGAMENTOS_AJUSTE', mensagem: `${c.lista.Criada_Por_Nome}: ${nome(req)} devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) para ajuste: ${String(motivo).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: [(criador && criador.Perfil) || 'Financeiro'] });
+    } catch { /* cortesia */ }
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+// POST /api/pagamentos/listas/:id/ajustar { incluir: [idItem], retirar: [idItem] }: quem criou a lista (e só ela) muda o que é encaminhado enquanto a lista está devolvida para ajuste.
+// Mexe só entre os itens que a lista já trouxe (o período e o atrasado lidos na criação); título fora disso exige cancelar e criar outra lista.
+router.post('/listas/:id/ajustar', serializar(() => 'pagamentos-ajustar'), async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res, true); if (!c) return;
+    if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista ajusta.' });
+    if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
+    const { incluir, retirar } = req.body || {};
+    const lis = (v) => (Array.isArray(v) ? v.map(String) : []);
+    const inc = new Set(lis(incluir)); const ret = new Set(lis(retirar));
+    const porId = new Map(c.itens.map((i) => [String(i.ID), i]));
+    if ([...inc, ...ret].some((id) => !porId.has(id)) || [...inc].some((id) => ret.has(id))) return res.status(400).json({ error: 'Itens inválidos para o ajuste.' });
+    if (inc.size + ret.size === 0) return res.status(400).json({ error: 'Marque o que incluir ou retirar.' });
+    for (const id of inc) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Sim' });
+    for (const id of ret) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Nao' });
+    limpaCache(TABELAS_PAGAMENTOS);
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'AJUSTE_DE_ITENS', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { incluidos: inc.size, retirados: ret.size }, usuario: req.user });
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+// POST /api/pagamentos/listas/:id/reenviar: quem criou devolve a lista ajustada ao Paulo (volta a "Aguardando ciência"). Relê o OPP: título pago nesse meio tempo trava o reenvio.
+router.post('/listas/:id/reenviar', serializar(() => 'pagamentos-reenviar'), async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res, true); if (!c) return;
+    if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista a reenvia.' });
+    if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
+    const marcados = c.itens.filter((i) => i.Encaminhado === 'Sim');
+    if (marcados.length === 0) return res.status(409).json({ error: 'Deixe ao menos um pagamento encaminhado antes de reenviar.' });
+    limparCache();
+    const titulos = await carregarTitulos(opp, hojeFortaleza());
+    if (titulos.truncado) return res.status(409).json({ error: 'A leitura do OPP chegou ao limite de registros e pode estar incompleta. Não é seguro reenviar agora; avise o desenvolvimento.' });
+    const abertos = new Map(R.emAberto(titulos.pagar).map((t) => [String(t.id), t]));
+    const fora = marcados.filter((i) => !abertos.has(String(i.ID_Titulo)));
+    if (fora.length) return res.status(409).json({ error: 'Alguns pagamentos encaminhados já não estão em aberto no OPP (pagos, estornados, excluídos ou com outra data). Retire-os e reenvie.', codigo: 'FORA_DO_OPP', ids: fora.map((i) => String(i.ID)) });
+    const ajustes = P.ajustesDe(c.lista);
+    ajustes[ajustes.length - 1] = { ...ajustes[ajustes.length - 1], reenviadoEm: agoraISO(), reenviadoPor: nome(req) };
+    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ajustes: JSON.stringify(ajustes), Opp_Lido_Em: titulos.lidoEm });
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'REENVIADA_APOS_AJUSTE', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { encaminhados: marcados.length }, usuario: req.user });
+    try { await createAlert({ tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos de ${c.lista.Criada_Por_Nome} (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) voltou ajustada e aguarda a ciência de quem a devolveu (${ajustes[ajustes.length - 1].por}).`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });

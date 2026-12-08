@@ -12,7 +12,7 @@
  * Valores em CENTAVOS inteiros.
  */
 
-const STATUS = { CIENCIA: 'Aguardando ciência', DECISAO: 'Aguardando decisão', VALIDACAO: 'Aguardando validação', ENCAMINHADA: 'Encaminhada ao Financeiro', CANCELADA: 'Cancelada' };
+const STATUS = { AJUSTE: 'Devolvida para ajuste', CIENCIA: 'Aguardando ciência', DECISAO: 'Aguardando decisão', VALIDACAO: 'Aguardando validação', ENCAMINHADA: 'Encaminhada ao Financeiro', CANCELADA: 'Cancelada' };
 
 /** Flag de usuário gravada como texto ('true'/'false'/'Sim'): só "true" e "Sim" valem. */
 function flagLigada(v) { return ['true', 'sim'].includes(String(v == null ? '' : v).trim().toLowerCase()); }
@@ -81,11 +81,16 @@ function situacaoItem(votos, necessarios, idsPermitidos) {
  *  -> validação (os dois concluíram: quem deu a ciência decide) -> encaminhada ao Financeiro, OU devolvida para nova decisão com justificativa.
  * Cancelada sai do fluxo. Só pode haver UMA lista aberta por vez (aberta = nem encaminhada nem cancelada).
  */
+/** Pedidos de ajuste do Paulo à Roberta (Beto, 08/12/2026): [{ por, porId, em, motivo, itens, reenviadoEm, reenviadoPor }]. O último sem `reenviadoEm` mantém a lista com quem criou. */
+function ajustesDe(lista) { try { const a = JSON.parse(lista.Ajustes || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function ajusteAberto(lista) { const a = ajustesDe(lista); const u = a[a.length - 1]; return !!u && !u.reenviadoEm; }
+
 function statusLista(lista) {
   if (lista.Cancelada_Em) return STATUS.CANCELADA;
   if (lista.Encaminhada_Em) return STATUS.ENCAMINHADA;
   if (lista.Fechada_Em) return STATUS.VALIDACAO;
-  return lista.Ciente_Por ? STATUS.DECISAO : STATUS.CIENCIA;
+  if (lista.Ciente_Por) return STATUS.DECISAO;
+  return ajusteAberto(lista) ? STATUS.AJUSTE : STATUS.CIENCIA;
 }
 
 const listaAberta = (lista) => ![STATUS.ENCAMINHADA, STATUS.CANCELADA].includes(statusLista(lista));
@@ -156,4 +161,4 @@ function totais(itens) {
   };
 }
 
-module.exports = { STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, listaAberta, listaVisivelPara, divergente, avisosDosTitulos, totais };
+module.exports = { STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, ajustesDe, ajusteAberto, listaAberta, listaVisivelPara, divergente, avisosDosTitulos, totais };
