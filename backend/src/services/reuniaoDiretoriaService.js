@@ -17,6 +17,22 @@ function hojeFortaleza(agora = Date.now()) {
 
 function lista(r) { return Array.isArray(r) ? r : (r && r.data) || []; }
 
+/** Termos de categoria que valem como empréstimo/financiamento (sem acento). Mude em DIRETORIA_CATEGORIAS_FINANCIAMENTO se a Roberta usar outro nome no OPP. */
+function termosFinanciamento(env = process.env) {
+  const bruto = env.DIRETORIA_CATEGORIAS_FINANCIAMENTO;
+  return (bruto === undefined ? 'financiamento,emprestimo,consorcio,leasing' : bruto).split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+let cacheFinanc = { expiraEm: 0, dados: null };
+/** Parcelas de financiamento chegam a anos à frente: leitura própria (só GET), da hoje-400 até 10 anos, com cache curto. */
+async function carregarTitulosFinanciamento(opp, hoje, forcar = false) {
+  if (!forcar && cacheFinanc.dados && cacheFinanc.expiraEm > Date.now()) return cacheFinanc.dados;
+  const desp = await opp.listarDespesas({ data_inicio: R.somaDias(hoje, -400), data_fim: R.somaDias(hoje, 3650) });
+  const dados = { pagar: lista(desp).map((r) => R.normalizarTitulo(r, 'pagar')), truncado: lista(desp).length >= LIMITE_LEITURA_OPP };
+  cacheFinanc = { expiraEm: Date.now() + CACHE_MS, dados };
+  return dados;
+}
+
 function ignorarFornecedores(env = process.env) {
   const bruto = env.DIRETORIA_IGNORAR_FORNECEDORES;
   return (bruto === undefined ? 'itau investimento' : bruto).split(',').map((s) => s.trim()).filter(Boolean);
@@ -126,6 +142,15 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   }
 
   try {
+    const fin = await carregarTitulosFinanciamento(opp, hoje, forcar);
+    painel.financiamentos = R.montarFinanciamentos(fin.pagar, { hoje, termos: termosFinanciamento(deps.env) });
+    painel.financiamentos.truncado = fin.truncado;
+    if (fin.truncado) avisos.push('A leitura de empréstimos e financiamentos chegou ao limite de 5.250 registros: pode faltar parcela distante. Confira no OPP.');
+  } catch (e) {
+    avisos.push(`Não consegui ler os empréstimos e financiamentos no OPP (${e.message}). Nada foi estimado.`);
+  }
+
+  try {
     const medicoes = await deps.medicoes(db, {});
     painel.entregas = medicoesDaSemana(medicoes, { hoje, ...periodo });
   } catch (e) {
@@ -141,6 +166,6 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
   return painel;
 }
 
-function limparCache() { cacheTitulos = { expiraEm: 0, dados: null }; cacheSaldosOpp = { expiraEm: 0, dados: null }; }
+function limparCache() { cacheFinanc = { expiraEm: 0, dados: null }; cacheTitulos = { expiraEm: 0, dados: null }; cacheSaldosOpp = { expiraEm: 0, dados: null }; }
 
 module.exports = { ehCartaoDeCredito, motivoForaDaSoma, LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };

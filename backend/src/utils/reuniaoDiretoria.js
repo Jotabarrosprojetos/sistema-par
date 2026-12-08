@@ -54,6 +54,7 @@ function normalizarTitulo(raw, tipo) {
     descricao: String(raw.nome_conta || '').trim(),
     observacao: String((pagar ? raw.observacoes_pag : raw.observacoes_rec) || '').trim(),
     nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
+    categoria: String((pagar ? raw.categoria_pag : raw.categoria_rec) || '').trim(),
     valor,
     baixado,
     aberto,
@@ -128,6 +129,45 @@ function montarReceber(titulosReceber, { hoje, de, ate }) {
   };
 }
 
+const semAcentoMin = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Empréstimos e financiamentos (pedido do Beto, 08/12/2026): entre as contas a pagar em aberto, as de categoria que contenha um dos `termos`
+ * (sem acento, sem maiúscula). Agrupa por credor e categoria: parcelas que faltam, saldo da dívida (soma do em aberto), próxima parcela
+ * e último vencimento. `categoriasVistas` lista todas as categorias das contas a pagar em aberto, para conferir se o filtro pegou certo.
+ */
+function montarFinanciamentos(titulosPagar, { hoje, termos = [] }) {
+  const abertos = emAberto(titulosPagar);
+  const termosN = termos.map(semAcentoMin).filter(Boolean);
+  const ehFinanciamento = (t) => termosN.some((x) => semAcentoMin(t.categoria).includes(x));
+  const grupos = new Map();
+  for (const t of abertos.filter(ehFinanciamento)) {
+    const k = `${t.parte}|${t.categoria}`;
+    if (!grupos.has(k)) grupos.set(k, { credor: t.parte || '(sem credor)', categoria: t.categoria, parcelasFaltando: 0, saldo: 0, atrasadas: 0, itens: [] });
+    const g = grupos.get(k);
+    g.parcelasFaltando += 1; g.saldo += t.aberto; g.itens.push(t);
+    if (t.vencimento < hoje) g.atrasadas += 1;
+  }
+  const lista = [...grupos.values()].map((g) => {
+    const itens = g.itens.sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+    const proxima = itens.find((i) => i.vencimento >= hoje) || itens[0];
+    return { credor: g.credor, categoria: g.categoria, parcelasFaltando: g.parcelasFaltando, saldo: g.saldo, atrasadas: g.atrasadas,
+      proximoVencimento: proxima.vencimento, valorProximaParcela: proxima.aberto, ultimoVencimento: itens[itens.length - 1].vencimento };
+  }).sort((a, b) => b.saldo - a.saldo);
+  const porCat = new Map();
+  for (const t of abertos) {
+    const c = t.categoria || '(sem categoria)';
+    const x = porCat.get(c) || { categoria: c, qtd: 0, total: 0 };
+    x.qtd += 1; x.total += t.aberto; porCat.set(c, x);
+  }
+  return {
+    lista,
+    totais: { saldo: lista.reduce((s, g) => s + g.saldo, 0), parcelasFaltando: lista.reduce((s, g) => s + g.parcelasFaltando, 0), dividas: lista.length },
+    termos,
+    categoriasVistas: [...porCat.values()].sort((a, b) => b.total - a.total).slice(0, 60),
+  };
+}
+
 /** Balanço do mês seguinte (última reunião do mês): o que vence a pagar e a receber de 1º a último dia do próximo mês. */
 function proximoMes(titulosPagar, titulosReceber, hojeISO, opcoes = {}) {
   const [a, m] = hojeISO.split('-').map(Number);
@@ -144,4 +184,4 @@ function ultimaReuniaoDoMes(hojeISO) {
   return somaDias(hojeISO, 7).slice(0, 7) !== hojeISO.slice(0, 7);
 }
 
-module.exports = { dataISO, diasEntre, somaDias, centavos, periodoPadrao, normalizarTitulo, emAberto, montarPagar, montarReceber, proximoMes, ultimaReuniaoDoMes };
+module.exports = { dataISO, diasEntre, somaDias, centavos, periodoPadrao, normalizarTitulo, emAberto, montarPagar, montarFinanciamentos, montarReceber, proximoMes, ultimaReuniaoDoMes };

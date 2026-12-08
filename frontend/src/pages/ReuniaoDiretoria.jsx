@@ -236,12 +236,40 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             })()}
           </Bloco>
 
-          <Bloco c={c} titulo="4. Entregas e medições da semana" subtitulo="Do cronograma do Par e do ClickUp: para cada setor intensificar o que tem a entregar e a cobrar.">
+          <Bloco c={c} titulo="4. Empréstimos e financiamentos" subtitulo="Contas a pagar em aberto das categorias de empréstimo e financiamento no OPP: parcelas que faltam e saldo da dívida (soma do que falta pagar).">
+            {!painel.financiamentos ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (() => {
+              const f = painel.financiamentos
+              return (
+                <>
+                  <div style={{ display: 'inline-block', border: `1px solid ${c.borda}`, borderRadius: 10, padding: '8px 14px', marginBottom: 8 }}>
+                    <div style={{ fontSize: 12, color: c.suave }}>Saldo total da dívida</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: c.texto }}>{reais(f.totais.saldo)}</div>
+                    <div style={{ fontSize: 12, color: c.suave }}>{f.totais.parcelasFaltando} parcela(s) · {f.totais.dividas} dívida(s)</div>
+                  </div>
+                  <Tabela c={c} linhas={f.lista.map((g) => ({ ...g, chave: `${g.credor}|${g.categoria}` }))} vazio={`Nenhuma conta em aberto com categoria que tenha: ${f.termos.join(', ') || '(nenhum termo)'}.`} colunas={[
+                    { t: 'Credor', f: (g) => g.credor },
+                    { t: 'Categoria', f: (g) => g.categoria },
+                    { t: 'Parcelas que faltam', f: (g) => g.parcelasFaltando + (g.atrasadas ? ` (${g.atrasadas} atrasada(s))` : ''), dir: true },
+                    { t: 'Próxima', f: (g) => `${dataBR(g.proximoVencimento)} · ${reais(g.valorProximaParcela)}` },
+                    { t: 'Última parcela', f: (g) => dataBR(g.ultimoVencimento) },
+                    { t: 'Saldo da dívida', f: (g) => reais(g.saldo), dir: true, forte: true },
+                  ]} />
+                  <details style={{ marginTop: 10, fontSize: 12, color: c.suave }}>
+                    <summary style={{ cursor: 'pointer' }}>Conferir as categorias lidas do OPP (para ver se alguma dívida ficou de fora)</summary>
+                    <div style={{ marginTop: 6 }}>Entram as categorias que contêm: {f.termos.join(', ')}.</div>
+                    <Tabela c={c} linhas={f.categoriasVistas.map((x) => ({ ...x, chave: x.categoria }))} colunas={[{ t: 'Categoria', f: (x) => x.categoria }, { t: 'Títulos', f: (x) => x.qtd, dir: true }, { t: 'Em aberto', f: (x) => reais(x.total), dir: true }]} />
+                  </details>
+                </>
+              )
+            })()}
+          </Bloco>
+
+          <Bloco c={c} titulo="5. Entregas e medições da semana" subtitulo="Do cronograma do Par e do ClickUp: para cada setor intensificar o que tem a entregar e a cobrar.">
             {!painel.entregas ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura das medições.</div> : <EntregasPorSetor c={c} entregas={painel.entregas} setor={setorEntregas} setSetor={setSetorEntregas} />}
           </Bloco>
 
           {painel.proximoMes && (
-            <Bloco fixo c={c} titulo={`5. Balanço do mês seguinte (${mesBR(painel.proximoMes.mes)})`} subtitulo={painel.ultimaReuniaoDoMes ? 'Última reunião do mês: planejamento do mês que vem.' : 'Adiantado: a última reunião do mês traz este balanço em destaque.'}>
+            <Bloco fixo c={c} titulo={`6. Balanço do mês seguinte (${mesBR(painel.proximoMes.mes)})`} subtitulo={painel.ultimaReuniaoDoMes ? 'Última reunião do mês: planejamento do mês que vem.' : 'Adiantado: a última reunião do mês traz este balanço em destaque.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <Kpi c={c} rotulo="A pagar" valor={reais(painel.proximoMes.pagar)} sub={`${painel.proximoMes.qtdPagar} título(s)`} />
                 <Kpi c={c} rotulo="A receber" valor={reais(painel.proximoMes.receber)} sub={`${painel.proximoMes.qtdReceber} título(s)`} cor={c.ok} />

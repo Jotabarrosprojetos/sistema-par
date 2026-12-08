@@ -52,7 +52,7 @@ router.get('/:idProjeto', async (req, res, next) => {
     const custoEquipePlanejado = (dadosPlan.equipe || []).reduce((s, e) => {
       return s + pBR(e.horas || 0) * pBR(e.mediaHora || 36.40);
     }, 0);
-    const custoTerceirosPlanejado = (dadosPlan.terceirizados || []).reduce((s, t) => s + parseFloat(t.custo || 0), 0);
+    const custoTerceirosPlanejado = (dadosPlan.terceirizados || []).reduce((s, t) => s + pBR(t.custo || 0), 0);
     const despesasPlanejadas = (dadosPlan.despesas || []).reduce((s, d) => s + pBR(d.valor || 0), 0);
     const despesasInternasPlanejadas = (dadosPlan.despesasInternas || []).reduce((s, d) => s + pBR(d.custo || 0), 0);
     const custoTotalPlanejado = custoEquipePlanejado + custoTerceirosPlanejado + despesasInternasPlanejadas + despesasPlanejadas;

@@ -111,7 +111,7 @@ test('cache de 5 minutos: a segunda chamada não vai ao OPP; "atualizar" força'
   await chamar('Diretoria', 'GET', '/reuniao');
   assert.equal(chamadasOpp, antes, 'segunda leitura veio do cache');
   await chamar('Diretoria', 'GET', '/reuniao?atualizar=1');
-  assert.equal(chamadasOpp, antes + 2, 'atualizar leu de novo (a pagar e a receber)');
+  assert.equal(chamadasOpp, antes + 3, 'atualizar leu de novo (a pagar, a receber e os financiamentos)');
 });
 
 test('OPP fora do ar: o painel avisa e deixa os blocos vazios, sem inventar número', async () => {
@@ -172,4 +172,26 @@ test('caixas fora da soma da reunião: Inter, Fundo Fixo, BNB Veículos/Investim
   for (const n of ['Inter', 'BANCO INTER', 'Fundo Fixo', 'BNB Veículos', 'BNB INVESTIMENTO', 'Investimento Itaú', 'Itau Investimento', 'Cartão de crédito Itaú']) assert.ok(motivoForaDaSoma(n, {}), n + ' deveria sair da soma');
   for (const n of ['Itaú', 'BNB', 'Bradesco', 'Caixa', 'Banco Interamericano']) assert.equal(motivoForaDaSoma(n, {}), '', n + ' deveria ficar na soma');
   assert.ok(motivoForaDaSoma('Poupança X', { SALDO_FORA_DA_SOMA: 'poupanca' }), 'nome extra por variável, sem acento');
+});
+
+test('empréstimos e financiamentos: parcelas que faltam, saldo, próxima parcela e categorias vistas', () => {
+  const R = require('../src/utils/reuniaoDiretoria');
+  const t = (id, venc, valor, cat, parte = 'Banco X', extra = {}) => R.normalizarTitulo({ id_conta_pag: id, vencimento_pag: venc, valor_pag: valor, nome_fornecedor: parte, categoria_pag: cat, liquidado_pag: 'Nao', lixeira: 'Nao', ...extra }, 'pagar');
+  const titulos = [
+    t(1, '2026-12-05', '1000,00', '2.9 Financiamento de veículos'),
+    t(2, '2027-01-05', '1000,00', '2.9 Financiamento de veículos'),
+    t(3, '2027-02-05', '1000,00', '2.9 Financiamento de veículos'),
+    t(4, '2026-12-10', '500,00', '3.1 Empréstimo bancário', 'Banco Y'),
+    t(5, '2026-12-10', '300,00', '3.5 Material de escritório', 'Papelaria'),
+    t(6, '2026-11-05', '1000,00', '2.9 Financiamento de veículos', 'Banco X', { liquidado_pag: 'Sim' }),
+  ];
+  const f = R.montarFinanciamentos(titulos, { hoje: '2026-12-08', termos: ['financiamento', 'emprestimo'] });
+  assert.equal(f.totais.dividas, 2);
+  assert.equal(f.totais.parcelasFaltando, 4);
+  assert.equal(f.totais.saldo, 350000);
+  const x = f.lista.find((g) => g.credor === 'Banco X');
+  assert.equal(x.parcelasFaltando, 3); assert.equal(x.saldo, 300000); assert.equal(x.atrasadas, 1);
+  assert.equal(x.proximoVencimento, '2027-01-05'); assert.equal(x.ultimoVencimento, '2027-02-05');
+  assert.ok(f.categoriasVistas.some((c) => c.categoria === '3.5 Material de escritório'), 'mostra categoria que não entrou, para conferir o filtro');
+  assert.equal(R.montarFinanciamentos(titulos, { hoje: '2026-12-08', termos: [] }).lista.length, 0);
 });
