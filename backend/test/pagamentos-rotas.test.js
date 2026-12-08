@@ -113,6 +113,17 @@ test('criar lista: a Roberta encaminha 8 de 10; o Beto só vê depois da ciênci
   assert.equal((await chamar('gabriela', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).status, 404, 'quem não tem relação com a lista não vê');
 });
 
+test('conferência automática: quem vê a lista vê a conferência de cada item (só leitura); quem não vê leva 404', async () => {
+  const c = await chamar('beto', 'GET', `/api/pagamentos/listas/${listaDaRoberta}/conferencia`);
+  assert.equal(c.status, 200);
+  const ids = Object.keys(c.corpo.itens);
+  assert.equal(ids.length, 11, 'um resultado por item da lista (8 encaminhados, 2 de fora e o atrasado)');
+  assert.ok(Object.values(c.corpo.itens).every((x) => x.situacao === 'SEM_OC'), 'títulos do teste não têm ordem de compra');
+  assert.equal(c.corpo.totais.semOC, 11);
+  assert.equal((await chamar('gabriela', 'GET', `/api/pagamentos/listas/${listaDaRoberta}/conferencia`)).status, 404);
+  assert.equal((await chamar('ti', 'GET', `/api/pagamentos/listas/${listaDaRoberta}/conferencia`)).status, 404);
+});
+
 test('lista única: com uma lista aberta ninguém abre outra (vale a primeira); cancelar libera', async () => {
   const outra = await chamar('paulo', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['T9'] });
   assert.equal(outra.status, 409);

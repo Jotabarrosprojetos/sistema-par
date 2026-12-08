@@ -55,6 +55,8 @@ function normalizarTitulo(raw, tipo) {
     observacao: String((pagar ? raw.observacoes_pag : raw.observacoes_rec) || '').trim(),
     nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
     categoria: String((pagar ? raw.categoria_pag : raw.categoria_rec) || '').trim(),
+    // ordem de compra do título a pagar (campos diretos que o OPP devolve; o mesmo critério do sync em oppService)
+    oc: pagar ? String(raw.id_pedido || raw.id_pedido_compra || raw.id_ordem_compra || raw.numero_pedido || raw.pedido || raw.nr_pedido || '').trim() : '',
     valor,
     baixado,
     aberto,

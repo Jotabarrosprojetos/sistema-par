@@ -9,6 +9,8 @@ const { createAlert } = require('../services/alertService');
 const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
+const { conferirPagamento } = require('../utils/conferenciaPagamento');
+const { parseDinheiro } = require('../utils/dinheiro');
 
 // Aprovação de pagamentos da diretoria (Beto, 01 e 02/12/2026). Regras em utils/pagamentos.js. Tudo aqui confere o perfil CADASTRADO
 // e as marcas do usuário no banco (Pode_Encaminhar_Pagamentos, Aprova_Pagamentos, Ativo), nunca o que a tela diz.
@@ -265,6 +267,30 @@ router.get('/listas/:id', async (req, res, next) => {
     const conciliacao = P.statusLista(c.lista) === P.STATUS.ENCAMINHADA ? await conciliarComOpp(c.itens) : null;
     res.set('Cache-Control', 'no-store');
     res.json({ ...detalhar(c.lista, c.itens, c.votos, await aprovadoresAtivos(), req.user.id, conciliacao), permissoes: { encaminha: c.p.encaminha, aprova: c.p.aprova, daCiencia: c.p.daCiencia }, meuId: String(req.user.id) });
+  } catch (err) { next(err); }
+});
+
+// GET /api/pagamentos/listas/:id/conferencia: conferência automática de cada item (ordem de compra, contrato, saldo, parcela da vez e as duas
+// tarefas do ClickUp). Só leitura; é um sinal para quem decide, não trava nada. Quem vê a lista vê a conferência.
+router.get('/listas/:id/conferencia', async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res); if (!c) return;
+    const titulos = await carregarTitulos(opp, hojeFortaleza());
+    const porId = new Map(titulos.pagar.map((t) => [String(t.id), t]));
+    const [contratos, vinculos, ocs] = await Promise.all([
+      db.readSheet('Terceirizados'), db.readSheet('Vinculo_Terceirizacao').catch(() => []), db.readSheet('OrdensCompra_OPP').catch(() => []),
+    ]);
+    const ordens = {};
+    for (const o of ocs) { const id = String(o.ID_OC || '').trim(); if (id) ordens[id] = { total: parseDinheiro(o.Valor_Total || 0), pago: parseDinheiro(o.Valor_Liquidado || 0), situacao: o.Situacao || '', fornecedor: o.Nome_Fornecedor || '' }; }
+    const ctx = { contratos, vinculos, ordens, titulosPagar: titulos.pagar, vinculoLigado: process.env.VINCULO_TERCEIRIZACAO === 'true' };
+    const itens = {};
+    for (const i of c.itens) {
+      const t = porId.get(String(i.ID_Titulo));
+      itens[String(i.ID)] = t ? conferirPagamento(t, ctx) : { situacao: 'ATENCAO', resumo: 'O título não está mais em aberto na leitura do OPP (pode ter sido pago, alterado ou excluído).', checks: [] };
+    }
+    const todos = Object.values(itens);
+    res.set('Cache-Control', 'no-store');
+    res.json({ lidoEm: titulos.lidoEm, itens, totais: { confere: todos.filter((x) => x.situacao === 'CONFERE').length, atencao: todos.filter((x) => x.situacao === 'ATENCAO').length, diverge: todos.filter((x) => x.situacao === 'DIVERGE').length, semOC: todos.filter((x) => x.situacao === 'SEM_OC').length } });
   } catch (err) { next(err); }
 });
 

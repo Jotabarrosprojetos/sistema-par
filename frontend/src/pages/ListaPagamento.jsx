@@ -15,6 +15,9 @@ import { reais, dataBR } from '../utils/reuniaoFormat'
 const COR_SITUACAO = { Aprovado: '#15803D', Adiado: '#B45309', Pendente: '#64748B' }
 const ROTULO_OPP = { BAIXADO: ['Baixado no OPP', '#15803D'], EM_ABERTO: ['AINDA EM ABERTO no OPP: confira a baixa', '#B91C1C'], NAO_LOCALIZADO: ['Não localizado na leitura do OPP', '#B45309'] }
 
+const ROTULO_CONF = { CONFERE: 'Confere', ATENCAO: 'Conferir', DIVERGE: 'Não bate', SEM_OC: 'Sem ordem de compra' }
+const COR_CONF = { CONFERE: '#15803D', ATENCAO: '#B45309', DIVERGE: '#B91C1C', SEM_OC: '#64748B' }
+
 export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, ocupado, meuId }) {
   const perm = lista.permissoes
   const decidindo = lista.status === 'Aguardando decisão'
@@ -51,6 +54,14 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           <div style={{ fontWeight: 700 }}>{i.fornecedor}</div>
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {aviso}
+          {i.conferencia && (
+            <details style={{ marginTop: 3, fontSize: 12 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 700, color: COR_CONF[i.conferencia.situacao] }}>{ROTULO_CONF[i.conferencia.situacao]} · {i.conferencia.resumo}</summary>
+              {i.conferencia.checks.map((k) => (
+                <div key={k.nome} style={{ marginLeft: 12, color: c.suave }}><span style={{ fontWeight: 700, color: k.ok === true ? '#15803D' : k.ok === false ? '#B91C1C' : '#B45309' }}>{k.ok === true ? '✓' : k.ok === false ? '✗' : '?'} {k.nome}:</span> {k.texto}</div>
+              ))}
+            </details>
+          )}
           {i.ressalva && <div style={{ fontSize: 12, marginTop: 3, color: '#7C3AED', fontWeight: 600 }}>Pedido de reavaliação: {i.ressalva}</div>}
         </td>
         <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap' }}>{reais(i.valorCentavos)}</td>
@@ -152,7 +163,9 @@ export default function ListaPagamento() {
 
   const carregar = useCallback(async () => {
     try { const r = await api.get(`/pagamentos/listas/${id}`); setLista(r.data); setMeus({}); setErro('') }
-    catch (e) { setErro(e.response?.data?.error || 'Não consegui abrir esta lista.') }
+    catch (e) { setErro(e.response?.data?.error || 'Não consegui abrir esta lista.'); return }
+    // Conferência automática (só leitura, vem depois para não atrasar a lista): se falhar, a lista segue sem ela.
+    try { const r = await api.get(`/pagamentos/listas/${id}/conferencia`); setLista((l) => (l ? { ...l, itens: l.itens.map((i) => ({ ...i, conferencia: r.data.itens[String(i.id)] || null })), totaisConferencia: r.data.totais } : l)) } catch { /* sem conferência */ }
   }, [id])
   useEffect(() => { carregar() }, [carregar])
 
