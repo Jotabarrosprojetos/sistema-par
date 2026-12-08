@@ -166,3 +166,10 @@ test('ninguém lança saldo no Par: as rotas de saldo à mão não existem mais 
   const painel = (await chamar('Diretoria', 'GET', '/reuniao?atualizar=1')).corpo;
   assert.equal(painel.saldos, undefined);
 });
+
+test('caixas fora da soma da reunião: Inter, Fundo Fixo, BNB Veículos/Investimento, Investimento Itaú e cartão; Itaú comum e BNB comum ficam', () => {
+  const { motivoForaDaSoma } = require('../src/services/reuniaoDiretoriaService');
+  for (const n of ['Inter', 'BANCO INTER', 'Fundo Fixo', 'BNB Veículos', 'BNB INVESTIMENTO', 'Investimento Itaú', 'Itau Investimento', 'Cartão de crédito Itaú']) assert.ok(motivoForaDaSoma(n, {}), n + ' deveria sair da soma');
+  for (const n of ['Itaú', 'BNB', 'Bradesco', 'Caixa', 'Banco Interamericano']) assert.equal(motivoForaDaSoma(n, {}), '', n + ' deveria ficar na soma');
+  assert.ok(motivoForaDaSoma('Poupança X', { SALDO_FORA_DA_SOMA: 'poupanca' }), 'nome extra por variável, sem acento');
+});

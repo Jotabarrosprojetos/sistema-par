@@ -44,6 +44,20 @@ async function carregarTitulos(opp, hoje, forcar = false) {
  * "saldo_atual" só existe com Open Finance e não é usado. Saldo vazio vale 0 e conta na lixeira fica fora. Com cache curto.
  */
 const ehCartaoDeCredito = (nome) => /cart[aã]o|cart[oõ]es/i.test(String(nome || ''));
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/**
+ * Caixa que não conta como dinheiro de decisão da reunião (Beto, 08/12/2026): cartão de crédito, Inter, Fundo Fixo, BNB Veículos/Investimento
+ * e Investimento Itaú. Devolve o motivo ou '' (fica na soma). Casa pelo NOME, que vem do OPP a cada leitura; se a Roberta renomear um caixa
+ * fora destes nomes, ele volta para a soma. Pedaços extras de nome em SALDO_FORA_DA_SOMA (separados por vírgula).
+ */
+function motivoForaDaSoma(nome, env = process.env) {
+  const n = semAcento(nome);
+  if (ehCartaoDeCredito(nome)) return 'a fatura já está nas contas a pagar';
+  if (/\binter\b/.test(n) || /fundo fixo/.test(n) || /bnb.*(veiculo|investimento)/.test(n) || /(investimento.*itau|itau.*investimento)/.test(n)) return 'não conta como financeiro para decidir';
+  const extras = String(env.SALDO_FORA_DA_SOMA || '').split(',').map((x) => semAcento(x).trim()).filter(Boolean);
+  if (extras.some((x) => n.includes(x))) return 'não conta como financeiro para decidir';
+  return '';
+}
 let cacheSaldosOpp = { expiraEm: 0, dados: null };
 async function carregarSaldosOpp(opp, forcar = false) {
   if (!forcar && cacheSaldosOpp.dados && cacheSaldosOpp.expiraEm > Date.now()) return cacheSaldosOpp.dados;
@@ -55,14 +69,16 @@ async function carregarSaldosOpp(opp, forcar = false) {
       if (String(b.lixeira || '').toLowerCase().startsWith('s')) continue;
       const nome = String(b.nome_banco_cad || '').trim() || '(sem nome)';
       // Cartão de crédito é saldo de conta do OPP, mas não é dinheiro disponível: a fatura já está diluída nas contas a pagar (Beto, 06/12/2026).
-      contas.push({ id: String(b.id_banco_cad || ''), nome, cartao: ehCartaoDeCredito(nome), saldoCentavos: R.centavos(b.saldo == null || b.saldo === '' ? 0 : b.saldo), atualizadoEm: b.data_mod_banco || '' });
+      const motivoFora = motivoForaDaSoma(nome);
+      contas.push({ id: String(b.id_banco_cad || ''), nome, cartao: ehCartaoDeCredito(nome), fora: !!motivoFora, motivoFora, saldoCentavos: R.centavos(b.saldo == null || b.saldo === '' ? 0 : b.saldo), atualizadoEm: b.data_mod_banco || '' });
     }
     if (itens.length < 250) break;
   }
   contas.sort((a, b) => a.nome.localeCompare(b.nome));
   const dados = {
     lidoEm: new Date().toISOString(), contas,
-    totalCentavos: contas.filter((c) => !c.cartao).reduce((t, c) => t + c.saldoCentavos, 0), // dinheiro disponível: sem os cartões
+    totalCentavos: contas.filter((c) => !c.fora).reduce((t, c) => t + c.saldoCentavos, 0), // dinheiro que conta: sem cartões, investimentos, Inter e Fundo Fixo
+    foraCentavos: contas.filter((c) => c.fora && !c.cartao).reduce((t, c) => t + c.saldoCentavos, 0), // fora da soma, só informado
     cartoesCentavos: contas.filter((c) => c.cartao).reduce((t, c) => t + c.saldoCentavos, 0), // fora da soma, só informado
   };
   cacheSaldosOpp = { expiraEm: Date.now() + CACHE_MS, dados };
@@ -127,4 +143,4 @@ async function montarPainel({ de, ate, forcar = false }, deps) {
 
 function limparCache() { cacheTitulos = { expiraEm: 0, dados: null }; cacheSaldosOpp = { expiraEm: 0, dados: null }; }
 
-module.exports = { ehCartaoDeCredito, LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };
+module.exports = { ehCartaoDeCredito, motivoForaDaSoma, LIMITE_LEITURA_OPP, montarPainel, hojeFortaleza, medicoesDaSemana, ignorarFornecedores, carregarTitulos, carregarSaldosOpp, limparCache };

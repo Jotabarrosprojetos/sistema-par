@@ -140,6 +140,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
   const rc = painel.receber
   const so = painel.saldosOpp
   const [filtroCliente, setFiltroCliente] = useState('')
+  const [filtroNF, setFiltroNF] = useState('ambos') // com NF = título com número de documento (faturado); sem NF = a faturar [PENDENTE DE VALIDAÇÃO com a Roberta]
   const [setorEntregas, setSetorEntregas] = useState('')
   const termo = filtroCliente.trim().toLowerCase()
   const casaCliente = (nome) => !termo || String(nome || '').toLowerCase().includes(termo)
@@ -151,7 +152,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             <Kpi c={c} rotulo="A pagar no mês inteiro" valor={p ? reais(p.totais.mesInteiro) : '—'} />
             <Kpi c={c} rotulo="A receber atrasado" valor={rc ? reais(rc.totais.atrasado) : '—'} cor={rc && rc.totais.atrasado > 0 ? c.ruim : undefined} sub={rc ? `${rc.totais.clientesAtrasados} cliente(s), ${rc.totais.qtdAtrasado} título(s)` : ''} />
             <Kpi c={c} rotulo="A receber no período" valor={rc ? reais(rc.totais.noPeriodo) : '—'} cor={c.ok} />
-            <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.filter((b) => !b.cartao).length} conta(s) sem cartão, lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
+            <Kpi c={c} rotulo="Saldo das contas (OPP)" valor={so ? reais(so.totalCentavos) : '—'} cor={so && so.totalCentavos < 0 ? c.ruim : undefined} sub={so ? `${so.contas.filter((b) => !b.fora).length} conta(s) na soma (sem cartão, investimentos, Inter e Fundo Fixo), lido às ${new Date(so.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })}` : 'sem leitura do OPP'} />
           </div>
 
           <Bloco c={c} titulo="1. Saldos" subtitulo="Contas bancárias lidas direto do OPP (saldo = entradas menos saídas lançadas). A aplicação aparece aqui quando o Financeiro a mantém atualizada no app do OPP (todo dia). Ninguém lança saldo no Par.">
@@ -159,9 +160,9 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 14 }}>
                 <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Conta</th><th style={{ textAlign: 'right', padding: 6 }}>Saldo</th></tr></thead>
                 <tbody>
-                  {so.contas.filter((b) => !b.cartao).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
+                  {so.contas.filter((b) => !b.fora).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
                   <tr><td style={{ padding: 6, fontWeight: 700 }}>Total disponível (sem cartão de crédito)</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
-                  {so.contas.filter((b) => b.cartao).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6, fontStyle: 'italic' }}>{b.nome} (fora da soma: a fatura já está nas contas a pagar)</td><td style={{ padding: 6, textAlign: 'right', fontStyle: 'italic', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
+                  {so.contas.filter((b) => b.fora).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6, fontStyle: 'italic' }}>{b.nome} (fora da soma: {b.motivoFora || 'a fatura já está nas contas a pagar'})</td><td style={{ padding: 6, textAlign: 'right', fontStyle: 'italic', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
                 </tbody>
               </table>
             ) : <div style={{ color: c.ruim, fontSize: 13, marginBottom: 12 }}>Sem leitura dos saldos no OPP agora. Confira no OPP; nada foi estimado.</div>}
@@ -195,26 +196,44 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             )}
           </Bloco>
 
-          <Bloco c={c} titulo="3. Contas a receber" subtitulo="O atrasado agrupado por cliente; clique para abrir os títulos.">
+          <Bloco c={c} titulo="3. Contas a receber" subtitulo="O período na frente, com a soma no fim; depois o atrasado agrupado por cliente (clique para abrir os títulos).">
             <input value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} placeholder="Filtrar por cliente" style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, width: 260, marginBottom: 10 }} />
-            {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (
-              <>
-                {rc.atrasadoPorCliente.filter((g) => casaCliente(g.cliente)).length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada atrasado{termo ? ' para este cliente' : ''}.</div> : rc.atrasadoPorCliente.filter((g) => casaCliente(g.cliente)).map((g) => (
-                  <div key={g.cliente} style={{ borderTop: `1px solid ${c.borda}`, padding: '8px 0' }}>
-                    <div onClick={() => setAberto((a) => ({ ...a, [g.cliente]: !a[g.cliente] }))} style={{ display: 'flex', gap: 12, cursor: 'pointer', alignItems: 'center', color: c.texto }}>
-                      <span style={{ fontWeight: 700, flex: 1 }}>{aberto[g.cliente] ? '▾' : '▸'} {g.cliente}</span>
-                      <span style={{ fontSize: 12, color: c.suave }}>{g.qtd} título(s) · mais antigo há {g.maisAntigoDias} dias</span>
-                      <span style={{ fontWeight: 800, color: c.ruim, minWidth: 120, textAlign: 'right' }}>{reais(g.total)}</span>
-                    </div>
-                    {aberto[g.cliente] && <div style={{ marginTop: 8 }}><Tabela c={c} linhas={g.itens} colunas={COLUNAS_RECEBER} /></div>}
+            <select value={filtroNF} onChange={(e) => setFiltroNF(e.target.value)} title="Com NF = título com número de documento no OPP (faturado). Sem NF = a faturar." style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, marginLeft: 8, marginBottom: 10 }}>
+              <option value="ambos">Com NF e sem NF</option><option value="com">Só com NF (faturado)</option><option value="sem">Só sem NF (a faturar)</option>
+            </select>
+            {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (() => {
+              const casaNF = (t) => filtroNF === 'ambos' || (filtroNF === 'com') === !!String(t.nrDocumento || '').trim()
+              const grupos = rc.atrasadoPorCliente.map((g) => { const itens = g.itens.filter(casaNF); return { ...g, itens, qtd: itens.length, total: itens.reduce((t, x) => t + x.aberto, 0) } }).filter((g) => g.qtd > 0 && casaCliente(g.cliente)).sort((x, y) => y.total - x.total)
+              const totalAtrasado = grupos.reduce((t, g) => t + g.total, 0)
+              const noPeriodo = rc.noPeriodo.filter((t) => casaNF(t) && casaCliente(t.parte))
+              const totalPeriodo = noPeriodo.reduce((t, x) => t + x.aberto, 0)
+              return (
+                <>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '6px 0' }}>A vencer no período ({dataBR(painel.periodo.de)} a {dataBR(painel.periodo.ate)})</div>
+                  <Tabela c={c} linhas={noPeriodo} colunas={COLUNAS_RECEBER} vazio="Nada vence neste período." />
+                  <div style={{ textAlign: 'right', fontWeight: 800, color: c.texto, margin: '8px 0 4px' }}>Soma do período: {reais(totalPeriodo)} ({noPeriodo.length} título(s))</div>
+
+                  <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '20px 0 8px' }}>Atrasado, por cliente</div>
+                  <div style={{ display: 'inline-block', border: `1px solid ${c.borda}`, borderRadius: 10, padding: '8px 14px', marginBottom: 8 }}>
+                    <div style={{ fontSize: 12, color: c.suave }}>Total atrasado no filtro</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: c.ruim }}>{reais(totalAtrasado)}</div>
+                    <div style={{ fontSize: 12, color: c.suave }}>{grupos.reduce((t, g) => t + g.qtd, 0)} título(s) · {grupos.length} cliente(s)</div>
                   </div>
-                ))}
-                <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '16px 0 6px' }}>A vencer no período ({dataBR(painel.periodo.de)} a {dataBR(painel.periodo.ate)})</div>
-                <Tabela c={c} linhas={rc.noPeriodo.filter((t) => casaCliente(t.parte))} colunas={COLUNAS_RECEBER} vazio="Nada vence neste período." />
-                <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '16px 0 6px' }}>Próximos meses (a vencer)</div>
-                <Tabela c={c} linhas={rc.proximosMeses.map((m) => ({ chave: m.mes, mes: m.mes, total: m.total }))} colunas={[{ t: 'Mês', f: (m) => mesBR(m.mes) }, { t: 'A receber', f: (m) => reais(m.total), dir: true, forte: true }]} />
-              </>
-            )}
+                  {grupos.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada atrasado{termo ? ' para este cliente' : ''}.</div> : grupos.map((g) => (
+                    <div key={g.cliente} style={{ borderTop: `1px solid ${c.borda}`, padding: '8px 0' }}>
+                      <div onClick={() => setAberto((a) => ({ ...a, [g.cliente]: !a[g.cliente] }))} style={{ display: 'flex', gap: 12, cursor: 'pointer', alignItems: 'center', color: c.texto }}>
+                        <span style={{ fontWeight: 700, flex: 1 }}>{aberto[g.cliente] ? '▾' : '▸'} {g.cliente}</span>
+                        <span style={{ fontSize: 12, color: c.suave }}>{g.qtd} título(s) · mais antigo há {Math.max(...g.itens.map((x) => x.diasAtraso || 0))} dias</span>
+                        <span style={{ fontWeight: 800, color: c.ruim, minWidth: 120, textAlign: 'right' }}>{reais(g.total)}</span>
+                      </div>
+                      {aberto[g.cliente] && <div style={{ marginTop: 8 }}><Tabela c={c} linhas={g.itens} colunas={COLUNAS_RECEBER} /></div>}
+                    </div>
+                  ))}
+                  <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '16px 0 6px' }}>Próximos meses (a vencer, sem o filtro de NF)</div>
+                  <Tabela c={c} linhas={rc.proximosMeses.map((m) => ({ chave: m.mes, mes: m.mes, total: m.total }))} colunas={[{ t: 'Mês', f: (m) => mesBR(m.mes) }, { t: 'A receber', f: (m) => reais(m.total), dir: true, forte: true }]} />
+                </>
+              )
+            })()}
           </Bloco>
 
           <Bloco c={c} titulo="4. Entregas e medições da semana" subtitulo="Do cronograma do Par e do ClickUp: para cada setor intensificar o que tem a entregar e a cobrar.">
