@@ -139,4 +139,20 @@ router.post('/limpar', async (req, res, next) => {
   }
 });
 
+// POST /api/alertas/zerar-corte { confirmar: true } — nova linha de corte (Beto, 08/12/2026): só a Diretoria; encerra TODOS os alertas
+// ativos de uma vez (Status = Resolvido, nada é apagado, fica na Auditoria). Não reprocessa: no próximo ciclo do motor (dia útil, 08h)
+// nasce de novo só o que continuar errado. Não mexe nos alertas ignorados ("Ignorar 30d"), que seguem suprimidos.
+router.post('/zerar-corte', async (req, res, next) => {
+  try {
+    if (perfilCadastroDe(req.user) !== 'Diretoria') return res.status(403).json({ error: 'Só a Diretoria zera os alertas.' });
+    if (!req.body || req.body.confirmar !== true) return res.status(400).json({ error: 'Confirme o corte (confirmar: true).' });
+    const todos = await db.readSheet('Alertas');
+    const ativos = todos.filter((a) => String(a.Status || '').toLowerCase() === 'ativo');
+    const ids = new Set(ativos.map((a) => a.ID));
+    if (ids.size) await db.updateManyRowsWhere('Alertas', (a) => ids.has(a.ID), { Status: 'Resolvido' });
+    await registrarAuditoria({ tabela: 'Alertas', acao: 'ZERAR_CORTE', nomeRegistro: `${ids.size} alertas encerrados`, usuario: req.user });
+    res.json({ encerrados: ids.size });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

@@ -92,6 +92,20 @@ export default function Alertas() {
     }
   }
 
+  async function handleZerarCorte() {
+    if (!window.confirm('LINHA DE CORTE: isso encerra TODOS os alertas ativos de TODOS os usuários. Nada é apagado e fica na Auditoria. No próximo ciclo (dia útil, 08h) volta só o que continuar errado. Continuar?')) return
+    setLimpando(true)
+    try {
+      const res = await api.post('/alertas/zerar-corte', { confirmar: true })
+      toast.success(`${res.data.encerrados} alertas encerrados. Só o que continuar errado volta no próximo ciclo.`)
+      refreshAlerts()
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Erro ao zerar os alertas')
+    } finally {
+      setLimpando(false)
+    }
+  }
+
   const alertasFiltrados = alerts.filter(a => {
     const cfg = LEVEL[a.Nivel] || LEVEL.info
     if (filtro !== 'Todos' && cfg.label !== filtro) return false
@@ -163,6 +177,13 @@ export default function Alertas() {
             <span className="w-2 h-2 rounded-full bg-blue-500" />
             <span className="text-sm font-bold text-blue-700">{infoCount} Info</span>
           </div>
+          {user?.perfilCadastro === 'Diretoria' && alerts.length > 0 && (
+            <button onClick={handleZerarCorte} disabled={limpando} title="Só a Diretoria: encerra todos os alertas ativos de todos; volta só o que continuar errado"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all"
+              style={{ background: '#FFF7ED', border: '1px solid #FDBA74', color: '#C2410C', cursor: limpando ? 'not-allowed' : 'pointer' }}>
+              Zerar todos (linha de corte)
+            </button>
+          )}
           {alerts.length > 0 && (
             <button className="press-feedback" onClick={handleLimpar} disabled={limpando}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all"
