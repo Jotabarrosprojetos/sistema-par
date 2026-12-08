@@ -118,8 +118,9 @@ test('conferência automática: quem vê a lista vê a conferência de cada item
   assert.equal(c.status, 200);
   const ids = Object.keys(c.corpo.itens);
   assert.equal(ids.length, 11, 'um resultado por item da lista (8 encaminhados, 2 de fora e o atrasado)');
-  assert.ok(Object.values(c.corpo.itens).every((x) => x.situacao === 'SEM_OC'), 'títulos do teste não têm ordem de compra');
-  assert.equal(c.corpo.totais.semOC, 11);
+  assert.equal(Object.values(c.corpo.itens).filter((x) => x.situacao === 'DIVERGE').length, 10, 'as observações "Ordem nro. N" dão a ordem de compra, que não tem contrato no Par');
+  assert.equal(c.corpo.totais.semOC, 1, 'só o atrasado não cita ordem de compra');
+  assert.equal(c.corpo.totais.diverge, 10);
   assert.equal((await chamar('gabriela', 'GET', `/api/pagamentos/listas/${listaDaRoberta}/conferencia`)).status, 404);
   assert.equal((await chamar('ti', 'GET', `/api/pagamentos/listas/${listaDaRoberta}/conferencia`)).status, 404);
 });

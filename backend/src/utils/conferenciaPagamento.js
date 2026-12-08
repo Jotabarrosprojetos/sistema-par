@@ -52,13 +52,18 @@ function conferirPagamento(titulo, ctx = {}) {
   if (!ordem) {
     checks.push(check('Ordem de compra no OPP', null, `A ordem de compra ${oc} não está na cópia do OPP (sincroniza a cada 2 horas). Conferir no OPP.`));
   } else {
-    const total = Math.round((Number(ordem.total) || 0) * 100); const pago = Math.round((Number(ordem.pago) || 0) * 100);
+    const total = Math.round((Number(ordem.total) || 0) * 100);
+    // pago vazio no OPP é "desconhecido" (só parte das ordens vem preenchida), nunca zero: sem ele não dá para afirmar que o título cabe
+    const pagoConhecido = ordem.pago !== null && ordem.pago !== undefined;
+    const pago = pagoConhecido ? Math.round((Number(ordem.pago) || 0) * 100) : 0;
     const aPagar = Math.max(0, total - pago);
-    checks.push(check('Saldo da ordem de compra', titulo.aberto <= aPagar,
+    if (!pagoConhecido) checks.push(check('Saldo da ordem de compra', titulo.aberto > total ? false : null, titulo.aberto > total ? `Este título (${reais(titulo.aberto)}) passa do total da ordem de compra (${reais(total)}).` : `O OPP não informa quanto da ordem de compra já foi pago: não dá para afirmar o saldo. Total da ordem: ${reais(total)}. Conferir no OPP.`));
+    else checks.push(check('Saldo da ordem de compra', titulo.aberto <= aPagar,
       titulo.aberto <= aPagar ? `Este título cabe no saldo da ordem de compra (falta pagar ${reais(aPagar)} de ${reais(total)}).`
         : `Este título (${reais(titulo.aberto)}) passa do que falta pagar da ordem de compra (${reais(aPagar)} de ${reais(total)}).`));
     const contratado = cent(c.Valor_Contratado);
-    if (contratado > 0 && total > 0) {
+    if (!(contratado > 0)) checks.push(check('Valor do contrato', null, 'O contrato no Par está sem valor contratado: não dá para comparar com a ordem de compra.'));
+    else if (total > 0) {
       const igual = Math.abs(contratado - total) <= TOLERANCIA;
       checks.push(check('Valor do contrato', igual, igual ? 'O valor contratado no Par é o da ordem de compra do OPP.' : `Contrato no Par ${reais(contratado)} e ordem de compra no OPP ${reais(total)}: valores diferentes.`));
     }

@@ -38,6 +38,16 @@ function periodoPadrao(hojeISO) {
  * Título do OPP (conta a pagar ou a receber, como a API devolve) no formato do painel.
  * `aberto` = valor ainda não baixado, em centavos (baixa parcial deixa o resto em aberto, como no relatório do Paulo).
  */
+/** Ordem de compra do título a pagar: campo direto do OPP e, na falta, o texto das observações ou do nome ("Ordem nro. 12", "OC: 12", "Pedido nº 12"); mesmo critério do sync em oppService. */
+function ordemDeCompraDoTitulo(raw) {
+  const direto = raw.id_pedido || raw.id_pedido_compra || raw.id_ordem_compra || raw.numero_pedido || raw.pedido || raw.nr_pedido || '';
+  if (direto) return String(direto).trim();
+  const obs = String(raw.observacoes_pag || ''); const nome = String(raw.nome_conta || '');
+  const m = obs.match(/ordem(?:\s+de\s+compra)?\s+n(?:r?o\.?|[º°])\s*(\d+)/i) || obs.match(/\boc\s*[:\-]?\s*(\d+)/i)
+    || obs.match(/\bpedido\s+n[º°]?\s*(\d+)/i) || nome.match(/\boc\s*[:\-]?\s*(\d+)/i);
+  return m ? m[1] : '';
+}
+
 function normalizarTitulo(raw, tipo) {
   const pagar = tipo === 'pagar';
   const valor = centavos(pagar ? raw.valor_pag : raw.valor_rec);
@@ -56,7 +66,7 @@ function normalizarTitulo(raw, tipo) {
     nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
     categoria: String((pagar ? raw.categoria_pag : raw.categoria_rec) || '').trim(),
     // ordem de compra do título a pagar (campos diretos que o OPP devolve; o mesmo critério do sync em oppService)
-    oc: pagar ? String(raw.id_pedido || raw.id_pedido_compra || raw.id_ordem_compra || raw.numero_pedido || raw.pedido || raw.nr_pedido || '').trim() : '',
+    oc: pagar ? ordemDeCompraDoTitulo(raw) : '',
     valor,
     baixado,
     aberto,

@@ -281,7 +281,7 @@ router.get('/listas/:id/conferencia', async (req, res, next) => {
       db.readSheet('Terceirizados'), db.readSheet('Vinculo_Terceirizacao').catch(() => []), db.readSheet('OrdensCompra_OPP').catch(() => []),
     ]);
     const ordens = {};
-    for (const o of ocs) { const id = String(o.ID_OC || '').trim(); if (id) ordens[id] = { total: parseDinheiro(o.Valor_Total || 0), pago: parseDinheiro(o.Valor_Liquidado || 0), situacao: o.Situacao || '', fornecedor: o.Nome_Fornecedor || '' }; }
+    for (const o of ocs) { const id = String(o.ID_OC || '').trim(); if (id) ordens[id] = { total: parseDinheiro(o.Valor_Total || 0), pago: String(o.Valor_Liquidado == null ? '' : o.Valor_Liquidado).trim() === '' ? null : parseDinheiro(o.Valor_Liquidado), situacao: o.Situacao || '', fornecedor: o.Nome_Fornecedor || '' }; }
     const ctx = { contratos, vinculos, ordens, titulosPagar: titulos.pagar, vinculoLigado: process.env.VINCULO_TERCEIRIZACAO === 'true' };
     const itens = {};
     for (const i of c.itens) {

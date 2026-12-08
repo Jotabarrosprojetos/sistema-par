@@ -62,3 +62,26 @@ test('duas ordens de compra iguais em contratos ativos: não escolhe, manda conf
   const r = conferirPagamento(tit(11, '2026-12-10', '100,00', '77'), ctx({ contratos: [contrato, { ...contrato, ID: 'c2' }] }));
   assert.equal(r.situacao, 'ATENCAO');
 });
+
+test('pago vazio no OPP é desconhecido, não zero: não dá "confere" no saldo', () => {
+  const t = tit(12, '2026-12-10', '3000,00', '77');
+  const r = conferirPagamento(t, ctx({ ordens: { 77: { total: 10000, pago: null } } }));
+  assert.equal(r.checks.find((k) => k.nome === 'Saldo da ordem de compra').ok, null);
+  assert.equal(r.situacao, 'ATENCAO');
+  const passa = conferirPagamento(tit(13, '2026-12-10', '10000,01', '77'), ctx({ ordens: { 77: { total: 10000, pago: null } } }));
+  assert.equal(passa.checks.find((k) => k.nome === 'Saldo da ordem de compra').ok, false, 'maior que o total da ordem diverge mesmo sem saber o pago');
+});
+
+test('contrato sem valor contratado não passa em silêncio no valor', () => {
+  const r = conferirPagamento(tit(14, '2026-12-10', '100,00', '77'), ctx({ contratos: [{ ...contrato, Valor_Contratado: '' }] }));
+  assert.equal(r.checks.find((k) => k.nome === 'Valor do contrato').ok, null);
+});
+
+test('ordem de compra também sai do texto das observações ou do nome da conta, como no sync', () => {
+  const oc = (extra) => R.normalizarTitulo({ id_conta_pag: 1, vencimento_pag: '2026-12-10', valor_pag: '1,00', ...extra }, 'pagar').oc;
+  assert.equal(oc({ observacoes_pag: 'Ref. Ordem de compra nº 123' }), '123');
+  assert.equal(oc({ observacoes_pag: 'oc: 45' }), '45');
+  assert.equal(oc({ nome_conta: 'Topografia OC-9' }), '9');
+  assert.equal(oc({ id_pedido: 77, observacoes_pag: 'OC 5' }), '77', 'o campo direto vale mais que o texto');
+  assert.equal(oc({ observacoes_pag: 'serviços de contabilidade' }), '');
+});
