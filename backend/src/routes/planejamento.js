@@ -18,7 +18,7 @@ const MARGEM_MINIMA_PERC      = 23;    // ⚠️ HARDCODE — nunca pode ser men
 const TETO_TERCEIROS_PERC     = 20;    // ⚠️ Soma dos terceirizados sobre o contrato, sem bypass de diretoria
 const AVISO_TERCEIROS_PERC    = 15;
 const LIMITE_ITEM_SOBRE_REF_PERC = 25; // ⚠️ Cada item terceirizado sobre o seu valorRef
-const TETO_CUSTO_PRODUCAO     = 30;    // ⚠️ Equipe Interna + Terceirizados ≤ 30%
+const TETO_CUSTO_PRODUCAO     = 30;    // Terceirizados + Equipe + Despesas internas + Despesas gerais <= 30% do contrato (08/12/2026)
 const CUSTO_HORA_INTERNA      = 36.40; // R$/hora — equipe técnica interna
 const MAX_HORAS_TAREFA        = 16;    // horas — acima disso exige particionamento
 const PRAZO_MAX_PLANEJAMENTO  = 7;     // dias — máximo para sair do status "A PLANEJAR"
@@ -192,7 +192,7 @@ function calcularTotais(dados) {
     .map((t) => ({ servico: t.servico || '', custo: parseBR(t.custo), valorRef: parseBR(t.valorRef) }));
 
   // Custo de produção (30% hardcode)
-  const custoProducaoUltrapassou = custoProducaoPerc > TETO_CUSTO_PRODUCAO;
+  const custoProducaoUltrapassou = passaDoLimitePercentual(custoProducao, V, TETO_CUSTO_PRODUCAO);
 
   // Margem mínima (23% hardcode)
   const margemAbaixoMinimo = lucroPerc < MARGEM_MINIMA_PERC;
@@ -421,7 +421,7 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
 
       if (totais.custoProducaoUltrapassou && !enviadoComRessalva) {
         return res.status(400).json({
-          error: `Custo de produção (${totais.custoProducaoPerc.toFixed(1)}%) ultrapassa o teto de ${TETO_CUSTO_PRODUCAO}%. Revise equipe e terceirizados.`,
+          error: `Custo de produção (${totais.custoProducaoPerc.toFixed(1)}%) ultrapassa o teto de ${TETO_CUSTO_PRODUCAO}%. Revise terceirizados, equipe e despesas.`,
           codigo: 'CUSTO_PRODUCAO_ULTRAPASSOU',
           custoAtual: totais.custoProducaoPerc,
           tetoPermitido: TETO_CUSTO_PRODUCAO,
