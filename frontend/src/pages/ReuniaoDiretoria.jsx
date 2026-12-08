@@ -161,7 +161,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
                 <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Conta</th><th style={{ textAlign: 'right', padding: 6 }}>Saldo</th></tr></thead>
                 <tbody>
                   {so.contas.filter((b) => !b.fora).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6 }}>{b.nome}</td><td style={{ padding: 6, textAlign: 'right', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
-                  <tr><td style={{ padding: 6, fontWeight: 700 }}>Total disponível (sem cartão de crédito)</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
+                  <tr><td style={{ padding: 6, fontWeight: 700 }}>Total que conta (sem cartão, investimentos, Inter e Fundo Fixo)</td><td style={{ padding: 6, textAlign: 'right', fontWeight: 700 }}>{reais(so.totalCentavos)}</td></tr>
                   {so.contas.filter((b) => b.fora).map((b) => <tr key={b.id || b.nome}><td style={{ padding: 6, fontStyle: 'italic' }}>{b.nome} (fora da soma: {b.motivoFora || 'a fatura já está nas contas a pagar'})</td><td style={{ padding: 6, textAlign: 'right', fontStyle: 'italic', color: b.saldoCentavos < 0 ? c.ruim : undefined }}>{reais(b.saldoCentavos)}</td></tr>)}
                 </tbody>
               </table>
