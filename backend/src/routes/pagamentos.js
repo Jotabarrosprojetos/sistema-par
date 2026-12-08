@@ -431,7 +431,7 @@ router.post('/listas/:id/devolver-ajuste', async (req, res, next) => {
 
 // POST /api/pagamentos/listas/:id/ajustar { incluir: [idItem], retirar: [idItem] }: quem criou a lista (e só ela) muda o que é encaminhado enquanto a lista está devolvida para ajuste.
 // Mexe só entre os itens que a lista já trouxe (o período e o atrasado lidos na criação); título fora disso exige cancelar e criar outra lista.
-router.post('/listas/:id/ajustar', serializar(() => 'pagamentos-ajustar'), async (req, res, next) => {
+router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.params.id}`), async (req, res, next) => {
   try {
     const c = await listaParaUsuario(req, res, true); if (!c) return;
     if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista ajusta.' });
@@ -451,7 +451,7 @@ router.post('/listas/:id/ajustar', serializar(() => 'pagamentos-ajustar'), async
 });
 
 // POST /api/pagamentos/listas/:id/reenviar: quem criou devolve a lista ajustada ao Paulo (volta a "Aguardando ciência"). Relê o OPP: título pago nesse meio tempo trava o reenvio.
-router.post('/listas/:id/reenviar', serializar(() => 'pagamentos-reenviar'), async (req, res, next) => {
+router.post('/listas/:id/reenviar', serializar((req) => `pagamentos-ajuste-${req.params.id}`), async (req, res, next) => {
   try {
     const c = await listaParaUsuario(req, res, true); if (!c) return;
     if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista a reenvia.' });
@@ -464,9 +464,12 @@ router.post('/listas/:id/reenviar', serializar(() => 'pagamentos-reenviar'), asy
     const abertos = new Map(R.emAberto(titulos.pagar).map((t) => [String(t.id), t]));
     const fora = marcados.filter((i) => !abertos.has(String(i.ID_Titulo)));
     if (fora.length) return res.status(409).json({ error: 'Alguns pagamentos encaminhados já não estão em aberto no OPP (pagos, estornados, excluídos ou com outra data). Retire-os e reenvie.', codigo: 'FORA_DO_OPP', ids: fora.map((i) => String(i.ID)) });
-    const ajustes = P.ajustesDe(c.lista);
+    // a leitura do OPP leva segundos: relê a lista antes de gravar para não desfazer um cancelamento feito nesse intervalo
+    const atual = await carregarLista(c.lista.ID, true);
+    if (!atual || P.statusLista(atual.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'A lista mudou enquanto o OPP era lido (foi cancelada ou já reenviada). Abra-a de novo.' });
+    const ajustes = P.ajustesDe(atual.lista);
     ajustes[ajustes.length - 1] = { ...ajustes[ajustes.length - 1], reenviadoEm: agoraISO(), reenviadoPor: nome(req) };
-    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ajustes: JSON.stringify(ajustes), Opp_Lido_Em: titulos.lidoEm });
+    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...atual.lista, Ajustes: JSON.stringify(ajustes), Opp_Lido_Em: titulos.lidoEm });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'REENVIADA_APOS_AJUSTE', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { encaminhados: marcados.length }, usuario: req.user });
     try { await createAlert({ tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos de ${c.lista.Criada_Por_Nome} (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) voltou ajustada e aguarda a ciência de quem a devolveu (${ajustes[ajustes.length - 1].por}).`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
