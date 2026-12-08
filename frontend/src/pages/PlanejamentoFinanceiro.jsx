@@ -1327,6 +1327,7 @@ export default function PlanejamentoFinanceiro() {
 
       {!projetoId && (
         <ListaPlanejamentos projetos={projetos} carregando={loadingProjetos} onAbrir={(id) => navigate(`/planejamento/${id}`)}
+          onAtualizar={() => api.get("/projetos?incluirTodos=true").then(r => setProjetos(r.data?.projetos || r.data || [])).catch(() => [])}
           acoesExtras={<>
             <BotaoPar onClick={() => navigate("/relatorios-planejamento")} icone={<FileSpreadsheet size={15} />}>Relatórios</BotaoPar>
             <BotaoPar onClick={abrirRelMed} icone={<TrendingUp size={15} />}>REL. MED</BotaoPar>

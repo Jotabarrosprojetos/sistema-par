@@ -2,6 +2,8 @@
 // Clicar no projeto abre o planejamento; dentro dele há o botão para voltar a esta lista.
 import { useMemo, useState } from 'react'
 import { BadgeDollarSign } from 'lucide-react'
+import { toast } from 'react-hot-toast'
+import api from '../../utils/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { parseDinheiro } from '../../utils/dinheiro'
 import { formatBRL, formatDate } from '../../utils/formatters'
@@ -14,15 +16,16 @@ const SETORES = ['Arquitetura', 'Infraestrutura', 'Saneamento']
 const PREFIXO = { Arquitetura: 'ARQ', Infraestrutura: 'INF', Saneamento: 'SAN' }
 const STATUS_PROJETO = ['Backlog', 'Em Andamento', 'Em Análise', 'Paralisado', 'Concluído', 'Arquivado', 'Aguardando Faturamento', 'Pendência']
 const SEM_PLAN = 'Sem planejamento'
-const ORDEM_PLAN = ['Aprovado', SEM_PLAN, 'Pendente Aprovação', 'Pendente Replanejamento', 'Em Elaboração', 'Rascunho', 'Rejeitado']
+const ORDEM_PLAN = ['Aprovado', SEM_PLAN, 'Pendente Aprovação', 'Pendente Replanejamento', 'Em Elaboração', 'Rascunho', 'Rejeitado', 'Arquivado']
 
 const valorDe = (p) => parseDinheiro(p.Valor_Global)
 const planDe = (p) => p.statusPlanejamento || SEM_PLAN
 
-export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoesExtras }) {
+export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoesExtras, onAtualizar }) {
   const t = useTokens()
   const { user } = useAuth()
   const ehPO = (user?.perfilCadastro || user?.perfil) === 'PO'
+  const ehDiretoria = user?.perfilCadastro === 'Diretoria'
   const [f, setF] = useState({ busca: '', cliente: '', setor: '', status: '', plan: '' })
 
   const unicos = useMemo(() => {
@@ -52,6 +55,7 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
       if (!(p.Nome || '').toLowerCase().includes(b) && !(p.Cliente || '').toLowerCase().includes(b)) return false
     }
     if (f.plan && ignorar !== 'plan' && planDe(p) !== f.plan) return false
+    if (!f.plan && planDe(p) === 'Arquivado') return false // planejamento arquivado só aparece pelo botão do filtro
     return true
   }
 
@@ -61,6 +65,20 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
   const por = (nome) => baseCards.filter((p) => planDe(p) === nome)
   const alternarPlan = (nome) => setF((x) => ({ ...x, plan: x.plan === nome ? '' : nome }))
   const elaboracao = [...por('Em Elaboração'), ...por('Rascunho')]
+
+  async function arquivar(e, p) {
+    e.stopPropagation()
+    const motivo = window.prompt(`Arquivar o planejamento de "${p.Nome}"? Ele deixa de contar em a receber, atraso e conferência; nada é apagado e a Diretoria pode restaurar. Escreva o motivo (mínimo 10 caracteres):`)
+    if (motivo === null) return
+    try { await api.post(`/planejamento/${encodeURIComponent(p.ID_Projeto)}/arquivar`, { motivo }); toast.success('Planejamento arquivado.'); onAtualizar && onAtualizar() }
+    catch (err) { toast.error(err.response?.data?.error || 'Erro ao arquivar') }
+  }
+  async function restaurar(e, p) {
+    e.stopPropagation()
+    if (!window.confirm(`Restaurar o planejamento de "${p.Nome}"? Ele volta ao status de antes do arquivamento.`)) return
+    try { await api.post(`/planejamento/${encodeURIComponent(p.ID_Projeto)}/restaurar`); toast.success('Planejamento restaurado.'); onAtualizar && onAtualizar() }
+    catch (err) { toast.error(err.response?.data?.error || 'Erro ao restaurar') }
+  }
 
   const colunas = useMemo(() => [
     { chave: 'nome', titulo: 'Projeto', largura: 340, fixa: true, valor: (p) => p.Nome || '', render: (p) => <b title={p.Nome}>{p.Nome}</b> },
@@ -72,7 +90,10 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
     { chave: 'entrega', titulo: 'Entrega do contrato', largura: 140, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },
     { chave: 'entregaPlan', titulo: 'Entrega planejada', largura: 140, valor: (p) => p.Data_Entrega_Planejada || '', render: (p) => formatDate(p.Data_Entrega_Planejada) || '—', exportar: (p) => formatDate(p.Data_Entrega_Planejada) || '' },
     { chave: 'abrir', titulo: 'Abrir', largura: 90, ordenavel: false, semExportar: true, render: () => <span style={{ color: COR.acao, fontWeight: 700 }}>Abrir</span> },
-  ], [])
+    ...(ehDiretoria ? [{ chave: 'arquivar', titulo: 'Arquivar', largura: 110, ordenavel: false, semExportar: true, render: (p) => (p.statusPlanejamento === 'Arquivado'
+      ? <BotaoPar onClick={(e) => restaurar(e, p)} style={{ padding: '4px 10px', fontSize: 12 }}>Restaurar</BotaoPar>
+      : (p.statusPlanejamento ? <BotaoPar variante="perigo" onClick={(e) => arquivar(e, p)} style={{ padding: '4px 10px', fontSize: 12 }}>Arquivar</BotaoPar> : '—')) }] : []),
+  ], [ehDiretoria])
   const tabela = useTabelaPar('planejamento-financeiro', colunas, { ocultas: ['status'] })
   const ordenadas = tabela.ordenar(linhas)
 

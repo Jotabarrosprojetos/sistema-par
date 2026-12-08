@@ -453,6 +453,7 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
 
     // Verifica se já existe planejamento para o projeto
     const existing = await db.findOne('Planejamentos', (p) => p.ID_Projeto === dados.idProjeto);
+    if (existing && existing.Status === 'Arquivado') return res.status(409).json({ error: 'Este planejamento está arquivado. A Diretoria precisa restaurá-lo antes de qualquer alteração.', codigo: 'PLANEJAMENTO_ARQUIVADO' });
     // Centro de custo já ligado ao OPP não muda mais (decisão do Beto, 03/12/2026): replanejamento ou tela antiga não trocam nome nem ID.
     Object.assign(dados, aplicarTravaCentroCusto(dados, existing));
     const planData = {
@@ -1898,6 +1899,42 @@ router.post('/migrar-baselines-dup', authMiddleware, authorize(...PERFIS.ESCRITA
       } catch (e) { console.error(`[Migração Baseline] Erro em ${plan.Nome_Projeto}:`, e.message); erros++; }
     }
     res.json({ ok: true, total: aprovados.length, travados, jaExistia, erros });
+  } catch (err) { next(err); }
+});
+
+// ── Arquivar e restaurar planejamento (Beto, 08/12/2026) ─────────────────────
+// Só a Diretoria. Arquivar NÃO apaga: o status vira "Arquivado" (todo filtro "Aprovado" do Par deixa de contar o plano: a receber, atraso,
+// conferência, medições), e o status anterior, o motivo, quem e quando ficam em Dados_JSON._arquivamento para restaurar. Excluir não existe aqui.
+router.post('/:id/arquivar', authMiddleware, async (req, res, next) => {
+  try {
+    if (negarSeNaoDiretoria(req, res, { mensagem: 'Só a Diretoria arquiva planejamento.', codigo: 'SO_DIRETORIA_ARQUIVA' })) return;
+    const motivo = String((req.body || {}).motivo || '').trim();
+    if (motivo.length < 10) return res.status(400).json({ error: 'Explique o motivo do arquivamento (mínimo 10 caracteres).' });
+    const plan = await db.findOne('Planejamentos', (p) => p.ID_Projeto === req.params.id);
+    if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (plan.Status === 'Arquivado') return res.status(409).json({ error: 'Este planejamento já está arquivado.', codigo: 'JA_ARQUIVADO' });
+    const dadosAtuais = (() => { try { return JSON.parse(plan.Dados_JSON || '{}'); } catch { return {}; } })();
+    const arquivamento = { statusAnterior: plan.Status, motivo, por: req.user?.nome || req.user?.email || '', em: new Date().toISOString() };
+    await db.updateRowById('Planejamentos', 'ID', plan.ID, { ...plan, Status: 'Arquivado', Dados_JSON: JSON.stringify({ ...dadosAtuais, _arquivamento: arquivamento }) });
+    await registrarAuditoria({ tabela: 'Planejamentos', acao: 'ARQUIVAR', idRegistro: plan.ID, nomeRegistro: plan.Nome_Projeto, dadosAntes: { status: plan.Status }, dadosDepois: { status: 'Arquivado', motivo }, usuario: req.user });
+    res.json({ ok: true, statusAnterior: plan.Status });
+  } catch (err) { next(err); }
+});
+
+router.post('/:id/restaurar', authMiddleware, async (req, res, next) => {
+  try {
+    if (negarSeNaoDiretoria(req, res, { mensagem: 'Só a Diretoria restaura planejamento.', codigo: 'SO_DIRETORIA_ARQUIVA' })) return;
+    const plan = await db.findOne('Planejamentos', (p) => p.ID_Projeto === req.params.id);
+    if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (plan.Status !== 'Arquivado') return res.status(409).json({ error: 'Este planejamento não está arquivado.', codigo: 'NAO_ARQUIVADO' });
+    const dadosAtuais = (() => { try { return JSON.parse(plan.Dados_JSON || '{}'); } catch { return {}; } })();
+    const anterior = dadosAtuais._arquivamento && dadosAtuais._arquivamento.statusAnterior;
+    if (!anterior || anterior === 'Arquivado') return res.status(409).json({ error: 'Não achei o status de antes do arquivamento. Nada foi alterado; avise o desenvolvimento.', codigo: 'SEM_STATUS_ANTERIOR' });
+    const { _arquivamento, ...resto } = dadosAtuais;
+    const historico = [...(resto._historicoArquivamentos || []), { ..._arquivamento, restauradoEm: new Date().toISOString(), restauradoPor: req.user?.nome || req.user?.email || '' }];
+    await db.updateRowById('Planejamentos', 'ID', plan.ID, { ...plan, Status: anterior, Dados_JSON: JSON.stringify({ ...resto, _historicoArquivamentos: historico }) });
+    await registrarAuditoria({ tabela: 'Planejamentos', acao: 'RESTAURAR', idRegistro: plan.ID, nomeRegistro: plan.Nome_Projeto, dadosAntes: { status: 'Arquivado' }, dadosDepois: { status: anterior }, usuario: req.user });
+    res.json({ ok: true, status: anterior });
   } catch (err) { next(err); }
 });
 
