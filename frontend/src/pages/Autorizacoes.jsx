@@ -74,9 +74,14 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
         <div style={caixa}>
           <b style={{ color: c.texto }}>Solicitar uma autorização</b>
           {!cand && <div style={{ marginTop: 8 }}><BotaoPar variante="primario" onClick={abrirPedido}>Escolher o pagamento</BotaoPar></div>}
-          {cand?.listaAberta && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta (criada por {cand.listaAberta.criadaPor}, {cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
-          {cand && !cand.listaAberta && (
+          {cand?.listaAberta && !cand.listaAberta.liberada && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta (criada por {cand.listaAberta.criadaPor}, {cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
+          {cand?.listaAberta?.liberada && <div style={{ marginTop: 8, color: c.suave, fontSize: 13 }}>A lista de {cand.listaAberta.criadaPor} está devolvida para ajuste (ninguém decidindo). Por enquanto, o pedido excepcional é permitido. Não escolha um pagamento que esteja encaminhado nessa lista.</div>}
+          {cand && (!cand.listaAberta || cand.listaAberta.liberada) && (
             <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12, color: c.suave }}>
+                <button type="button" disabled={ocupado} onClick={abrirPedido} style={{ padding: '5px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: 'transparent', color: c.texto, cursor: 'pointer', fontWeight: 600 }}>Atualizar do OPP</button>
+                {cand.lidoEm && <span>Lido do OPP em {new Date(cand.lidoEm).toLocaleString('pt-BR')}</span>}
+              </div>
               {cand.truncado && <div style={{ color: c.ruim, fontSize: 13 }}>A leitura do OPP pode estar incompleta. Avise o desenvolvimento.</div>}
               <select value={escolhido} onChange={(e) => setEscolhido(e.target.value)} style={campo}>
                 <option value="">— escolha o pagamento em aberto —</option>

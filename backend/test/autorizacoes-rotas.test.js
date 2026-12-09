@@ -354,3 +354,42 @@ test('título que volta cruza lista e autorização: aprovado numa lista aparece
   assert.equal(nova.status, 409);
   assert.equal(nova.corpo.codigo, 'REAPARECE', 'autorização encaminhada vira marca "já autorizado" na lista');
 });
+
+test('lista devolvida para ajuste libera a autorização excepcional até a data limite (09/12/2026); título encaminhado na lista continua barrado', async () => {
+  for (const a of tabelas.Pagamentos_Autorizacoes) if (!a.Cancelada_Em && !a.Encaminhada_Em && !a.Encerrada_Em) a.Cancelada_Em = 'x';
+  for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
+  limparCache();
+  // devolvida para ajuste: sem ciência, com um pedido de ajuste ainda não reenviado
+  tabelas.Pagamentos_Listas.push({ ID: 'LA', Criada_Por_Nome: 'Roberta', Ajustes: JSON.stringify([{ por: 'Paulo', em: '2026-12-09T12:00:00Z', motivo: 'ajustar a lista' }]) });
+  tabelas.Pagamentos_Itens.push({ ID: 'IA', ID_Lista: 'LA', ID_Titulo: 'T5', Encaminhado: 'Sim' });
+  limparCache();
+  const cand = (await chamar('roberta', 'GET', '/api/autorizacoes/candidatos')).corpo;
+  assert.equal(cand.listaAberta.liberada, true);
+  const naLista = await pedir('roberta', 'T5');
+  assert.equal(naLista.status, 409);
+  assert.equal(naLista.corpo.codigo, 'NA_LISTA', 'o mesmo título não pode estar na lista e na autorização (pagamento em duplicidade)');
+  const ok = await pedir('roberta', 'T3');
+  assert.equal(ok.status, 201, 'título fora da lista devolvida pode ser pedido');
+  // passada a data limite, volta a regra atual
+  process.env.AUTORIZACAO_EM_AJUSTE_ATE = '2020-01-01';
+  try {
+    for (const a of tabelas.Pagamentos_Autorizacoes) if (!a.Cancelada_Em && !a.Encaminhada_Em && !a.Encerrada_Em) a.Cancelada_Em = 'x';
+    limparCache();
+    const barrada = await pedir('roberta', 'T6');
+    assert.equal(barrada.status, 409);
+    assert.equal(barrada.corpo.codigo, 'LISTA_ABERTA');
+  } finally { delete process.env.AUTORIZACAO_EM_AJUSTE_ATE; }
+  for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
+});
+
+test('lista devolvida: título com autorização já encaminhada ao Financeiro (ainda aberto no OPP) não volta para a lista', async () => {
+  for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
+  tabelas.Pagamentos_Autorizacoes.push({ ID: 'AENC', ID_Titulo: 'T4', Encaminhada_Em: '2026-12-09T10:00:00Z' });
+  tabelas.Pagamentos_Listas.push({ ID: 'LB', Criada_Por_ID: 'roberta', Criada_Por_Nome: 'Roberta', Ajustes: JSON.stringify([{ por: 'Paulo', em: '2026-12-09T12:00:00Z', motivo: 'ajustar' }]) });
+  tabelas.Pagamentos_Itens.push({ ID: 'IB', ID_Lista: 'LB', ID_Titulo: 'T4', Encaminhado: 'Nao' });
+  limparCache();
+  const r = await chamar('roberta', 'POST', '/api/pagamentos/listas/LB/ajustar', { incluir: ['IB'] });
+  assert.equal(r.status, 409);
+  assert.equal(r.corpo.codigo, 'EM_AUTORIZACAO');
+  for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
+});

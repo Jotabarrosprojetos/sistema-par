@@ -41,6 +41,7 @@ async function carregar(id, fresco) {
   return (await db.readSheet(TABELA)).find((a) => String(a.ID) === String(id)) || null;
 }
 
+function limpaCacheListas() { if (typeof db.invalidarCache === 'function') for (const tb of ['Pagamentos_Listas', 'Pagamentos_Itens']) db.invalidarCache(tb); }
 async function listaAberta() {
   return (await db.readSheet('Pagamentos_Listas')).find((l) => P.listaAberta(l)) || null;
 }
@@ -95,7 +96,7 @@ router.get('/candidatos', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     res.json({
       hoje: l.hoje, lidoEm: l.lidoEm, truncado: l.truncado,
-      listaAberta: aberta ? { id: aberta.ID, criadaPor: aberta.Criada_Por_Nome, status: P.statusLista(aberta) } : null,
+      listaAberta: aberta ? { id: aberta.ID, criadaPor: aberta.Criada_Por_Nome, status: P.statusLista(aberta), liberada: P.autorizacaoLiberadaComLista(aberta, l.hoje) } : null,
       titulos: l.titulos.map((t) => ({ id: String(t.id), fornecedor: t.parte, descricao: [t.descricao, t.observacao].filter(Boolean).join(' · '), vencimento: t.vencimento, valorCentavos: t.aberto, emAutorizacao: emCurso.has(String(t.id)) }))
         .sort((x, y) => x.vencimento.localeCompare(y.vencimento) || x.fornecedor.localeCompare(y.fornecedor)).slice(0, 600),
     });
@@ -112,7 +113,13 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
     if (String(motivo || '').trim().length < 10) return res.status(400).json({ error: 'Explique por que este pagamento não pode esperar a lista (mínimo 10 caracteres).' });
     limpaCache();
     const aberta = await listaAberta();
-    if (aberta) return res.status(409).json({ error: `Há uma lista aberta (criada por ${aberta.Criada_Por_Nome}, ${P.statusLista(aberta)}). A autorização excepcional só vale fora de lista aberta: conclua ou cancele a lista antes.`, codigo: 'LISTA_ABERTA', idListaAberta: aberta.ID });
+    if (aberta && !P.autorizacaoLiberadaComLista(aberta, hojeFortaleza())) return res.status(409).json({ error: `Há uma lista aberta (criada por ${aberta.Criada_Por_Nome}, ${P.statusLista(aberta)}). A autorização excepcional só vale fora de lista aberta: conclua ou cancele a lista antes.`, codigo: 'LISTA_ABERTA', idListaAberta: aberta.ID });
+    if (aberta) {
+      // lista devolvida para ajuste: o mesmo título não pode estar na lista (encaminhado) e numa autorização ao mesmo tempo (pagamento em duplicidade)
+      limpaCacheListas();
+      const naLista = (await db.readSheet('Pagamentos_Itens')).some((i) => String(i.ID_Lista) === String(aberta.ID) && String(i.ID_Titulo) === String(idTitulo) && i.Encaminhado === 'Sim');
+      if (naLista) return res.status(409).json({ error: 'Este pagamento está encaminhado na lista devolvida para ajuste. Retire-o da lista antes de pedir a autorização excepcional.', codigo: 'NA_LISTA' });
+    }
     const todas = await db.readSheet(TABELA);
     if (todas.some((a) => A.emAndamento(a) && String(a.ID_Titulo) === String(idTitulo))) return res.status(409).json({ error: 'Este pagamento já tem uma autorização em andamento.', codigo: 'EM_ANDAMENTO' });
     const l = await lerTituloNoOpp(idTitulo);
@@ -152,7 +159,7 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
     // segunda checagem, logo antes de gravar: a leitura do OPP levou segundos e uma lista pode ter sido aberta nesse intervalo
     limpaCache();
     const abertaAgora = await listaAberta();
-    if (abertaAgora) return res.status(409).json({ error: 'Uma lista foi aberta agora há pouco. A autorização excepcional só vale fora de lista aberta.', codigo: 'LISTA_ABERTA', idListaAberta: abertaAgora.ID });
+    if (abertaAgora && !P.autorizacaoLiberadaComLista(abertaAgora, hojeFortaleza())) return res.status(409).json({ error: 'Uma lista foi aberta agora há pouco. A autorização excepcional só vale fora de lista aberta.', codigo: 'LISTA_ABERTA', idListaAberta: abertaAgora.ID });
     await db.insertRow(TABELA, nova);
     registrarAuditoria({ tabela: TABELA, acao: 'SOLICITACAO', idRegistro: nova.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(nova)}`, dadosDepois: { cienciaAutomatica: diretoriaCiente, reaparecido: !!avisoTipo }, usuario: req.user }); // sem fornecedor, valor nem motivo
     try {

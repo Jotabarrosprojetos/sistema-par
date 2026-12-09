@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast'
 import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { reais, dataBR } from '../utils/reuniaoFormat'
+import SomasSelecao from '../components/SomasSelecao'
 
 // Uma lista de pagamentos para a decisão da diretoria (Beto, 01 e 02/12/2026). Serve também de documento: depois de encaminhada ao
 // Financeiro, "Imprimir / salvar PDF" gera o registro do que foi aprovado, adiado, incluído e retirado, com quem decidiu e quando, e
@@ -72,6 +73,10 @@ function ComprasDaFatura({ idLista, idItem, c }) {
 
 export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, ocupado, meuId }) {
   const perm = lista.permissoes
+  const [vetar, setVetar] = useState({})
+  const [devolvendo, setDevolvendo] = useState(false)
+  const [consideracao, setConsideracao] = useState('')
+  const naCiencia = lista.status === 'Aguardando ciência' && perm.daCiencia
   const decidindo = lista.status === 'Aguardando decisão'
   const validando = lista.status === 'Aguardando validação'
   const encaminhada = lista.status === 'Encaminhada ao Financeiro'
@@ -109,6 +114,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {i.faturaCartao && <ComprasDaFatura idLista={lista.id} idItem={i.id} c={c} />}
           {aviso}
+          {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado por {i.vetadoPor}{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
           {i.conferencia && (
             <details style={{ marginTop: 3, fontSize: 12 }}>
               <summary style={{ cursor: 'pointer', fontWeight: 700, color: COR_CONF[i.conferencia.situacao] }}>{ROTULO_CONF[i.conferencia.situacao]} · {i.conferencia.resumo}</summary>
@@ -126,6 +132,11 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>{v.por}: {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
           {encaminhada && i.situacao === 'Aprovado' && i.opp && <div style={{ fontSize: 11, fontWeight: 700, color: ROTULO_OPP[i.opp][1] }}>{ROTULO_OPP[i.opp][0]}</div>}
         </td>
+        {naCiencia && (
+          <td className="nao-imprime" style={{ padding: '6px 8px', textAlign: 'center' }}>
+            {i.encaminhado ? <input type="checkbox" aria-label="Segue para aprovação" checked={!vetar[i.id]} onChange={(e) => setVetar((m) => ({ ...m, [i.id]: !e.target.checked }))} /> : null}
+          </td>
+        )}
         {euAjusto && (
           <td className="nao-imprime" style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
             <button disabled={ocupado} onClick={() => aoAjustar(i.encaminhado ? { retirar: [i.id] } : { incluir: [i.id] })} style={botao(c)}>{i.encaminhado ? 'Retirar' : 'Incluir'}</button>
@@ -145,7 +156,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
     )
   }
   const mostraVoto = decidindo && perm.aprova && !lista.jaConclui
-  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}</tr>)
+  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Segue p/ aprovação</th>}</tr>)
   const tabela = (itens, vazio) => itens.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div> : (
     <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{itens.map((i) => <Linha key={i.id} i={i} />)}</tbody></table></div>
   )
@@ -181,6 +192,23 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
             {lista.devolucoes.map((d, k) => <div key={k}><b>Pedido de reavaliação de {d.por}</b> ({hora(d.em)}): {d.justificativa}</div>)}
           </div>
         )}
+        {(() => {
+          // Diretoria decidindo: solicitado = o que foi encaminhado; aprovação = o que está como Aprovado na decisão em andamento (inclui o que a Diretoria acrescentou).
+          if (decidindo && perm.aprova) {
+            const aprovadoAgora = (i) => ((meus[i.id] && meus[i.id].decisao) || i.meuVoto) === 'Aprovado'
+            return <SomasSelecao c={c} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={lista.itens.filter(aprovadoAgora).reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={lista.itens.filter(aprovadoAgora).length} />
+          }
+          // Paulo na ciência: solicitado = o que a lista encaminhou; para aprovação = o que continua marcado; o saldo é o que fica vetado.
+          if (naCiencia) {
+            const seguem = encaminhados.filter((i) => !vetar[i.id])
+            return <SomasSelecao c={c} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={seguem.reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={seguem.length} />
+          }
+          // Quem montou a lista, devolvida para ajuste: solicitado = tudo o que a lista trouxe; para aprovação = o que está encaminhado agora.
+          if (emAjuste && perm.encaminha) {
+            return <SomasSelecao c={c} solicitadoCentavos={lista.itens.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={lista.itens.length} qtdSelecionado={encaminhados.length} />
+          }
+          return null
+        })()}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginTop: 10, fontSize: 13 }}>
           <span><b style={{ color: '#15803D' }}>Aprovado: {reais(t.aprovadoCentavos)}</b> ({t.qtdAprovados})</span>
           <span><b style={{ color: '#B45309' }}>Adiado: {reais(t.adiadoCentavos)}</b> ({t.qtdAdiados})</span>
@@ -196,8 +224,8 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </div>
         )}
         <div className="nao-imprime" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-          {lista.status === 'Aguardando ciência' && perm.daCiencia && <button disabled={ocupado} onClick={aoCiencia} style={botao(c, true)}>Passar à Diretoria (dar ciência)</button>}
-          {lista.status === 'Aguardando ciência' && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolverAjuste} style={botao(c)}>Devolver à {lista.criadaPor} para ajuste</button>}
+          {naCiencia && (() => { const n = encaminhados.filter((i) => vetar[i.id]).length; const seguem = encaminhados.filter((i) => !vetar[i.id]); return <button disabled={ocupado || seguem.length === 0} onClick={() => aoCiencia(n > 0 ? seguem.map((i) => i.id) : undefined)} style={botao(c, true)}>{n > 0 ? `Mandar à Diretoria só os marcados (${seguem.length}) e vetar ${n}` : 'Passar à Diretoria (dar ciência)'}</button> })()}
+          {naCiencia && <button disabled={ocupado} onClick={() => setDevolvendo((v) => !v)} style={botao(c)}>Devolver à {lista.criadaPor} para ajuste</button>}
           {euAjusto && <button disabled={ocupado} onClick={aoReenviar} style={botao(c, true)}>Reenviar ao {(lista.ajustes[lista.ajustes.length - 1] || {}).por || 'Paulo'}</button>}
           {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com {lista.criadaPor} para ajuste. Ela reenvia quando terminar.</span>}
           {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
@@ -210,6 +238,17 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {(encaminhada || validando) && <button onClick={() => window.print()} style={botao(c, true)}>Imprimir / salvar PDF</button>}
         </div>
       </div>
+      {naCiencia && devolvendo && (
+        <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
+          <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Devolver à {lista.criadaPor} para ajuste</div>
+          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>Escreva o que não localizou ou o que ela deve ajustar. A lista volta para ela e a Diretoria não a vê enquanto isso. Os itens desmarcados em "Segue p/ aprovação" vão como "não localizado".</div>
+          <textarea value={consideracao} onChange={(e) => setConsideracao(e.target.value)} rows={4} placeholder="Considerações para a Roberta (mínimo 10 caracteres)" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button disabled={ocupado || consideracao.trim().length < 10} onClick={() => aoDevolverAjuste(consideracao.trim(), encaminhados.filter((i) => vetar[i.id]).map((i) => i.id))} style={botao(c, true)}>Devolver com as considerações</button>
+            <button disabled={ocupado} onClick={() => setDevolvendo(false)} style={botao(c)}>Voltar</button>
+          </div>
+        </div>
+      )}
       {bloco(`Encaminhados por ${lista.criadaPor}`, 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
       {bloco('Demais pagamentos do período e atrasados (não encaminhados)', 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
     </div>
@@ -251,7 +290,7 @@ export default function ListaPagamento() {
       <style>{'@media print { .nao-imprime { display: none !important } body { background: #fff !important } }'}</style>
       <div className="nao-imprime" style={{ marginBottom: 10 }}><Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>Pagamentos da semana</Link></div>
       <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
-        aoCiencia={() => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`), 'Ciência registrada.')}
+        aoCiencia={(marcados) => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`, marcados ? { marcados } : {}), marcados ? 'Ciência registrada; os não marcados ficaram vetados.' : 'Ciência registrada.')}
         aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos.')}
         aoConcluir={() => { if (window.confirm('Concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.')) acao(() => api.post(`/pagamentos/listas/${id}/concluir`), 'Decisão concluída.') }}
         aoEncaminhar={() => { if (window.confirm('Encaminhar ao Financeiro o que foi aprovado? O que foi adiado fica de fora e a lista não muda mais.')) acao(() => api.post(`/pagamentos/listas/${id}/encaminhar`), 'Lista encaminhada ao Financeiro.') }}
@@ -261,7 +300,7 @@ export default function ListaPagamento() {
           const itens = lista.itens.filter((i) => i.situacao === 'Adiado' && i.divergencia).map((i) => ({ idItem: i.id, texto: justificativa }))
           acao(() => api.post(`/pagamentos/listas/${id}/devolver`, { justificativa, itens }), 'Lista devolvida para reavaliação.')
         }}
-        aoDevolverAjuste={() => { const motivo = window.prompt('O que ajustar na lista antes de ir à Diretoria? (mínimo 10 caracteres) A lista volta para quem a criou e a Diretoria não a vê enquanto isso.'); if (motivo) acao(() => api.post(`/pagamentos/listas/${id}/devolver-ajuste`, { motivo, itens: lista.itens.filter((i) => i.conferencia && i.conferencia.situacao === 'DIVERGE').map((i) => ({ idItem: i.id, texto: i.conferencia.resumo })) }), 'Lista devolvida para ajuste.') }}
+        aoDevolverAjuste={(motivo, naoLocalizados = []) => { const nao = new Set(naoLocalizados.map(String)); const itens = lista.itens.filter((i) => nao.has(String(i.id)) || (i.conferencia && i.conferencia.situacao === 'DIVERGE')).map((i) => ({ idItem: i.id, texto: nao.has(String(i.id)) ? 'Não localizado ou não reconhecido por quem deu a ciência' : i.conferencia.resumo })); return acao(() => api.post(`/pagamentos/listas/${id}/devolver-ajuste`, { motivo, itens }), 'Lista devolvida para ajuste.') }}
         aoAjustar={(corpo) => acao(() => api.post(`/pagamentos/listas/${id}/ajustar`, corpo))}
         aoReenviar={() => { if (window.confirm('Reenviar a lista ajustada? O Par confere de novo se cada pagamento ainda está em aberto no OPP.')) acao(() => api.post(`/pagamentos/listas/${id}/reenviar`), 'Lista reenviada.') }}
         aoCancelar={() => { const motivo = window.prompt('Por que cancelar esta lista? (mínimo 10 caracteres) Ela sai do fluxo e libera a abertura de outra.'); if (motivo) acao(() => api.post(`/pagamentos/listas/${id}/cancelar`, { motivo }), 'Lista cancelada.') }} />

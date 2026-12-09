@@ -96,6 +96,17 @@ function statusLista(lista) {
 const listaAberta = (lista) => ![STATUS.ENCAMINHADA, STATUS.CANCELADA].includes(statusLista(lista));
 
 /**
+ * Regra TEMPORÁRIA (Beto, 09/12/2026): enquanto a lista está "Devolvida para ajuste" (parada com quem a montou, ninguém decidindo), a
+ * autorização excepcional pode ser solicitada. Com a lista na ciência, na decisão ou na validação, continua barrada. Vale até a data de
+ * AUTORIZACAO_EM_AJUSTE_ATE (AAAA-MM-DD, padrão 2026-12-31); em janeiro volta sozinha a regra de "só fora de lista aberta".
+ */
+function autorizacaoLiberadaComLista(lista, hojeISO, env = process.env) {
+  if (!lista || statusLista(lista) !== STATUS.AJUSTE) return false;
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(String(env.AUTORIZACAO_EM_AJUSTE_ATE || '')) ? env.AUTORIZACAO_EM_AJUSTE_ATE : '2026-12-31';
+  return String(hojeISO || '') <= ate;
+}
+
+/**
  * Quem vê a lista: o encaminhador (Paulo, Roberta, quem tem a permissão) e quem a criou sempre; os aprovadores só depois da ciência;
  * o Financeiro (quem vai pagar) só depois de encaminhada.
  */
@@ -161,4 +172,4 @@ function totais(itens) {
   };
 }
 
-module.exports = { STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, ajustesDe, ajusteAberto, listaAberta, listaVisivelPara, divergente, avisosDosTitulos, totais };
+module.exports = { STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, ajustesDe, ajusteAberto, listaAberta, autorizacaoLiberadaComLista, listaVisivelPara, divergente, avisosDosTitulos, totais };

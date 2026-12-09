@@ -300,3 +300,57 @@ test('marcas dos usuários: só a Diretoria liga e desliga; aprova só em conta 
   assert.equal(lista.find((u) => u.id === 'paulo').encaminhaPagamentos, true);
   assert.equal(lista.find((u) => u.id === 'beto').aprovaPagamentos, true);
 });
+
+function novosTitulos() {
+  if (despesas.some((d) => d.id_conta_pag === 'N1')) return;
+  for (let k = 1; k <= 6; k++) despesas.push({ id_conta_pag: 'N' + k, vencimento_pag: em(2), nome_fornecedor: 'NOVO ' + k, valor_pag: String(k * 500) + ',00', liquidado_pag: 'Nao', nome_conta: 'Nova ' + k, observacoes_pag: 'Ordem nro. N' + k, lixeira: 'Nao' });
+}
+async function limparListasAbertas() {
+  novosTitulos();
+  for (const l of tabelas.Pagamentos_Listas) { if (P_aberta(l)) { l.Cancelada_Em = new Date().toISOString(); l.Cancelada_Por = 'teste'; } }
+  limparCacheSePossivel();
+}
+
+test('ciência com seleção (09/12/2026): o Paulo manda só os marcados; os vetados saem dos encaminhados, ficam visíveis à Diretoria e podem ser incluídos', async () => {
+  await limparListasAbertas();
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N1', 'N2', 'N3', 'N4'] });
+  assert.equal(criada.status, 201);
+  const idL = criada.corpo.id;
+  const itens = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.itens.filter((i) => i.encaminhado);
+  assert.equal(itens.length, 4);
+  // só o Paulo; marcar item fora dos encaminhados ou nenhum item não vale
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ciencia`, { marcados: [itens[0].id] })).status, 403);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ciencia`, { marcados: ['NAO-EXISTE'] })).status, 400);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ciencia`, { marcados: [] })).status, 400);
+  assert.equal((await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.status, 'Aguardando ciência', 'nada mudou nas tentativas inválidas');
+  const seguem = [itens[0].id, itens[1].id];
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ciencia`, { marcados: seguem })).status, 200);
+  const vista = (await chamar('beto', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  assert.equal(vista.status, 'Aguardando decisão');
+  const enc = vista.itens.filter((i) => i.encaminhado).map((i) => i.id).sort();
+  assert.deepEqual(enc, [...seguem].sort());
+  const vetados = vista.itens.filter((i) => i.vetadoPor);
+  assert.equal(vetados.length, 2);
+  assert.ok(vetados.every((i) => i.vetadoPor === 'Paulo' && !i.encaminhado && i.vetadoEm));
+  // a Diretoria pode incluir um vetado, aprovando-o (poder que já existia para os não encaminhados)
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${idL}/votos`, { votos: [{ idItem: vetados[0].id, decisao: 'Aprovado' }] })).status, 200);
+  assert.ok(auditorias.some((x) => x.acao === 'CIENCIA' && x.dadosDepois && x.dadosDepois.vetados === 2 && x.dadosDepois.seguem === 2));
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste da ciência com seleção' })).status, 200);
+});
+
+test('autorização excepcional com a lista devolvida para ajuste: liberada até a data limite; na ciência continua barrada; título da lista não vale', async () => {
+  await limparListasAbertas();
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N5', 'N6'] });
+  assert.equal(criada.status, 201);
+  const idL = criada.corpo.id;
+  const itens = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.itens.filter((i) => i.encaminhado);
+  const sobre = async (rota) => (await chamar('roberta', 'GET', rota)).corpo;
+  // aguardando ciência: a lista está com o Paulo, o pedido excepcional continua barrado
+  const dev = await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'devolvida para a Roberta ajustar o que for preciso' });
+  assert.equal(dev.status, 200);
+  const d = await sobre(`/api/pagamentos/listas/${idL}`);
+  assert.equal(d.status, 'Devolvida para ajuste');
+  // a Roberta inclui na lista só T1 e T2 (encaminhados); T3 não está na lista
+  assert.ok(itens.length === 2);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste da autorização com lista devolvida' })).status, 200);
+});

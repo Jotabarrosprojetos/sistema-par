@@ -54,6 +54,12 @@ async function retratoAprovadores() {
 function limpaCache(tabelas) { if (typeof db.invalidarCache === 'function') for (const t of tabelas) db.invalidarCache(t); }
 const TABELAS_PAGAMENTOS = ['Pagamentos_Listas', 'Pagamentos_Itens', 'Pagamentos_Votos'];
 
+/** Títulos com autorização excepcional em andamento OU já encaminhada ao Financeiro (o título segue aberto no OPP até a baixa: incluir na lista pagaria duas vezes). */
+async function titulosEmAutorizacao() {
+  limpaCache(['Pagamentos_Autorizacoes']);
+  return new Set((await db.readSheet('Pagamentos_Autorizacoes')).filter((a) => !a.Cancelada_Em && !a.Encerrada_Em).map((a) => String(a.ID_Titulo)));
+}
+
 async function carregarLista(id, fresco) {
   if (fresco) limpaCache(TABELAS_PAGAMENTOS);
   const lista = (await db.readSheet('Pagamentos_Listas')).find((l) => String(l.ID) === String(id));
@@ -103,7 +109,7 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
     return {
       id: i.ID, idTitulo: i.ID_Titulo, fornecedor: i.Fornecedor, descricao: i.Descricao, vencimento: i.Vencimento,
       valorCentavos: Number(i.Valor_Centavos) || 0, diasAtraso: Number(i.Dias_Atraso) || 0, encaminhado: i.Encaminhado === 'Sim',
-      aviso: i.Aviso || '', avisoTipo: i.Aviso_Tipo || '',
+      aviso: i.Aviso || '', avisoTipo: i.Aviso_Tipo || '', vetadoPor: i.Vetado_Por || '', vetadoEm: i.Vetado_Em || '',
       faturaCartao: ehFaturaCartao({ descricao: i.Descricao, parte: i.Fornecedor }),
       ressalva: ressalvas.get(String(i.ID)) || '',
       votos: ult.map((v) => ({ por: v.por, decisao: v.decisao, em: v.em, excepcional: v.excepcional, motivo: v.motivo })),
@@ -333,8 +339,23 @@ router.post('/listas/:id/ciencia', async (req, res, next) => {
     if (P.statusLista(c.lista) !== P.STATUS.CIENCIA) return res.status(409).json({ error: 'Esta lista já tem ciência ou já foi decidida.' });
     const retrato = await retratoAprovadores();
     if (!retrato) return res.status(409).json({ error: MSG_MIN_APROVADORES });
-    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agoraISO(), ...retrato });
-    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CIENCIA', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, usuario: req.user });
+    // Ciência com seleção (Beto, 09/12/2026): `marcados` = itens encaminhados que SEGUEM para a Diretoria; os demais encaminhados ficam vetados
+    // por quem dá a ciência (saem dos encaminhados, mas a Diretoria os vê, com quem vetou, e pode incluí-los). Sem `marcados`, passa tudo, como antes.
+    const marcados = req.body && Array.isArray(req.body.marcados) ? req.body.marcados.map(String) : null;
+    let vetados = [];
+    if (marcados) {
+      const encaminhados = c.itens.filter((i) => i.Encaminhado === 'Sim');
+      const idsEnc = new Set(encaminhados.map((i) => String(i.ID)));
+      if (marcados.some((id) => !idsEnc.has(id))) return res.status(400).json({ error: 'Só se marcam itens que a lista encaminhou.' });
+      if (marcados.length === 0) return res.status(400).json({ error: 'Marque ao menos um pagamento para seguir; se nada segue, devolva a lista para ajuste.' });
+      const seguem = new Set(marcados);
+      vetados = encaminhados.filter((i) => !seguem.has(String(i.ID)));
+    }
+    const agora = agoraISO();
+    for (const i of vetados) await db.updateRowById('Pagamentos_Itens', 'ID', i.ID, { ...i, Encaminhado: 'Nao', Vetado_Por: nome(req), Vetado_Em: agora });
+    await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agora, ...retrato });
+    if (vetados.length) limpaCache(TABELAS_PAGAMENTOS);
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CIENCIA', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: marcados ? { seguem: marcados.length, vetados: vetados.length } : undefined, usuario: req.user });
     try { await createAlert({ tipo: 'PAGAMENTOS_DECISAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) com ciência de ${nome(req)}: pronta para a decisão de quem aprova.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
   } catch (err) { next(err); }
@@ -473,6 +494,11 @@ router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.
     const porId = new Map(c.itens.map((i) => [String(i.ID), i]));
     if ([...inc, ...ret].some((id) => !porId.has(id)) || [...inc].some((id) => ret.has(id))) return res.status(400).json({ error: 'Itens inválidos para o ajuste.' });
     if (inc.size + ret.size === 0) return res.status(400).json({ error: 'Marque o que incluir ou retirar.' });
+    if (inc.size) {
+      const emAut = await titulosEmAutorizacao();
+      const dup = [...inc].filter((id) => emAut.has(String(porId.get(id).ID_Titulo)));
+      if (dup.length) return res.status(409).json({ error: 'Há pagamento a incluir que já tem uma autorização excepcional em andamento. Não inclua na lista: seria pago duas vezes.', codigo: 'EM_AUTORIZACAO', ids: dup });
+    }
     for (const id of inc) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Sim' });
     for (const id of ret) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Nao' });
     limpaCache(TABELAS_PAGAMENTOS);
@@ -489,6 +515,9 @@ router.post('/listas/:id/reenviar', serializar((req) => `pagamentos-ajuste-${req
     if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
     const marcados = c.itens.filter((i) => i.Encaminhado === 'Sim');
     if (marcados.length === 0) return res.status(409).json({ error: 'Deixe ao menos um pagamento encaminhado antes de reenviar.' });
+    const emAutRe = await titulosEmAutorizacao();
+    const dupRe = marcados.filter((i) => emAutRe.has(String(i.ID_Titulo)));
+    if (dupRe.length) return res.status(409).json({ error: 'Há pagamento encaminhado que já tem uma autorização excepcional em andamento. Retire-o da lista antes de reenviar: seria pago duas vezes.', codigo: 'EM_AUTORIZACAO', ids: dupRe.map((i) => String(i.ID)) });
     limparCache();
     const titulos = await carregarTitulos(opp, hojeFortaleza());
     if (titulos.truncado) return res.status(409).json({ error: 'A leitura do OPP chegou ao limite de registros e pode estar incompleta. Não é seguro reenviar agora; avise o desenvolvimento.' });
