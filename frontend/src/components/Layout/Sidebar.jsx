@@ -57,6 +57,8 @@ const NAV_GROUPS = [
       { to: '/pagamentos',            label: 'Pagamentos da semana',     icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
       { to: '/autorizacoes',          label: 'Autorizações de pagamento', icon: BanknotesIcon,              perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
       { to: '/cartao-de-credito',     label: 'Cartão de crédito',        icon: BanknotesIcon,               perfis: ['Financeiro', 'Comercial', 'Diretoria'] },
+      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
+      { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
     ],
   },
   {
@@ -74,8 +76,6 @@ const NAV_GROUPS = [
       { to: '/alertas',        label: 'Central de Alertas',     icon: BellAlertIcon },
       { to: '/cartilha',       label: 'Cartilha do Par',        icon: BookOpenIcon },
       { to: '/auditoria',      label: 'Auditoria',              icon: ClockIcon,                perfis: ['Admin', 'Diretoria'] },
-      { to: '/vincular-os',    label: 'Vincular OS OPP',        icon: KeyIcon,                  perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
-      { to: '/importacao-opp', label: 'Importar Opportune',     icon: ArrowUpTrayIcon,          perfis: ['Financeiro', 'Coordenador', 'Diretoria'] },
       { to: '/configuracoes',  label: 'Configurações',          icon: Cog6ToothIcon,            perfis: ['Admin', 'Coordenador', 'Diretoria'] },
     ],
   },
