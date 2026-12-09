@@ -125,7 +125,7 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
                   { rotulo: 'Atrasados', valor: ls.filter((t) => t.diasAtraso > 0).length, tom: ls.some((t) => t.diasAtraso > 0) ? 'critico' : undefined, sub: reais(somaCentavos(ls.filter((t) => t.diasAtraso > 0).map((t) => t.aberto))), filtro: (t) => t.diasAtraso > 0 },
                   { rotulo: 'Marcados para encaminhar', valor: ids.length, sub: reais(totalMarcado), filtro: (t) => !!marcados[t.id] },
                 ]} />
-              <SomasSelecao c={c} solicitadoCentavos={somaCentavos(ls.map((t) => t.aberto))} selecionadoCentavos={totalMarcado} qtdSolicitado={ls.length} qtdSelecionado={ids.length} />
+              <SomasSelecao c={c} solicitadoCentavos={somaCentavos(todos.map((t) => t.aberto))} selecionadoCentavos={totalMarcado} qtdSolicitado={todos.length} qtdSelecionado={ids.length} />
               <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Observação para a diretoria (opcional)" style={{ width: '100%', boxSizing: 'border-box', marginTop: 10, padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
                 <button disabled={ocupado || !ids.length || !!cand.listaAberta} onClick={encaminhar} style={botao(true)}>{ocupado ? 'Enviando...' : `Encaminhar ${ids.length} pagamento(s)`}</button>
