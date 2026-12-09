@@ -10,7 +10,7 @@ const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache } = req
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
 const { conferirPagamento } = require('../utils/conferenciaPagamento');
-const { ehFaturaCartao, conferenciaMensalCartao } = require('../utils/cartaoCredito');
+const { ehFaturaCartao, conferenciaMensalCartao, comprasDoCaixaCartao, comprasDaFatura } = require('../utils/cartaoCredito');
 const { parseDinheiro } = require('../utils/dinheiro');
 
 // Aprovação de pagamentos da diretoria (Beto, 01 e 02/12/2026). Regras em utils/pagamentos.js. Tudo aqui confere o perfil CADASTRADO
@@ -293,6 +293,22 @@ router.get('/listas/:id/conferencia', async (req, res, next) => {
     const todos = Object.values(itens);
     res.set('Cache-Control', 'no-store');
     res.json({ lidoEm: titulos.lidoEm, itens, totais: { confere: todos.filter((x) => x.situacao === 'CONFERE').length, atencao: todos.filter((x) => x.situacao === 'ATENCAO').length, diverge: todos.filter((x) => x.situacao === 'DIVERGE').length, semOC: todos.filter((x) => x.situacao === 'SEM_OC').length } });
+  } catch (err) { next(err); }
+});
+
+// GET /api/pagamentos/listas/:id/itens/:idItem/compras-cartao: as compras do caixa Cartão que formam uma fatura da lista (a aprovação é uma
+// linha só; quem quiser abre a lista à parte). Só leitura; quem vê a lista vê as compras. Item que não é fatura de cartão: 409.
+router.get('/listas/:id/itens/:idItem/compras-cartao', async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res); if (!c) return;
+    const item = c.itens.find((i) => String(i.ID) === String(req.params.idItem));
+    if (!item) return res.status(404).json({ error: 'Item não encontrado nesta lista.' });
+    const titulos = await carregarTitulos(opp, hojeFortaleza());
+    const t = titulos.pagar.find((x) => String(x.id) === String(item.ID_Titulo));
+    if (!t) return res.status(409).json({ error: 'O título não está mais em aberto na leitura do OPP (pode ter sido pago, alterado ou excluído).' });
+    if (!ehFaturaCartao(t)) return res.status(409).json({ error: 'Este item não é uma fatura de cartão de crédito.' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ lidoEm: titulos.lidoEm, truncado: !!titulos.truncado, ...comprasDaFatura(t, comprasDoCaixaCartao(titulos.pagar)) });
   } catch (err) { next(err); }
 });
 

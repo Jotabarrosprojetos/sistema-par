@@ -18,6 +18,58 @@ const ROTULO_OPP = { BAIXADO: ['Baixado no OPP', '#15803D'], EM_ABERTO: ['AINDA 
 const ROTULO_CONF = { CONFERE: 'Confere', ATENCAO: 'Conferir', DIVERGE: 'Não bate', SEM_OC: 'Sem ordem de compra' }
 const COR_CONF = { CONFERE: '#15803D', ATENCAO: '#B45309', DIVERGE: '#B91C1C', SEM_OC: '#64748B' }
 
+/** Compras que formam uma fatura de cartão (lista à parte: a aprovação é uma linha só). Só leitura; busca no servidor ao abrir. */
+function ComprasDaFatura({ idLista, idItem, c }) {
+  const [aberto, setAberto] = useState(false)
+  const [dados, setDados] = useState(null)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState('')
+  async function alternar() {
+    const abrir = !aberto
+    setAberto(abrir)
+    if (!abrir || dados || carregando) return
+    setCarregando(true); setErro('')
+    try { const r = await api.get(`/pagamentos/listas/${idLista}/itens/${idItem}/compras-cartao`); setDados(r.data) }
+    catch (e) { setErro(e?.response?.data?.error || 'Não foi possível ler as compras da fatura.') }
+    finally { setCarregando(false) }
+  }
+  const dif = dados && dados.disponivel ? dados.faturaCentavos - dados.totalCentavos : 0
+  return (
+    <div style={{ marginTop: 4, fontSize: 12 }}>
+      <button type="button" onClick={alternar} className="nao-imprime" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, color: '#075985', textDecoration: 'underline' }}>
+        {aberto ? 'Esconder as compras da fatura' : 'Ver as compras da fatura'}
+      </button>
+      {aberto && (
+        <div className="nao-imprime" style={{ marginTop: 4, border: `1px solid ${c.borda}`, borderRadius: 8, padding: 8, maxWidth: 640 }}>
+          {carregando && <div style={{ color: c.suave }}>Lendo as compras no OPP...</div>}
+          {erro && <div style={{ color: '#B91C1C' }}>{erro}</div>}
+          {dados && !dados.disponivel && <div style={{ color: '#B45309' }}>{dados.motivo}</div>}
+          {dados && dados.disponivel && (dados.quantidade === 0
+            ? <div style={{ color: c.suave }}>Nenhuma compra do caixa Cartão neste mês na leitura do OPP. Veja o extrato do caixa Cartão.</div>
+            : (
+              <>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead><tr style={{ textAlign: 'left', color: c.suave }}><th style={{ padding: '2px 6px' }}>Data</th><th style={{ padding: '2px 6px' }}>Fornecedor</th><th style={{ padding: '2px 6px' }}>Descrição</th><th style={{ padding: '2px 6px', textAlign: 'right' }}>Valor</th></tr></thead>
+                  <tbody>
+                    {dados.compras.map((x) => (
+                      <tr key={x.id} style={{ borderTop: `1px solid ${c.borda}` }}>
+                        <td style={{ padding: '2px 6px', whiteSpace: 'nowrap' }}>{dataBR(x.data)}</td><td style={{ padding: '2px 6px' }}>{x.fornecedor}</td><td style={{ padding: '2px 6px' }}>{x.descricao}</td><td style={{ padding: '2px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>{reais(x.valorCentavos)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div style={{ marginTop: 4, fontWeight: 700 }}>
+                  {dados.quantidade} compra(s) somam {reais(dados.totalCentavos)}; fatura {reais(dados.faturaCentavos)}{Math.abs(dif) > 1 ? ` (diferença ${reais(dif)}: pode ser juros, IOF, anuidade, estorno ou fechamento no meio do mês)` : ' (confere)'}.
+                </div>
+              </>
+            ))}
+          {dados && dados.truncado && <div style={{ color: '#B91C1C', marginTop: 4 }}>A leitura do OPP chegou ao limite de registros e pode estar incompleta.</div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, ocupado, meuId }) {
   const perm = lista.permissoes
   const decidindo = lista.status === 'Aguardando decisão'
@@ -55,6 +107,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <td style={{ padding: '6px 8px' }}>
           <div style={{ fontWeight: 700 }}>{i.fornecedor}{i.faturaCartao && <span title="Aprovação única pelo valor total da fatura; as compras estão na conferência abaixo" style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#E0F2FE', color: '#075985' }}>FATURA DO CARTÃO</span>}</div>
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
+          {i.faturaCartao && <ComprasDaFatura idLista={lista.id} idItem={i.id} c={c} />}
           {aviso}
           {i.conferencia && (
             <details style={{ marginTop: 3, fontSize: 12 }}>

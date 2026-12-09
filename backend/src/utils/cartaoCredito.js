@@ -51,6 +51,8 @@ function comprasDoCaixaCartao(titulos) {
 }
 
 const mesDe = (iso) => String(iso || '').slice(0, 7);
+/** Compras do caixa Cartão que vencem no mês do ciclo da fatura (AAAA-MM). */
+const comprasDoCiclo = (compras, ciclo) => (compras || []).filter((c) => mesDe(c.vencimento) === ciclo);
 
 /**
  * Confere a fatura: o ciclo é o mês do nome da fatura (ex.: NOVEMBRO/2026); as compras do ciclo são as do caixa Cartão com
@@ -72,7 +74,7 @@ function conferirFaturaCartao(fatura, comprasInfo) {
   } else if (!ciclo) {
     checks.push({ nome: 'Compras do ciclo', ok: null, texto: 'Não consegui identificar o mês da fatura no nome. Conferir no extrato do caixa Cartão.' });
   } else {
-    const doCiclo = comprasInfo.compras.filter((c) => mesDe(c.vencimento) === ciclo);
+    const doCiclo = comprasDoCiclo(comprasInfo.compras, ciclo);
     quantidade = doCiclo.length;
     comprasCentavos = doCiclo.reduce((s, c) => s + (c.valor || 0), 0);
     const dif = fatura.valor - comprasCentavos;
@@ -105,4 +107,19 @@ function conferenciaMensalCartao(titulos) {
   return { comprasDisponivel: info.disponivel, linhas, duplicadoCentavos: linhas.reduce((s, l) => s + l.faturaComoDespesaCentavos, 0) };
 }
 
-module.exports = { ehCaixaCartao, ehFaturaCartao, cicloDaFatura, codigoCategoria, comprasDoCaixaCartao, conferirFaturaCartao, conferenciaMensalCartao };
+/**
+ * Lista das compras de uma fatura, para a Diretoria abrir à parte (a aprovação é uma linha só). Ordenada por data e valor decrescente.
+ * @returns {{ disponivel, ciclo, faturaCentavos, totalCentavos, quantidade, compras: [{ id, data, fornecedor, descricao, categoria, valorCentavos }] }}
+ */
+function comprasDaFatura(fatura, comprasInfo) {
+  const ciclo = cicloDaFatura(fatura);
+  const base = { ciclo, faturaCentavos: fatura.valor };
+  if (!comprasInfo || !comprasInfo.disponivel) return { ...base, disponivel: false, motivo: 'O OPP não trouxe o banco nos títulos lidos: não dá para separar as compras do caixa Cartão. Veja o extrato do caixa Cartão no OPP.', totalCentavos: 0, quantidade: 0, compras: [] };
+  if (!ciclo) return { ...base, disponivel: false, motivo: 'Não consegui identificar o mês da fatura no nome. Veja o extrato do caixa Cartão no OPP.', totalCentavos: 0, quantidade: 0, compras: [] };
+  const compras = comprasDoCiclo(comprasInfo.compras, ciclo)
+    .map((c) => ({ id: c.id, data: c.vencimento, fornecedor: c.parte, descricao: c.descricao, categoria: c.categoria, valorCentavos: c.valor }))
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)) || b.valorCentavos - a.valorCentavos);
+  return { ...base, disponivel: true, totalCentavos: compras.reduce((s, c) => s + c.valorCentavos, 0), quantidade: compras.length, compras };
+}
+
+module.exports = { comprasDaFatura, comprasDoCiclo, ehCaixaCartao, ehFaturaCartao, cicloDaFatura, codigoCategoria, comprasDoCaixaCartao, conferirFaturaCartao, conferenciaMensalCartao };

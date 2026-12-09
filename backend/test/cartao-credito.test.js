@@ -82,3 +82,19 @@ test('compra estornada ou na lixeira não entra na soma; formato "21.152,94" do 
 test('banco do OPP também pelo nome_banco_cad', () => {
   assert.equal(R.normalizarTitulo({ id_conta_pag: 30, nome_banco_cad: 'CARTÃO DE CRÉDITO' }, 'pagar').banco, 'CARTÃO DE CRÉDITO');
 });
+
+test('lista das compras da fatura: só as do ciclo, em ordem de data, com a soma', () => {
+  const t = [compra(2, 100, '2026-11-20', 'GOL'), compra(3, 50.5, '2026-11-05', 'GitHub'), compra(4, 70, '2026-10-02', 'Outro mês'), fatura()];
+  const r = C.comprasDaFatura(fatura(), C.comprasDoCaixaCartao(t));
+  assert.equal(r.disponivel, true); assert.equal(r.ciclo, '2026-11'); assert.equal(r.quantidade, 2);
+  assert.deepEqual(r.compras.map((x) => x.fornecedor), ['GitHub', 'GOL']);
+  assert.equal(r.totalCentavos, 15050); assert.equal(r.faturaCentavos, 2115294);
+});
+
+test('lista das compras indisponível sem o banco nos títulos ou sem o mês no nome, e diz por quê', () => {
+  const sem = C.comprasDaFatura(fatura(), C.comprasDoCaixaCartao([fatura()]));
+  assert.equal(sem.disponivel, false); assert.match(sem.motivo, /não trouxe o banco/);
+  const semMes = raw(40, 'CARTÃO DE CRÉDITO - ITAÚ FATURA', 100, '2026-12-02', { forn: 'X' });
+  const r = C.comprasDaFatura(semMes, C.comprasDoCaixaCartao([compra(41, 1, '2026-11-01')]));
+  assert.equal(r.disponivel, false); assert.match(r.motivo, /mês da fatura/);
+});
