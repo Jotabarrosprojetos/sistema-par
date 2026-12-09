@@ -24,6 +24,7 @@ export const ACESSO_TELAS = {
   '/relatorio-semanal': ['PO', 'Coordenador', 'Diretoria', 'Financeiro', 'Comercial', 'Leitura-Financeiro', 'Leitura-Comercial'],
   '/pagamentos': ['Financeiro', 'Comercial', 'Diretoria'],
   '/autorizacoes': ['Financeiro', 'Comercial', 'Diretoria'],
+  '/cartao-de-credito': ['Financeiro', 'Comercial', 'Diretoria'],
 }
 
 /** true se o perfil pode abrir o caminho (ex.: '/planejamento/123' vale como '/planejamento'). */

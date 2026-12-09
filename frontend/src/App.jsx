@@ -35,6 +35,7 @@ import VincularTerceirizacao from './pages/VincularTerceirizacao'
 import DashboardFinanceiro from './pages/DashboardFinanceiro'
 import BaselineReal from './pages/BaselineReal'
 import MudancasDeData from './pages/MudancasDeData'
+import CartaoCredito from './pages/CartaoCredito'
 import RelatorioSemanal from './pages/RelatorioSemanal'
 
 function PrivateRoute({ children }) {
@@ -98,6 +99,7 @@ export default function App() {
               <Route path="conciliacao-carteira" element={<ConciliacaoCarteira />} />
               <Route path="baseline-real" element={<BaselineReal />} />
               <Route path="mudancas-de-data" element={<MudancasDeData />} />
+              <Route path="cartao-de-credito" element={<CartaoCredito />} />
               <Route path="relatorio-semanal" element={<RelatorioSemanal />} />
             </Route>
           </Routes>
