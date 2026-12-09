@@ -10,6 +10,7 @@ const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache } = req
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
 const { conferirPagamento } = require('../utils/conferenciaPagamento');
+const { ehFaturaCartao, conferenciaMensalCartao } = require('../utils/cartaoCredito');
 const { parseDinheiro } = require('../utils/dinheiro');
 
 // Aprovação de pagamentos da diretoria (Beto, 01 e 02/12/2026). Regras em utils/pagamentos.js. Tudo aqui confere o perfil CADASTRADO
@@ -103,6 +104,7 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
       id: i.ID, idTitulo: i.ID_Titulo, fornecedor: i.Fornecedor, descricao: i.Descricao, vencimento: i.Vencimento,
       valorCentavos: Number(i.Valor_Centavos) || 0, diasAtraso: Number(i.Dias_Atraso) || 0, encaminhado: i.Encaminhado === 'Sim',
       aviso: i.Aviso || '', avisoTipo: i.Aviso_Tipo || '',
+      faturaCartao: ehFaturaCartao({ descricao: i.Descricao, parte: i.Fornecedor }),
       ressalva: ressalvas.get(String(i.ID)) || '',
       votos: ult.map((v) => ({ por: v.por, decisao: v.decisao, em: v.em, excepcional: v.excepcional, motivo: v.motivo })),
       divergencia: P.divergente(ult),
@@ -291,6 +293,19 @@ router.get('/listas/:id/conferencia', async (req, res, next) => {
     const todos = Object.values(itens);
     res.set('Cache-Control', 'no-store');
     res.json({ lidoEm: titulos.lidoEm, itens, totais: { confere: todos.filter((x) => x.situacao === 'CONFERE').length, atencao: todos.filter((x) => x.situacao === 'ATENCAO').length, diverge: todos.filter((x) => x.situacao === 'DIVERGE').length, semOC: todos.filter((x) => x.situacao === 'SEM_OC').length } });
+  } catch (err) { next(err); }
+});
+
+// GET /api/pagamentos/cartao/conferencia-mensal: por mês, compras do caixa Cartão x fatura lançada, e quanto da fatura ainda está como despesa
+// (6.4.1, duplica o DRE). Só leitura; quem encaminha, aprova ou dá ciência vê. Sem o banco nos títulos do OPP, a parte das compras vem indisponível.
+router.get('/cartao/conferencia-mensal', async (req, res, next) => {
+  try {
+    const p = await eu(req);
+    if (!p.encaminha && !p.aprova && !p.daCiencia) return res.status(403).json({ error: 'Sem permissão para ver a conferência do cartão.' });
+    if (req.query.atualizar === '1' && (p.aprova || p.daCiencia)) limparCache();
+    const titulos = await carregarTitulos(opp, hojeFortaleza());
+    res.set('Cache-Control', 'no-store');
+    res.json({ lidoEm: titulos.lidoEm, truncado: !!titulos.truncado, ...conferenciaMensalCartao(titulos.pagar) });
   } catch (err) { next(err); }
 });
 

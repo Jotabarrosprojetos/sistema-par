@@ -53,7 +53,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
       <tr style={{ borderTop: `1px solid ${c.borda}`, color: c.texto, verticalAlign: 'top' }}>
         <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{dataBR(i.vencimento)}{i.diasAtraso ? <span style={{ color: c.ruim, fontSize: 11 }}> ({i.diasAtraso}d atraso)</span> : null}</td>
         <td style={{ padding: '6px 8px' }}>
-          <div style={{ fontWeight: 700 }}>{i.fornecedor}</div>
+          <div style={{ fontWeight: 700 }}>{i.fornecedor}{i.faturaCartao && <span title="Aprovação única pelo valor total da fatura; as compras estão na conferência abaixo" style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#E0F2FE', color: '#075985' }}>FATURA DO CARTÃO</span>}</div>
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {aviso}
           {i.conferencia && (

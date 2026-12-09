@@ -7,6 +7,7 @@
  */
 const { parseDinheiro } = require('./dinheiro');
 const { ativos } = require('./vinculoTerceirizacao');
+const { ehFaturaCartao, comprasDoCaixaCartao, conferirFaturaCartao } = require('./cartaoCredito');
 
 const cent = (v) => Math.round(parseDinheiro(v) * 100);
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -27,6 +28,8 @@ const check = (nome, ok, texto) => ({ nome, ok, texto });
  *                     titulosPagar: todos os títulos a pagar lidos do OPP (para achar parcela anterior em aberto da mesma OC) }
  */
 function conferirPagamento(titulo, ctx = {}) {
+  // Fatura do cartão tem ordem de compra, mas não é terceirização: confere pelas compras do caixa Cartão (09/12/2026)
+  if (ehFaturaCartao(titulo)) return conferirFaturaCartao(titulo, ctx.comprasCartao || comprasDoCaixaCartao(ctx.titulosPagar));
   const oc = String(titulo.oc || '').trim();
   if (!oc) {
     return { situacao: 'SEM_OC', resumo: 'Sem ordem de compra no título do OPP: não é terceirização ligada a contrato. Conferir à mão.', checks: [] };
