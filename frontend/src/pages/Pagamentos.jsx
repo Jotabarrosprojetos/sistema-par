@@ -87,6 +87,10 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
     { chave: 'desc', titulo: 'Descrição', largura: 380, valor: (t) => [t.descricao, t.observacao].filter(Boolean).join(' · '),
       render: (t) => <>{[t.descricao, t.observacao].filter(Boolean).join(' · ')}{cand?.avisos?.[t.id] ? <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: cand.avisos[t.id].tipo === 'REAPARECE_APROVADO' ? '#A4262C' : '#8A5A00' }}>{cand.avisos[t.id].texto}</span> : null}</> ,
       exportar: (t) => [t.descricao, t.observacao].filter(Boolean).join(' · ') },
+    { chave: 'categoria', titulo: 'Categoria', largura: 170, valor: (t) => t.categoria || '' },
+    { chave: 'centro', titulo: 'Centro de custo', largura: 230, valor: (t) => t.centroCusto || '' },
+    { chave: 'cliente', titulo: 'Cliente', largura: 200, valor: (t) => t.cliente || '' },
+    { chave: 'setor', titulo: 'Setor', largura: 140, valor: (t) => t.setor || '' },
     { chave: 'aberto', titulo: 'Valor em aberto', largura: 150, alinhar: 'right', valor: (t) => t.aberto || 0, render: (t) => <b>{reais(t.aberto)}</b>, exportar: (t) => reais(t.aberto) },
   ]
   const colunasListas = [
@@ -128,8 +132,20 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
               </div>
               <ListaPadrao idTela="pagamentos-candidatos" titulo="Pagamentos em aberto no OPP" nomeArquivo="Pagamentos_em_aberto" linhas={todos} colunas={colunasCand}
                 chaveLinha={(t) => t.id} vazio="Nada em aberto neste período." alturaMax="420px" busca={(t) => [t.parte, t.descricao, t.observacao].join(' ')} textoBusca="Buscar fornecedor ou descrição"
-                selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (t) => t.parte }]}
-                agrupar={[{ rotulo: 'Fornecedor', get: (t) => t.parte || 'Sem fornecedor' }]}
+                selecoes={[
+                  { chave: 'forn', rotulo: 'Fornecedor', get: (t) => t.parte },
+                  { chave: 'categoria', rotulo: 'Categoria', get: (t) => t.categoria },
+                  { chave: 'centro', rotulo: 'Centro de custo', get: (t) => t.centroCusto },
+                  { chave: 'cliente', rotulo: 'Cliente', get: (t) => t.cliente },
+                  { chave: 'setor', rotulo: 'Setor', get: (t) => t.setor },
+                ]}
+                agrupar={[
+                  { rotulo: 'Fornecedor', get: (t) => t.parte || 'Sem fornecedor' },
+                  { rotulo: 'Categoria', get: (t) => t.categoria || 'Sem informação' },
+                  { rotulo: 'Centro de custo', get: (t) => t.centroCusto || 'Sem informação' },
+                  { rotulo: 'Cliente', get: (t) => t.cliente || 'Sem informação' },
+                  { rotulo: 'Setor', get: (t) => t.setor || 'Sem informação' },
+                ]}
                 cards={(ls) => [
                   { rotulo: 'Em aberto no filtro', valor: ls.length, sub: reais(somaCentavos(ls.map((t) => t.aberto))) },
                   { rotulo: 'Atrasados', valor: ls.filter((t) => t.diasAtraso > 0).length, tom: ls.some((t) => t.diasAtraso > 0) ? 'critico' : undefined, sub: reais(somaCentavos(ls.filter((t) => t.diasAtraso > 0).map((t) => t.aberto))), filtro: (t) => t.diasAtraso > 0 },

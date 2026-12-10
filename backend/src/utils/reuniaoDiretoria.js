@@ -48,6 +48,8 @@ function ordemDeCompraDoTitulo(raw) {
   return m ? m[1] : '';
 }
 
+const { centrosDoLancamento } = require('./classificacaoPagamento');
+
 function normalizarTitulo(raw, tipo) {
   const pagar = tipo === 'pagar';
   const valor = centavos(pagar ? raw.valor_pag : raw.valor_rec);
@@ -65,6 +67,7 @@ function normalizarTitulo(raw, tipo) {
     observacao: String((pagar ? raw.observacoes_pag : raw.observacoes_rec) || '').trim(),
     nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
     categoria: String((pagar ? raw.categoria_pag : raw.categoria_rec) || '').trim(),
+    centros: pagar ? centrosDoLancamento(raw) : [], // centro(s) de custo do lançamento (rateio = vários), para agrupar a lista de pagamentos
     // caixa/banco da baixa (nome do campo a confirmar com dado real do OPP: tenta os nomes prováveis; vazio se não vier)
     banco: String(raw.nome_banco || raw.nome_banco_cad || raw.banco || raw.nome_banco_pag || raw.nome_conta_bancaria || raw.conta_bancaria || '').trim(),
     // ordem de compra do título a pagar (campos diretos que o OPP devolve; o mesmo critério do sync em oppService)

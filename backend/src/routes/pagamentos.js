@@ -12,6 +12,7 @@ const P = require('../utils/pagamentos');
 const { conferirPagamento } = require('../utils/conferenciaPagamento');
 const { ehFaturaCartao, conferenciaMensalCartao, comprasDoCaixaCartao, comprasDaFatura } = require('../utils/cartaoCredito');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { classificar } = require('../utils/classificacaoPagamento');
 
 // Aprovação de pagamentos da diretoria (Beto, 01 e 02/12/2026). Regras em utils/pagamentos.js. Tudo aqui confere o perfil CADASTRADO
 // e as marcas do usuário no banco (Pode_Encaminhar_Pagamentos, Aprova_Pagamentos, Ativo), nunca o que a tela diz.
@@ -110,6 +111,8 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
       id: i.ID, idTitulo: i.ID_Titulo, fornecedor: i.Fornecedor, descricao: i.Descricao, vencimento: i.Vencimento,
       valorCentavos: Number(i.Valor_Centavos) || 0, diasAtraso: Number(i.Dias_Atraso) || 0, encaminhado: i.Encaminhado === 'Sim',
       aviso: i.Aviso || '', avisoTipo: i.Aviso_Tipo || '', vetadoPor: i.Vetado_Por || '', vetadoEm: i.Vetado_Em || '',
+      obsCiencia: i.Obs_Ciencia || '', obsPor: i.Obs_Por || '', obsEm: i.Obs_Em || '',
+      categoria: i.Categoria || '', centroCusto: i.Centro_Custo || '', cliente: i.Cliente || '', setor: i.Setor || '',
       faturaCartao: ehFaturaCartao({ descricao: i.Descricao, parte: i.Fornecedor }),
       ressalva: ressalvas.get(String(i.ID)) || '',
       votos: ult.map((v) => ({ por: v.por, decisao: v.decisao, em: v.em, excepcional: v.excepcional, motivo: v.motivo })),
@@ -133,6 +136,22 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
 }
 
 /** Itens de listas já encaminhadas, com o que aconteceu com cada um (base das marcas "já autorizado" e "adiado antes"). */
+/** Projetos do Par (cliente e setor pelo centro de custo do OPP). Falha na leitura não derruba a lista: sem classificação. */
+async function lerProjetos() {
+  try { return await db.readSheet('Projetos_Contratos'); } catch { return []; }
+}
+
+/** Classificação do título para agrupar e filtrar: centro de custo, cliente e setor (pelo projeto) e categoria do OPP. */
+function classificacaoDoTitulo(t, projetos) {
+  return { categoria: t.categoria || '', ...classificar(t.centros || [], projetos) };
+}
+
+/** Linha de Pagamentos_Itens para um item montado (criação da lista e inclusão de novos títulos na lista devolvida). */
+function linhaDoItem(idLista, i, aviso, projetos) {
+  const k = classificacaoDoTitulo(i, projetos);
+  return { ID: uuidv4(), ID_Lista: idLista, ID_Titulo: i.idTitulo, Fornecedor: i.fornecedor, Descricao: i.descricao, Vencimento: i.vencimento, Valor_Centavos: String(i.valorCentavos), Dias_Atraso: String(i.diasAtraso), Encaminhado: i.encaminhado ? 'Sim' : 'Nao', Situacao_Final: '', Aviso: aviso ? aviso.texto : '', Aviso_Tipo: aviso ? aviso.tipo : '', Categoria: k.categoria, Centro_Custo: k.centroCusto, Cliente: k.cliente, Setor: k.setor };
+}
+
 async function historicoEncaminhadas() {
   const listas = (await db.readSheet('Pagamentos_Listas')).filter((l) => l.Encaminhada_Em && !l.Cancelada_Em);
   const out = [];
@@ -177,6 +196,8 @@ router.get('/candidatos', async (req, res, next) => {
     const pagar = R.montarPagar(titulos.pagar, { hoje, ...periodo, ignorarFornecedores: ignorarFornecedores() });
     const aberta = (await db.readSheet('Pagamentos_Listas')).find((l) => P.listaAberta(l));
     const avisos = P.avisosDosTitulos([...pagar.noPeriodo, ...pagar.atrasadas, ...pagar.antesDoPeriodo].map((t) => t.id), await historicoEncaminhadas());
+    const projetos = await lerProjetos();
+    for (const t of [...pagar.noPeriodo, ...pagar.atrasadas, ...pagar.antesDoPeriodo]) Object.assign(t, classificacaoDoTitulo(t, projetos)); // porDia usa os mesmos objetos
     res.set('Cache-Control', 'no-store');
     res.json({ hoje, periodo, pagar, avisos, lidoEm: titulos.lidoEm, truncado: !!titulos.truncado, listaAberta: aberta ? { id: aberta.ID, criadaPor: aberta.Criada_Por_Nome, criadaEm: aberta.Criada_Em, status: P.statusLista(aberta) } : null });
   } catch (err) { next(err); }
@@ -225,9 +246,9 @@ router.post('/listas', serializar(() => 'pagamentos-criar'), async (req, res, ne
     if (abertaAgora) return res.status(409).json({ error: `Já existe uma lista aberta, criada por ${abertaAgora.Criada_Por_Nome} (${P.statusLista(abertaAgora)}). Conclua ou cancele essa antes de abrir outra.`, codigo: 'LISTA_ABERTA', idListaAberta: abertaAgora.ID });
     const idLista = uuidv4();
     // Primeiro os itens, por último a lista: se algo falhar no meio, não aparece lista incompleta (itens sem lista ficam invisíveis).
+    const projetos = await lerProjetos();
     for (const i of itens) {
-      const a = avisos[i.idTitulo];
-      await db.insertRow('Pagamentos_Itens', { ID: uuidv4(), ID_Lista: idLista, ID_Titulo: i.idTitulo, Fornecedor: i.fornecedor, Descricao: i.descricao, Vencimento: i.vencimento, Valor_Centavos: String(i.valorCentavos), Dias_Atraso: String(i.diasAtraso), Encaminhado: i.encaminhado ? 'Sim' : 'Nao', Situacao_Final: '', Aviso: a ? a.texto : '', Aviso_Tipo: a ? a.tipo : '' });
+      await db.insertRow('Pagamentos_Itens', linhaDoItem(idLista, i, avisos[i.idTitulo], projetos));
     }
     const lista = {
       ID: idLista, Criada_Por_ID: String(req.user.id), Criada_Por_Nome: nome(req), Criada_Em: agora, Periodo_De: de, Periodo_Ate: ate,
@@ -485,6 +506,52 @@ router.post('/listas/:id/devolver-ajuste', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+/** Títulos em aberto no OPP (período da lista e atrasados) que ainda não estão na lista. Leitura nova do OPP. */
+async function novosDoOpp(lista, itens) {
+  limparCache();
+  const hoje = hojeFortaleza();
+  const titulos = await carregarTitulos(opp, hoje);
+  const pagar = R.montarPagar(titulos.pagar, { hoje, de: lista.Periodo_De, ate: lista.Periodo_Ate, ignorarFornecedores: ignorarFornecedores() });
+  const naLista = new Set(itens.map((i) => String(i.ID_Titulo)));
+  const emAut = await titulosEmAutorizacao();
+  const projetos = await lerProjetos();
+  const novos = [...pagar.noPeriodo, ...pagar.atrasadas].filter((x) => !naLista.has(String(x.id))).map((x) => ({ ...x, ...classificacaoDoTitulo(x, projetos), emAutorizacao: emAut.has(String(x.id)) }));
+  return { novos, truncado: !!titulos.truncado, lidoEm: titulos.lidoEm };
+}
+
+// GET /api/pagamentos/listas/:id/novos: com a lista devolvida para ajuste, quem a criou vê o que entrou no OPP depois dela (releitura do OPP)
+router.get('/listas/:id/novos', async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res, true); if (!c) return;
+    if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista vê os títulos novos.' });
+    if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
+    const { novos, truncado, lidoEm } = await novosDoOpp(c.lista, c.itens);
+    const avisos = P.avisosDosTitulos(novos.map((n) => String(n.id)), await historicoEncaminhadas());
+    res.set('Cache-Control', 'no-store');
+    res.json({ lidoEm, truncado, novos: novos.slice(0, 400).map((n) => ({ id: String(n.id), fornecedor: n.parte, descricao: [n.descricao, n.observacao].filter(Boolean).join(' · '), vencimento: n.vencimento, valorCentavos: n.aberto, diasAtraso: n.diasAtraso || 0, categoria: n.categoria, centroCusto: n.centroCusto, cliente: n.cliente, setor: n.setor, emAutorizacao: n.emAutorizacao, aviso: avisos[String(n.id)] ? avisos[String(n.id)].texto : '' })) });
+  } catch (err) { next(err); }
+});
+
+// POST /api/pagamentos/listas/:id/observacoes { itens: [idItem], texto }: quem dá a ciência escreve uma explicação por título (ou o mesmo texto em vários). Texto vazio apaga.
+router.post('/listas/:id/observacoes', async (req, res, next) => {
+  try {
+    const c = await listaParaUsuario(req, res, true); if (!c) return;
+    if (!c.p.daCiencia) return res.status(403).json({ error: 'Só um diretor com a permissão de encaminhar escreve as observações da ciência.' });
+    if (P.statusLista(c.lista) !== P.STATUS.CIENCIA) return res.status(409).json({ error: 'As observações só se escrevem enquanto a lista aguarda a ciência.' });
+    const { itens, texto } = req.body || {};
+    const ids = Array.isArray(itens) ? [...new Set(itens.map(String))] : [];
+    if (ids.length === 0 || ids.length > 300) return res.status(400).json({ error: 'Marque de 1 a 300 itens.' });
+    const porId = new Map(c.itens.map((i) => [String(i.ID), i]));
+    if (ids.some((id) => !porId.has(id))) return res.status(400).json({ error: 'Itens inválidos.' });
+    const limpo = String(texto || '').trim().slice(0, 400);
+    const agora = agoraISO();
+    for (const id of ids) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Obs_Ciencia: limpo, Obs_Por: limpo ? nome(req) : '', Obs_Em: limpo ? agora : '' });
+    limpaCache(TABELAS_PAGAMENTOS);
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: limpo ? 'OBSERVACAO_DE_CIENCIA' : 'OBSERVACAO_APAGADA', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { itens: ids.length }, usuario: req.user }); // sem o texto
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
 // POST /api/pagamentos/listas/:id/ajustar { incluir: [idItem], retirar: [idItem] }: quem criou a lista (e só ela) muda o que é encaminhado enquanto a lista está devolvida para ajuste.
 // Mexe só entre os itens que a lista já trouxe (o período e o atrasado lidos na criação); título fora disso exige cancelar e criar outra lista.
 router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.params.id}`), async (req, res, next) => {
@@ -492,21 +559,41 @@ router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.
     const c = await listaParaUsuario(req, res, true); if (!c) return;
     if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista ajusta.' });
     if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
-    const { incluir, retirar } = req.body || {};
+    const { incluir, retirar, incluirNovos } = req.body || {};
     const lis = (v) => (Array.isArray(v) ? v.map(String) : []);
-    const inc = new Set(lis(incluir)); const ret = new Set(lis(retirar));
+    const inc = new Set(lis(incluir)); const ret = new Set(lis(retirar)); const novosIds = new Set(lis(incluirNovos));
     const porId = new Map(c.itens.map((i) => [String(i.ID), i]));
     if ([...inc, ...ret].some((id) => !porId.has(id)) || [...inc].some((id) => ret.has(id))) return res.status(400).json({ error: 'Itens inválidos para o ajuste.' });
-    if (inc.size + ret.size === 0) return res.status(400).json({ error: 'Marque o que incluir ou retirar.' });
+    if (inc.size + ret.size + novosIds.size === 0) return res.status(400).json({ error: 'Marque o que incluir ou retirar.' });
+    if (novosIds.size > 100) return res.status(400).json({ error: 'Inclua no máximo 100 títulos novos por vez.' });
     if (inc.size) {
       const emAut = await titulosEmAutorizacao();
       const dup = [...inc].filter((id) => emAut.has(String(porId.get(id).ID_Titulo)));
       if (dup.length) return res.status(409).json({ error: 'Há pagamento a incluir que já tem uma autorização excepcional em andamento. Não inclua na lista: seria pago duas vezes.', codigo: 'EM_AUTORIZACAO', ids: dup });
     }
+    // Novos títulos do OPP (lançados depois da lista): releitura do OPP na hora; só entra o que continua em aberto e não está na lista nem em autorização.
+    let novosItens = [];
+    if (novosIds.size) {
+      const { novos, truncado } = await novosDoOpp(c.lista, c.itens);
+      if (truncado) return res.status(409).json({ error: 'A leitura do OPP chegou ao limite de registros e pode estar incompleta. Não é seguro incluir agora; avise o desenvolvimento.' });
+      const disponiveis = new Map(novos.map((n) => [String(n.id), n]));
+      const invalidos = [...novosIds].filter((id) => !disponiveis.has(id));
+      if (invalidos.length) return res.status(409).json({ error: 'Algum título novo já não está disponível (foi pago, incluído ou mudou de data no OPP). Atualize e escolha de novo.', codigo: 'NOVO_INDISPONIVEL', ids: invalidos });
+      const emAutNovos = [...novosIds].filter((id) => disponiveis.get(id).emAutorizacao);
+      if (emAutNovos.length) return res.status(409).json({ error: 'Há título novo que já tem uma autorização excepcional em andamento. Não inclua na lista: seria pago duas vezes.', codigo: 'EM_AUTORIZACAO', ids: emAutNovos });
+      novosItens = [...novosIds].map((id) => disponiveis.get(id));
+    }
     for (const id of inc) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Sim' });
     for (const id of ret) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Nao' });
+    if (novosItens.length) {
+      const projetos = await lerProjetos();
+      const avisosNovos = P.avisosDosTitulos(novosItens.map((n) => String(n.id)), await historicoEncaminhadas());
+      for (const n of novosItens) {
+        await db.insertRow('Pagamentos_Itens', linhaDoItem(c.lista.ID, { idTitulo: String(n.id), fornecedor: n.parte, descricao: [n.descricao, n.observacao].filter(Boolean).join(' · '), vencimento: n.vencimento, valorCentavos: n.aberto, diasAtraso: n.diasAtraso || 0, encaminhado: true, categoria: n.categoria, centros: n.centros }, avisosNovos[String(n.id)], projetos));
+      }
+    }
     limpaCache(TABELAS_PAGAMENTOS);
-    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'AJUSTE_DE_ITENS', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { incluidos: inc.size, retirados: ret.size }, usuario: req.user });
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'AJUSTE_DE_ITENS', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { incluidos: inc.size, retirados: ret.size, novosDoOpp: novosIds.size }, usuario: req.user });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });

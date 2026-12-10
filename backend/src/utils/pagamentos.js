@@ -46,7 +46,7 @@ function montarItens(pagar, selecionados) {
   const naoEncontrados = [...sel].filter((id) => !porId.has(id));
   const itens = [...porId.values()].map((t) => ({
     idTitulo: String(t.id), fornecedor: t.parte, descricao: [t.descricao, t.observacao].filter(Boolean).join(' · '), vencimento: t.vencimento,
-    valorCentavos: t.aberto, diasAtraso: t.diasAtraso || 0, encaminhado: sel.has(String(t.id)),
+    valorCentavos: t.aberto, diasAtraso: t.diasAtraso || 0, encaminhado: sel.has(String(t.id)), categoria: t.categoria || '', centros: t.centros || [],
   })).sort((a, b) => Number(b.encaminhado) - Number(a.encaminhado) || a.vencimento.localeCompare(b.vencimento) || a.fornecedor.localeCompare(b.fornecedor));
   return { itens, naoEncontrados };
 }

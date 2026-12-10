@@ -26,6 +26,7 @@ const tabelas = {
     { ID: 'po', Nome: 'PO', Email: 'po@x', Perfil: 'PO', Ativo: 'true' },
   ],
   Pagamentos_Listas: [], Pagamentos_Itens: [],
+  Projetos_Contratos: [{ ID_Projeto: 'P1', Centro_Custo_OPP: 'OBRA ESCOLA X', Cliente: 'Prefeitura A', Setor: 'Arquitetura' }],
 };
 const auditorias = []; const alertas = [];
 const bancoFalso = new Proxy({
@@ -351,5 +352,54 @@ test('seleção fora do período (10/12/2026): título marcado antes de mudar o 
   await limparListasAbertas();
   assert.equal((await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N1', 'NAO-EXISTE'] })).status, 409);
   despesas.pop();
+  await limparListasAbertas();
+});
+
+test('observações do Paulo, classificação e lista devolvida com novos títulos do OPP (10/12/2026)', async () => {
+  await limparListasAbertas();
+  const marca = despesas.length;
+  despesas.push({ id_conta_pag: 'CL1', vencimento_pag: em(3), nome_fornecedor: 'FORN CLASSIFICADO', valor_pag: '700,00', liquidado_pag: 'Nao', nome_conta: 'Conta cl', observacoes_pag: 'Ordem nro. CL1', lixeira: 'Nao', categoria_pag: 'Material', centro_custos_pag: 'OBRA ESCOLA X' });
+  limparCacheSePossivel();
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['CL1', 'N2'] });
+  assert.equal(criada.status, 201, JSON.stringify(criada.corpo));
+  const idL = criada.corpo.id;
+  const cand = (await chamar('roberta', 'GET', '/api/pagamentos/candidatos')).corpo;
+  const lista0 = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  const cl = lista0.itens.find((i) => i.idTitulo === 'CL1');
+  assert.deepEqual([cl.categoria, cl.centroCusto, cl.cliente, cl.setor], ['Material', 'OBRA ESCOLA X', 'Prefeitura A', 'Arquitetura'], 'classificação gravada no item');
+  void cand;
+  // observações: só o Paulo, só na ciência, vários itens de uma vez, texto vazio apaga
+  const ids = lista0.itens.filter((i) => i.encaminhado).map((i) => i.id);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: ids, texto: 'x' })).status, 403);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: ['NAO-EXISTE'], texto: 'x' })).status, 400);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: [], texto: 'x' })).status, 400);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: ids, texto: 'negociação ainda em andamento, não localizei o contrato' })).status, 200);
+  let v = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  assert.ok(v.itens.filter((i) => i.encaminhado).every((i) => i.obsCiencia.startsWith('negociação') && i.obsPor === 'Paulo' && i.obsEm));
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: [ids[0]], texto: '' })).status, 200);
+  v = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  assert.equal(v.itens.find((i) => i.id === ids[0]).obsCiencia, '');
+  assert.ok(!JSON.stringify(auditorias).includes('negociação ainda'), 'o texto da observação não vai para a auditoria');
+  // novos do OPP só com a lista devolvida, só para quem criou
+  assert.equal((await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}/novos`)).status, 409);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'incluir o título que fechou hoje no OPP' })).status, 200);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/observacoes`, { itens: ids, texto: 'depois da devolução' })).status, 409, 'observação só na ciência');
+  despesas.push({ id_conta_pag: 'NOVO-OPP', vencimento_pag: em(4), nome_fornecedor: 'FECHADO HOJE', valor_pag: '900,00', liquidado_pag: 'Nao', nome_conta: 'Negociação fechada', observacoes_pag: 'Ordem nro. NN', lixeira: 'Nao' });
+  assert.equal((await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}/novos`)).status, 403);
+  const novos = await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}/novos`);
+  assert.equal(novos.status, 200);
+  assert.ok(novos.corpo.novos.some((n) => n.id === 'NOVO-OPP' && n.valorCentavos === 90000));
+  assert.ok(!novos.corpo.novos.some((n) => n.id === 'CL1'), 'o que já está na lista não é novo');
+  // inclusão: título que não é novo ou não existe é recusado; o novo entra encaminhado
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { incluirNovos: ['CL1'] })).status, 409);
+  assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { incluirNovos: ['NOVO-OPP'] })).status, 403);
+  const inc = await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { incluirNovos: ['NOVO-OPP'] });
+  assert.equal(inc.status, 200, JSON.stringify(inc.corpo));
+  const depois = (await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
+  const novo = depois.itens.find((i) => i.idTitulo === 'NOVO-OPP');
+  assert.ok(novo && novo.encaminhado && novo.valorCentavos === 90000);
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { incluirNovos: ['NOVO-OPP'] })).status, 409, 'não entra duas vezes');
+  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/reenviar`)).status, 200);
+  despesas.length = marca;
   await limparListasAbertas();
 });

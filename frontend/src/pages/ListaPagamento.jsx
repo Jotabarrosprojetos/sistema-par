@@ -71,10 +71,17 @@ function ComprasDaFatura({ idLista, idItem, c }) {
   )
 }
 
-export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, ocupado, meuId }) {
+export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, aoObservacao, aoBuscarNovos, aoIncluirNovos, ocupado, meuId }) {
   const perm = lista.permissoes
   const [vetar, setVetar] = useState({})
   const [devolvendo, setDevolvendo] = useState(false)
+  const [grupo, setGrupo] = useState('') // agrupar a tabela por: fornecedor, categoria, centroCusto, cliente, setor
+  const [selObs, setSelObs] = useState({}) // itens marcados para comentar em bloco (quem dá a ciência)
+  const [obsAberta, setObsAberta] = useState(false)
+  const [obsTexto, setObsTexto] = useState('')
+  const [novos, setNovos] = useState(null) // títulos novos do OPP para a lista devolvida
+  const [lendoNovos, setLendoNovos] = useState(false)
+  const [selNovos, setSelNovos] = useState({})
   const [consideracao, setConsideracao] = useState('')
   const naCiencia = lista.status === 'Aguardando ciência' && perm.daCiencia
   const decidindo = lista.status === 'Aguardando decisão'
@@ -113,6 +120,8 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           <div style={{ fontWeight: 700 }}>{i.fornecedor}{i.faturaCartao && <span title="Aprovação única pelo valor total da fatura; as compras estão na conferência abaixo" style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#E0F2FE', color: '#075985' }}>FATURA DO CARTÃO</span>}</div>
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {i.faturaCartao && <ComprasDaFatura idLista={lista.id} idItem={i.id} c={c} />}
+          {(i.categoria || i.centroCusto || i.cliente || i.setor) && <div style={{ fontSize: 11, color: c.fraco }}>{[i.categoria, i.centroCusto, i.cliente, i.setor].filter(Boolean).join(' · ')}</div>}
+          {i.obsCiencia && <div style={{ fontSize: 12, marginTop: 3, color: '#1D4ED8', fontWeight: 600 }}>Observação de {i.obsPor || 'quem deu a ciência'}: {i.obsCiencia}</div>}
           {aviso}
           {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado por {i.vetadoPor}{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
           {i.conferencia && (
@@ -132,6 +141,12 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>{v.por}: {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
           {encaminhada && i.situacao === 'Aprovado' && i.opp && <div style={{ fontSize: 11, fontWeight: 700, color: ROTULO_OPP[i.opp][1] }}>{ROTULO_OPP[i.opp][0]}</div>}
         </td>
+        {naCiencia && (
+          <td className="nao-imprime" style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+            <input type="checkbox" aria-label="Marcar para comentar" checked={!!selObs[i.id]} onChange={(e) => setSelObs((m) => ({ ...m, [i.id]: e.target.checked }))} />{' '}
+            <button disabled={ocupado} onClick={() => { setSelObs({ [i.id]: true }); setObsTexto(i.obsCiencia || ''); setObsAberta(true) }} style={{ ...botao(c), padding: '2px 8px' }}>{i.obsCiencia ? 'Editar obs.' : 'Obs.'}</button>
+          </td>
+        )}
         {naCiencia && (
           <td className="nao-imprime" style={{ padding: '6px 8px', textAlign: 'center' }}>
             {i.encaminhado ? <input type="checkbox" aria-label="Segue para aprovação" checked={!vetar[i.id]} onChange={(e) => setVetar((m) => ({ ...m, [i.id]: !e.target.checked }))} /> : null}
@@ -156,9 +171,20 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
     )
   }
   const mostraVoto = decidindo && perm.aprova && !lista.jaConclui
-  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Segue p/ aprovação</th>}</tr>)
+  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Observação</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Segue p/ aprovação</th>}</tr>)
+  const GRUPOS = { fornecedor: 'Fornecedor', categoria: 'Categoria', centroCusto: 'Centro de custo', cliente: 'Cliente', setor: 'Setor' }
+  const nCols = 4 + (mostraVoto ? 1 : 0) + (euAjusto ? 1 : 0) + (naCiencia ? 2 : 0)
+  const corpoAgrupado = (itens) => {
+    if (!grupo) return itens.map((i) => <Linha key={i.id} i={i} />)
+    const mapa = new Map()
+    for (const i of itens) { const k = i[grupo] || 'Sem informação'; if (!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(i) }
+    return [...mapa.entries()].sort((x, y) => x[0].localeCompare(y[0], 'pt-BR')).flatMap(([nome, lis]) => [
+      <tr key={'g-' + nome} style={{ background: c.bg || 'transparent' }}><td colSpan={nCols} style={{ padding: '8px', fontWeight: 800, color: c.texto, borderTop: `2px solid ${c.borda}` }}>{GRUPOS[grupo]}: {nome} <span style={{ fontWeight: 500, color: c.suave }}>({lis.length} pagamento(s), {reais(lis.reduce((s, x) => s + x.valorCentavos, 0))})</span></td></tr>,
+      ...lis.map((i) => <Linha key={i.id} i={i} />),
+    ])
+  }
   const tabela = (itens, vazio) => itens.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div> : (
-    <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{itens.map((i) => <Linha key={i.id} i={i} />)}</tbody></table></div>
+    <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{corpoAgrupado(itens)}</tbody></table></div>
   )
   const bloco = (titulo, sub, corpo) => (
     <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, marginBottom: 16, overflow: 'hidden' }}>
@@ -249,8 +275,52 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </div>
         </div>
       )}
-      {bloco(`Encaminhados por ${lista.criadaPor}`, 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
-      {bloco('Demais pagamentos do período e atrasados (não encaminhados)', 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
+      <div className="nao-imprime" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, fontSize: 12, color: c.suave }}>
+        <label>Agrupar por{' '}
+          <select value={grupo} onChange={(e) => setGrupo(e.target.value)} style={{ padding: '5px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }}>
+            <option value="">Sem agrupamento</option>
+            {Object.entries(GRUPOS).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+          </select>
+        </label>
+        {naCiencia && <button disabled={ocupado || Object.values(selObs).filter(Boolean).length === 0} onClick={() => { setObsTexto(''); setObsAberta(true) }} style={botao(c)}>Comentar os marcados ({Object.values(selObs).filter(Boolean).length})</button>}
+      </div>
+      {naCiencia && obsAberta && (
+        <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
+          <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Observação para {Object.values(selObs).filter(Boolean).length} pagamento(s)</div>
+          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>O texto aparece para {lista.criadaPor} e para a Diretoria. Deixe vazio e salve para apagar a observação.</div>
+          <textarea value={obsTexto} onChange={(e) => setObsTexto(e.target.value)} rows={3} maxLength={400} placeholder="Ex.: negociação em andamento, contrato ainda não localizado" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button disabled={ocupado} onClick={async () => { const ok = await aoObservacao(Object.keys(selObs).filter((k) => selObs[k]), obsTexto); if (ok) { setObsAberta(false); setSelObs({}); setObsTexto('') } }} style={botao(c, true)}>Salvar observação</button>
+            <button disabled={ocupado} onClick={() => setObsAberta(false)} style={botao(c)}>Voltar</button>
+          </div>
+        </div>
+      )}
+      {bloco(euAjusto ? 'Solicitados' : `Encaminhados por ${lista.criadaPor}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
+      {bloco(euAjusto ? 'Adiados e não encaminhados' : 'Demais pagamentos do período e atrasados (não encaminhados)', euAjusto ? 'Estavam na leitura do OPP e ficaram de fora ou foram vetados. Pode incluí-los de volta.' : 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
+      {euAjusto && bloco('Novos no OPP', 'Títulos lançados no OPP depois da lista (por exemplo uma negociação que fechou). Lance no OPP, clique em Atualizar e inclua na lista.', (
+        <div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, fontSize: 12, color: c.suave }}>
+            <button disabled={ocupado || lendoNovos} onClick={async () => { setLendoNovos(true); try { const d = await aoBuscarNovos(); if (d) { setNovos(d); setSelNovos({}) } } finally { setLendoNovos(false) } }} style={botao(c, true)}>{lendoNovos ? 'Lendo o OPP...' : 'Atualizar do OPP'}</button>
+            {novos && <span>Lido em {new Date(novos.lidoEm).toLocaleString('pt-BR')}. {novos.novos.length} título(s) fora da lista.</span>}
+            {novos && Object.values(selNovos).filter(Boolean).length > 0 && <button disabled={ocupado} onClick={async () => { const ok = await aoIncluirNovos(Object.keys(selNovos).filter((k) => selNovos[k])); if (ok) { setNovos(null); setSelNovos({}) } }} style={botao(c, true)}>Incluir {Object.values(selNovos).filter(Boolean).length} na lista</button>}
+          </div>
+          {!novos ? <div style={{ fontSize: 13, color: c.suave }}>Clique em "Atualizar do OPP" para ver o que entrou depois da lista.</div> : novos.truncado ? <div style={{ fontSize: 13, color: c.ruim }}>A leitura do OPP pode estar incompleta. Avise o desenvolvimento.</div> : novos.novos.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada novo no OPP além do que já está na lista.</div> : (
+            <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead><tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Incluir</th><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th></tr></thead>
+              <tbody>{novos.novos.map((n) => (
+                <tr key={n.id} style={{ borderTop: `1px solid ${c.borda}`, color: c.texto, verticalAlign: 'top' }}>
+                  <td style={{ padding: '6px 8px' }}><input type="checkbox" aria-label="Incluir título novo" disabled={n.emAutorizacao} checked={!!selNovos[n.id]} onChange={(e) => setSelNovos((m) => ({ ...m, [n.id]: e.target.checked }))} /></td>
+                  <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{dataBR(n.vencimento)}{n.diasAtraso ? <span style={{ color: c.ruim, fontSize: 11 }}> ({n.diasAtraso}d atraso)</span> : null}</td>
+                  <td style={{ padding: '6px 8px' }}><div style={{ fontWeight: 700 }}>{n.fornecedor}</div><div style={{ color: c.suave, fontSize: 12 }}>{n.descricao}</div>
+                    {(n.categoria || n.centroCusto || n.cliente || n.setor) && <div style={{ fontSize: 11, color: c.fraco }}>{[n.categoria, n.centroCusto, n.cliente, n.setor].filter(Boolean).join(' · ')}</div>}
+                    {n.emAutorizacao && <div style={{ fontSize: 11, fontWeight: 700, color: c.alerta }}>Já tem autorização excepcional em andamento: não entra na lista.</div>}
+                    {n.aviso && <div style={{ fontSize: 11, fontWeight: 700, color: c.alerta }}>{n.aviso}</div>}</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap' }}>{reais(n.valorCentavos)}</td>
+                </tr>))}</tbody>
+            </table></div>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
@@ -302,6 +372,9 @@ export default function ListaPagamento() {
         }}
         aoDevolverAjuste={(motivo, naoLocalizados = []) => { const nao = new Set(naoLocalizados.map(String)); const itens = lista.itens.filter((i) => nao.has(String(i.id)) || (i.conferencia && i.conferencia.situacao === 'DIVERGE')).map((i) => ({ idItem: i.id, texto: nao.has(String(i.id)) ? 'Não localizado ou não reconhecido por quem deu a ciência' : i.conferencia.resumo })); return acao(() => api.post(`/pagamentos/listas/${id}/devolver-ajuste`, { motivo, itens }), 'Lista devolvida para ajuste.') }}
         aoAjustar={(corpo) => acao(() => api.post(`/pagamentos/listas/${id}/ajustar`, corpo))}
+        aoObservacao={async (itens, texto) => { try { await api.post(`/pagamentos/listas/${id}/observacoes`, { itens, texto }); toast.success('Observação salva.'); await carregar(); return true } catch (e) { toast.error(e.response?.data?.error || 'Erro ao salvar a observação'); return false } }}
+        aoBuscarNovos={async () => { try { const r = await api.get(`/pagamentos/listas/${id}/novos`, { timeout: 120000 }); return r.data } catch (e) { toast.error(e.response?.data?.error || 'Erro ao ler o OPP'); return null } }}
+        aoIncluirNovos={async (idsTitulos) => { try { await api.post(`/pagamentos/listas/${id}/ajustar`, { incluirNovos: idsTitulos }); toast.success('Incluído na lista.'); await carregar(); return true } catch (e) { toast.error(e.response?.data?.error || 'Erro ao incluir'); return false } }}
         aoReenviar={() => { if (window.confirm('Reenviar a lista ajustada? O Par confere de novo se cada pagamento ainda está em aberto no OPP.')) acao(() => api.post(`/pagamentos/listas/${id}/reenviar`), 'Lista reenviada.') }}
         aoCancelar={() => { const motivo = window.prompt('Por que cancelar esta lista? (mínimo 10 caracteres) Ela sai do fluxo e libera a abertura de outra.'); if (motivo) acao(() => api.post(`/pagamentos/listas/${id}/cancelar`, { motivo }), 'Lista cancelada.') }} />
     </div>

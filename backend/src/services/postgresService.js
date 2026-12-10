@@ -269,6 +269,14 @@ async function ensureSheetsExist() {
     // Autorização excepcional liberada até fev/2027 (10/12/2026): categoria do motivo e estado da lista no pedido, para a análise do fim do período. Só acréscimo.
     `ALTER TABLE "Pagamentos_Autorizacoes" ADD COLUMN IF NOT EXISTS "Motivo_Categoria" TEXT`,
     `ALTER TABLE "Pagamentos_Autorizacoes" ADD COLUMN IF NOT EXISTS "Lista_No_Pedido" TEXT`,
+    // Observação de quem dá a ciência por título e classificação para agrupar (10/12/2026). Só acréscimo.
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Obs_Ciencia" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Obs_Por" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Obs_Em" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Categoria" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Centro_Custo" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Cliente" TEXT`,
+    `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Setor" TEXT`,
     `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Vetado_Por" TEXT`,
     `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Vetado_Em" TEXT`,
     `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Pode_Encaminhar_Pagamentos" TEXT`,
