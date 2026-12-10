@@ -298,6 +298,24 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </div>
         </div>
       )}
+      {(() => {
+        const revisar = lista.itens.filter((i) => i.conferencia && i.conferencia.revisarCentro)
+        if (!revisar.length) return null
+        return bloco(`Centros de custo a revisar (${revisar.length})`, 'Pagamentos com ordem de compra lançados no centro ADMINISTRATIVO. Se a despesa é de um projeto, o Financeiro corrige o centro de custo no OPP; se é da empresa, nada a fazer.', (
+          <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead><tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px' }}>Descrição</th><th style={{ padding: '6px 8px' }}>Centro de custo</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th></tr></thead>
+            <tbody>{revisar.map((i) => (
+              <tr key={i.id} style={{ borderTop: `1px solid ${c.borda}`, color: c.texto }}>
+                <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{dataBR(i.vencimento)}</td>
+                <td style={{ padding: '6px 8px', fontWeight: 700 }}>{i.fornecedor}</td>
+                <td style={{ padding: '6px 8px' }}>{i.descricao || ''}</td>
+                <td style={{ padding: '6px 8px' }}>{i.centroCusto || 'ADMINISTRATIVO'}</td>
+                <td style={{ padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>{reais(i.valorCentavos)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        ))
+      })()}
       {bloco(euAjusto ? 'Solicitados' : `Encaminhados pelo ${cargoC}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
       {bloco(euAjusto ? 'Adiados e não encaminhados' : 'Demais pagamentos do período e atrasados (não encaminhados)', euAjusto ? 'Estavam na leitura do OPP e ficaram de fora ou foram vetados. Pode incluí-los de volta.' : 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
       {euAjusto && bloco('Novos no OPP', 'Títulos lançados no OPP depois da lista (por exemplo uma negociação que fechou). Lance no OPP, clique em Atualizar e inclua na lista.', (
