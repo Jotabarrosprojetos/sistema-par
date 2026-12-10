@@ -198,8 +198,8 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
 
           <Bloco c={c} titulo="3. Contas a receber" subtitulo="O período na frente, com a soma no fim; depois o atrasado agrupado por cliente (clique para abrir os títulos).">
             <input value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} placeholder="Filtrar por cliente" style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, width: 260, marginBottom: 10 }} />
-            <select value={filtroNF} onChange={(e) => setFiltroNF(e.target.value)} title="Com NF = o texto do título traz o número da nota (ex.: NF_Nº 417). Sem NF = a faturar (ex.: MEDIÇÃO*, ou NF_Nº sem número)." style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, marginLeft: 8, marginBottom: 10 }}>
-              <option value="ambos">Com NF e sem NF</option><option value="com">Só com NF (faturado)</option><option value="sem">Só sem NF (a faturar)</option>
+            <select value={filtroNF} onChange={(e) => setFiltroNF(e.target.value)} title="Faturado = o texto do título traz o número da nota (ex.: NF_Nº 417). A faturar = sem número de nota (ex.: MEDIÇÃO*, ou NF_Nº sem número)." style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, marginLeft: 8, marginBottom: 10 }}>
+              <option value="ambos">Todos</option><option value="com">Faturado</option><option value="sem">A faturar</option>
             </select>
             {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (() => {
               const casaNF = (t) => filtroNF === 'ambos' || (filtroNF === 'com') === !!String(t.nrNF || '').trim()
