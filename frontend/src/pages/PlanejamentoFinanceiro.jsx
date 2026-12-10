@@ -1672,7 +1672,7 @@ export default function PlanejamentoFinanceiro() {
                     ["(-) Terceirizados", fmt(par.totalTerceiros)],
                     ["(-) Equipe Interna", fmt(par.totalEquipe)],
                     ["(-) Despesas Internas", fmt(par.totalDespesasInternas)],
-                    ["(-) Despesas Gerais", fmt(par.totalDespesas)],
+                    [par.regras.despesasGeraisNoCustoDireto ? "(-) Despesas Gerais" : "(-) Reserva de Contingência (desp. gerais)", fmt(par.totalDespesas)],
                     ["= Lucro Estimado", fmt(par.lucro)],
                   ].map(([l, v]) => (
                     <div key={l} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "4px 0", borderBottom: "1px solid #F1F5F9" }}>
@@ -1937,8 +1937,23 @@ export default function PlanejamentoFinanceiro() {
           </Section>
 
           {/* Seção 6: Despesas */}
-          <Section title="Despesas Gerais" open={sections.despesas} onToggle={() => toggle("despesas")} badge={`${form.despesas.length} · ${fmt(par.totalDespesas)}`} limitBadge={{ ok: despGeraisOk, label: `${fmtN(par.percDespesasGerais)}% de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}% máx` }}>
+          <Section title={par.regras.despesasGeraisNoCustoDireto ? "Despesas Gerais" : "Reserva de Contingência (despesas gerais)"} open={sections.despesas} onToggle={() => toggle("despesas")} badge={`${form.despesas.length} · ${fmt(par.totalDespesas)}`} limitBadge={{ ok: despGeraisOk, label: `${fmtN(par.percDespesasGerais)}% de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}% máx` }}>
             <div style={{ marginTop: 16 }}>
+              {!par.regras.despesasGeraisNoCustoDireto && (() => {
+                // Reserva de Contingência (Beto, 10/12/2026): 2% do contrato, sem aprovação da Diretoria; é onde entram as despesas gerais (ART exigida, viagem que o contrato não reembolsa).
+                const reserva = par.V * (par.regras.tetoDespesasGerais / 100)
+                const saldoRes = reserva - par.totalDespesas
+                return (
+                  <div style={{ marginBottom: 14, background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: "12px 16px" }}>
+                    <div style={{ fontSize: 11, color: "#64748B", marginBottom: 8 }}>Reserva de Contingência: {String(par.regras.tetoDespesasGerais).replace(".", ",")}% do valor do contrato, sem aprovação da Diretoria. É onde entram as despesas gerais, as que não têm item de referência no contrato (ex.: ART exigida, viagem que o contrato não reembolsa). Controle do PMO, do gerente comercial e do gerente financeiro.</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 24, fontSize: 13 }}>
+                      <span>Reserva: <b>{fmt(reserva)}</b></span>
+                      <span>Planejado nas despesas: <b>{fmt(par.totalDespesas)}</b></span>
+                      <span style={{ color: saldoRes < 0 ? "#DC2626" : "#15803D" }}>Saldo da reserva: <b>{fmt(saldoRes)}</b></span>
+                    </div>
+                  </div>
+                )
+              })()}
               {(form.despesas || []).map((d, i) => (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "3fr 1fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
                   <Field label={i === 0 ? "Descrição" : ""}><input value={d.descricao || ""} onChange={e => editRow("despesas", i, "descricao", e.target.value)} style={INPUT} placeholder="ex: ART, transporte..." /></Field>
