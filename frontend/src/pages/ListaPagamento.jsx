@@ -253,7 +253,10 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, marginTop: 10, fontSize: 13 }}>
           <span><b style={{ color: '#15803D' }}>Aprovado: {reais(t.aprovadoCentavos)}</b> ({t.qtdAprovados})</span>
           <span><b style={{ color: '#B45309' }}>Adiado: {reais(t.adiadoCentavos)}</b> ({t.qtdAdiados})</span>
-          {t.qtdPendentes > 0 && <span><b style={{ color: '#64748B' }}>Sem decisão: {reais(t.pendenteCentavos)}</b> ({t.qtdPendentes})</span>}
+          {(() => { // só o que foi encaminhado espera decisão; o não encaminhado sem voto fica adiado (Beto, 10/12/2026)
+            const sem = lista.itens.filter((i) => i.situacao === 'Pendente' && i.encaminhado)
+            return sem.length > 0 ? <span><b style={{ color: '#64748B' }}>Sem decisão: {reais(sem.reduce((s, i) => s + i.valorCentavos, 0))}</b> ({sem.length})</span> : null
+          })()}
           <span>Incluídos pela diretoria: {t.incluidosPelaDiretoria}</span><span>Retirados pela diretoria: {t.retiradosPelaDiretoria}</span>
           {t.divergencias > 0 && <span style={{ color: '#92400E' }}>Divergências entre os aprovadores: {t.divergencias}</span>}
           {t.excepcionais > 0 && <span>Aprovações excepcionais: {t.excepcionais}</span>}
