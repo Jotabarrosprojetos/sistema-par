@@ -287,6 +287,11 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
             {Object.entries(GRUPOS).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
           </select>
         </label>
+        {mostraVoto && (() => {
+          const semVoto = encaminhados.filter((i) => !(meus[i.id] && meus[i.id].decisao) && !i.meuVoto)
+          return semVoto.length > 0 ? <button disabled={ocupado} onClick={() => setMeus((m) => { const n = { ...m }; for (const i of semVoto) n[i.id] = { decisao: 'Aprovado' }; return n })} style={botao(c)} title="Marca como Aprovado só o que ainda não tem voto seu. Nada é gravado até clicar em Salvar meus votos.">Aprovar todos sem voto ({semVoto.length})</button> : null
+        })()}
+        {mostraVoto && nMeus > 0 && <button disabled={ocupado} onClick={() => setMeus({})} style={botao(c)} title="Desfaz o que você marcou e ainda não salvou.">Limpar marcações não salvas</button>}
         {naCiencia && <button disabled={ocupado || Object.values(selObs).filter(Boolean).length === 0} onClick={() => { setObsTexto(''); setObsAberta(true) }} style={botao(c)}>Comentar os marcados ({Object.values(selObs).filter(Boolean).length})</button>}
       </div>
       {naCiencia && obsAberta && (

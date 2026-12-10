@@ -43,7 +43,11 @@ async function aprovadoresAtivos() {
 }
 
 const MIN_APROVADORES = 2; // a regra da reunião é a de Beto e Cláudio; com menos que isso o retrato da lista viraria quórum de um (ou de ninguém)
-const MSG_MIN_APROVADORES = 'É preciso ter a marca de aprovador ligada em pelo menos dois diretores ativos (Configurações) antes de montar ou dar ciência a uma lista.';
+/** Texto do bloqueio: diz quantos aprovadores há hoje e quem resolve (ninguém liga a própria marca). */
+async function msgMinAprovadores() {
+  const n = (await aprovadoresAtivos()).length;
+  return `É preciso ter a marca de aprovador ligada em pelo menos dois diretores ativos antes de montar ou dar ciência a uma lista. Hoje há ${n} com a marca ligada. Peça a outro diretor para ligar a marca em Configurações (ninguém liga a própria).`;
+}
 
 /** Retrato dos aprovadores no momento da ciência: ids e quantidade. Devolve null se há menos de dois aprovadores ativos. */
 async function retratoAprovadores() {
@@ -239,7 +243,7 @@ router.post('/listas', serializar(() => 'pagamentos-criar'), async (req, res, ne
     const agora = agoraISO();
     const diretoria = req.user.perfilCadastro === 'Diretoria';
     const retrato = diretoria ? await retratoAprovadores() : {};
-    if (!retrato) return res.status(409).json({ error: MSG_MIN_APROVADORES });
+    if (!retrato) return res.status(409).json({ error: await msgMinAprovadores() });
     // Segunda checagem da lista única, logo antes de gravar: a releitura do OPP levou segundos e outra lista pode ter nascido nesse intervalo.
     limpaCache(TABELAS_PAGAMENTOS);
     const abertaAgora = (await db.readSheet('Pagamentos_Listas')).find((l) => P.listaAberta(l));
@@ -365,7 +369,7 @@ router.post('/listas/:id/ciencia', async (req, res, next) => {
     if (!c.p.daCiencia) return res.status(403).json({ error: 'Só um diretor com a permissão de encaminhar dá a ciência.' });
     if (P.statusLista(c.lista) !== P.STATUS.CIENCIA) return res.status(409).json({ error: 'Esta lista já tem ciência ou já foi decidida.' });
     const retrato = await retratoAprovadores();
-    if (!retrato) return res.status(409).json({ error: MSG_MIN_APROVADORES });
+    if (!retrato) return res.status(409).json({ error: await msgMinAprovadores() });
     // Ciência com seleção (Beto, 09/12/2026): `marcados` = itens encaminhados que SEGUEM para a Diretoria; os demais encaminhados ficam vetados
     // por quem dá a ciência (saem dos encaminhados, mas a Diretoria os vê, com quem vetou, e pode incluí-los). Sem `marcados`, passa tudo, como antes.
     const marcados = req.body && Array.isArray(req.body.marcados) ? req.body.marcados.map(String) : null;

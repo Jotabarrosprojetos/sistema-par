@@ -34,7 +34,7 @@ async function eu(req) {
 async function aprovadoresAtivos() {
   return (await db.readSheet('USER')).filter((u) => u.Perfil === 'Diretoria' && P.flagLigada(u.Aprova_Pagamentos) && String(u.Ativo).toLowerCase() !== 'false');
 }
-const MSG_MIN = 'É preciso ter a marca de aprovador ligada em pelo menos dois diretores ativos (Configurações) antes de dar a ciência.';
+const msgMin = (n) => `É preciso ter a marca de aprovador ligada em pelo menos dois diretores ativos antes de dar a ciência. Hoje há ${n} com a marca ligada. Peça a outro diretor para ligar a marca em Configurações (ninguém liga a própria).`;
 
 async function carregar(id, fresco) {
   if (fresco) limpaCache();
@@ -144,7 +144,7 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
     let retrato = {};
     if (diretoriaCiente) {
       const ap = await aprovadoresAtivos();
-      if (ap.length < 2) return res.status(409).json({ error: MSG_MIN });
+      if (ap.length < 2) return res.status(409).json({ error: msgMin(ap.length) });
       retrato = { Aprovadores_IDs: JSON.stringify(ap.map((u) => String(u.ID))) };
     }
     const t = l.titulo;
@@ -238,7 +238,7 @@ router.post('/:id/ciencia', serializar((r) => 'aut-' + r.params.id), async (req,
     if (!c.p.daCiencia) return res.status(403).json({ error: 'Só um diretor com a permissão de encaminhar dá a ciência.' });
     if (A.statusAutorizacao(c.a) !== A.STATUS.CIENCIA) return res.status(409).json({ error: 'Esta autorização já tem ciência ou já foi encerrada.' });
     const ap = await aprovadoresAtivos();
-    if (ap.length < 2) return res.status(409).json({ error: MSG_MIN });
+    if (ap.length < 2) return res.status(409).json({ error: msgMin(ap.length) });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agoraISO(), Aprovadores_IDs: JSON.stringify(ap.map((u) => String(u.ID))) });
     registrarAuditoria({ tabela: TABELA, acao: 'CIENCIA', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
     try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}), com ciência do Diretor Administrativo, aguarda a aprovação de um dos diretores.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
