@@ -257,12 +257,12 @@ async function checkAllAlerts() {
       console.error('[Alertas] Erro ao calcular medições com OPP (FATURA_VENCIDA pulado):', e.message);
     }
 
-    const vencidasPorNF = new Map(); // Nr_NF -> linha (só as vencidas e ainda não recebidas)
+    const vencidasPorNF = new Map(); // nota fiscal -> linha (só as vencidas e ainda não recebidas). Usa Nota_Fiscal, não Nr_NF: o "78 - 1" do OPP é documento (O.S. - parcela), não NF (10/12/2026)
     for (const m of medicoesComOPP) {
-      if (!m.Nr_NF || !m.Data_Vencimento) continue;
+      if (!m.Nota_Fiscal || !m.Data_Vencimento) continue;
       if (m.Status_Financeiro === 'Recebido') continue;
       if (new Date(m.Data_Vencimento) >= now) continue;
-      if (!vencidasPorNF.has(m.Nr_NF)) vencidasPorNF.set(m.Nr_NF, m);
+      if (!vencidasPorNF.has(m.Nota_Fiscal)) vencidasPorNF.set(m.Nota_Fiscal, m);
     }
 
     for (const a of activeAlerts) {

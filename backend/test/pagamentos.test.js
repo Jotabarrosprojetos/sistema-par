@@ -103,7 +103,7 @@ test('totais do documento final: aprovado, adiado, incluídos e retirados pela d
   const r = P.totais([i('Aprovado', true, 100000), i('Aprovado', false, 50000), i('Adiado', true, 30000), i('Adiado', false, 20000), i('Pendente', true, 10000), i('Aprovado', true, 5000, true)]);
   assert.equal(r.aprovadoCentavos, 155000);
   assert.equal(r.adiadoCentavos, 50000);
-  assert.equal(r.pendenteCentavos, 10000);
+  assert.equal(r.pendenteCentavos, undefined, 'o "sem decisão" é calculado na tela, só dos encaminhados');
   assert.equal(r.incluidosPelaDiretoria, 1, 'aprovado e não encaminhado pelo Paulo');
   assert.equal(r.retiradosPelaDiretoria, 1, 'encaminhado e adiado');
   assert.equal(r.excepcionais, 1);

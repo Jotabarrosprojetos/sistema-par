@@ -407,3 +407,23 @@ test('observações do Paulo, classificação e lista devolvida com novos títul
   despesas.length = marca;
   await limparListasAbertas();
 });
+
+test('detalhe da lista: traz os aprovadores com nome e completa a classificação sem mexer no resto da linha', async () => {
+  await limparListasAbertas();
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N1', 'N2'] });
+  assert.equal(criada.status, 201);
+  const idL = criada.corpo.id;
+  const linhas = tabelas.Pagamentos_Itens.filter((i) => String(i.ID_Lista) === String(idL));
+  assert.ok(linhas.length >= 2);
+  for (const l of linhas) { l.Categoria = ''; l.Centro_Custo = ''; l.Cliente = ''; l.Setor = '' }
+  linhas[0].Vetado_Por = 'Paulo'; linhas[0].Observacao_Ciencia = 'texto do Paulo';
+  const d = await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`);
+  assert.equal(d.status, 200);
+  assert.ok(Array.isArray(d.corpo.aprovadores));
+  assert.ok(d.corpo.aprovadores.every((a) => a.id && a.nome), 'cada aprovador com id e nome');
+  assert.deepEqual(d.corpo.aprovadores.map((a) => a.nome).sort(), ['Beto', 'Cláudio']);
+  const depois = tabelas.Pagamentos_Itens.find((i) => i.ID === linhas[0].ID);
+  assert.equal(depois.Vetado_Por, 'Paulo', 'completar a classificação não apaga veto');
+  assert.equal(depois.Observacao_Ciencia, 'texto do Paulo', 'nem a observação');
+  await limparListasAbertas();
+});

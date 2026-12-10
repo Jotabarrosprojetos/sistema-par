@@ -171,10 +171,9 @@ const soma = (itens) => itens.reduce((s, i) => s + (Number(i.valorCentavos) || 0
 function totais(itens) {
   const aprovados = itens.filter((i) => i.situacao === 'Aprovado');
   const adiados = itens.filter((i) => i.situacao === 'Adiado');
-  const pendentes = itens.filter((i) => i.situacao === 'Pendente');
   return {
-    aprovadoCentavos: soma(aprovados), adiadoCentavos: soma(adiados), pendenteCentavos: soma(pendentes),
-    qtdAprovados: aprovados.length, qtdAdiados: adiados.length, qtdPendentes: pendentes.length,
+    aprovadoCentavos: soma(aprovados), adiadoCentavos: soma(adiados),
+    qtdAprovados: aprovados.length, qtdAdiados: adiados.length,
     incluidosPelaDiretoria: aprovados.filter((i) => !i.encaminhado).length, retiradosPelaDiretoria: adiados.filter((i) => i.encaminhado).length,
     excepcionais: itens.filter((i) => i.excepcional).length,
     divergencias: itens.filter((i) => i.divergencia).length,
