@@ -119,7 +119,7 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
       categoria: i.Categoria || '', centroCusto: i.Centro_Custo || '', cliente: i.Cliente || '', setor: i.Setor || '',
       faturaCartao: ehFaturaCartao({ descricao: i.Descricao, parte: i.Fornecedor }),
       ressalva: ressalvas.get(String(i.ID)) || '',
-      votos: ult.map((v) => ({ por: v.por, decisao: v.decisao, em: v.em, excepcional: v.excepcional, motivo: v.motivo })),
+      votos: ult.map((v) => ({ porId: String(v.porId || ''), por: v.por, decisao: v.decisao, em: v.em, excepcional: v.excepcional, motivo: v.motivo })),
       divergencia: P.divergente(ult),
       excepcional: ult.some((v) => v.excepcional && v.decisao === 'Aprovado'),
       meuVoto: (ult.find((v) => String(v.porId) === String(meuId)) || {}).decisao || '',
@@ -336,7 +336,9 @@ router.get('/listas/:id', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const usuarios = await db.readSheet('USER');
     const cargoDe = (idU) => P.cargoDoUsuario(usuarios.find((u) => String(u.ID) === String(idU)));
-    res.json({ ...detalhar(c.lista, c.itens, c.votos, await aprovadoresAtivos(), req.user.id, conciliacao), criadaPorCargo: cargoDe(c.lista.Criada_Por_ID) || 'Financeiro', cientePorCargo: cargoDe(c.lista.Ciente_Por_ID) || 'Diretor Administrativo', permissoes: { encaminha: c.p.encaminha, aprova: c.p.aprova, daCiencia: c.p.daCiencia }, meuId: String(req.user.id) });
+    const det = detalhar(c.lista, c.itens, c.votos, await aprovadoresAtivos(), req.user.id, conciliacao);
+    const aprovadores = (det.aprovadoresIds || []).map((idU) => ({ id: String(idU), nome: ((usuarios.find((u) => String(u.ID) === String(idU)) || {}).Nome) || '' }));
+    res.json({ ...det, aprovadores, criadaPorCargo: cargoDe(c.lista.Criada_Por_ID) || 'Financeiro', cientePorCargo: cargoDe(c.lista.Ciente_Por_ID) || 'Diretor Administrativo', permissoes: { encaminha: c.p.encaminha, aprova: c.p.aprova, daCiencia: c.p.daCiencia }, meuId: String(req.user.id) });
   } catch (err) { next(err); }
 });
 

@@ -3,7 +3,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const opp = require('../services/oppService');
 const { calcularMedicoesComOPP } = require('../services/medicoesService');
 const { authMiddleware, authorize } = require('../middleware/auth');
-const { montarPainel, limparCache } = require('../services/reuniaoDiretoriaService');
+const { montarPainel, limparCache, carregarSaldosOpp } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 
 // Reunião da diretoria (Beto, 01/12/2026). Os dados trazem folha, pró-labore e carteira inteira: só a Diretoria e o
@@ -38,6 +38,16 @@ router.get('/reuniao', soCadastrado('Diretoria', 'Financeiro'), authorize('Diret
     const painel = await montarPainel({ de, ate }, { db, opp, medicoes: calcularMedicoesComOPP });
     res.set('Cache-Control', 'no-store');
     res.json(painel);
+  } catch (err) { next(err); }
+});
+
+// GET /api/diretoria/saldo-total (leitura do OPP; não existe rota de saldo à mão, regra de 02/12/2026): só o total que conta dos saldos (sem cartão, investimentos, Inter e Fundo Fixo), para a tela da lista de pagamentos.
+// Mesmas regras de acesso da reunião; leitura do OPP com o mesmo cache de 5 min do painel.
+router.get('/saldo-total', soCadastrado('Diretoria', 'Financeiro'), authorize('Diretoria', 'Financeiro'), async (req, res, next) => {
+  try {
+    const so = await carregarSaldosOpp(opp, false);
+    res.set('Cache-Control', 'no-store');
+    res.json({ totalCentavos: so.totalCentavos, contasNaSoma: so.contas.filter((b) => !b.fora).length, lidoEm: so.lidoEm });
   } catch (err) { next(err); }
 });
 

@@ -195,3 +195,19 @@ test('empréstimos e financiamentos: parcelas que faltam, saldo, próxima parcel
   assert.ok(f.categoriasVistas.some((c) => c.categoria === '3.5 Material de escritório'), 'mostra categoria que não entrou, para conferir o filtro');
   assert.equal(R.montarFinanciamentos(titulos, { hoje: '2026-12-08', termos: [] }).lista.length, 0);
 });
+
+test('saldo-total: só o total que conta, lido do OPP; Diretoria e Financeiro leem, os outros não; sem rota de saldo à mão', async () => {
+  const ler = async (payload) => {
+    const token = jwt.sign({ id: 'x', nome: 'x', email: 'x@x', ...payload }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    const r = await fetch(base + '/api/diretoria/saldo-total', { headers: { authorization: 'Bearer ' + token } });
+    return { status: r.status, corpo: await r.json().catch(() => null) };
+  };
+  const dir = await ler({ perfil: 'Admin', perfilCadastro: 'Diretoria' });
+  assert.equal(dir.status, 200);
+  const painel = (await chamar('Diretoria', 'GET', '/reuniao')).corpo;
+  assert.equal(dir.corpo.totalCentavos, painel.saldosOpp.totalCentavos, 'o mesmo número do bloco Saldos da reunião');
+  assert.deepEqual(Object.keys(dir.corpo).sort(), ['contasNaSoma', 'lidoEm', 'totalCentavos'], 'não devolve conta por conta');
+  assert.equal((await ler({ perfil: 'Admin', perfilCadastro: 'Financeiro' })).status, 200);
+  assert.equal((await ler({ perfil: 'Admin', perfilCadastro: 'Comercial' })).status, 403);
+  assert.equal((await ler({ perfil: 'Admin' })).status, 403);
+});

@@ -144,7 +144,9 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <td style={{ padding: '6px 8px', fontWeight: 700, color: COR_SITUACAO[i.situacao] }}>
           {i.situacao}{i.excepcional ? ' (excepcional)' : ''}
           {i.divergencia && <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#FEF3C7', color: '#92400E' }}>DIVERGÊNCIA</span>}
-          {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>Diretor ({v.por}): {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
+          {(lista.aprovadores && lista.aprovadores.length > 0
+            ? lista.aprovadores.map((a) => { const v = i.votos.find((x) => String(x.porId) === String(a.id)); return <div key={a.id} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>{a.nome || 'Aprovador'}: <b style={{ color: v ? COR_SITUACAO[v.decisao] : c.fraco }}>{v ? `${v.decisao === 'Aprovado' ? 'Aprovado' : 'Adiado'}${v.excepcional ? ' (exc.)' : ''}` : 'Aguardando aprovação'}</b>{v && v.motivo ? ` — ${v.motivo}` : ''}</div> })
+            : i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>Diretor ({v.por}): {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>))}
           {encaminhada && i.situacao === 'Aprovado' && i.opp && <div style={{ fontSize: 11, fontWeight: 700, color: ROTULO_OPP[i.opp][1] }}>{ROTULO_OPP[i.opp][0]}</div>}
         </td>
         {naCiencia && (
@@ -385,6 +387,8 @@ export default function ListaPagamento() {
   const [meus, setMeus] = useState({})
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
+  const [saldo, setSaldo] = useState(null) // total que conta dos saldos do OPP; só Diretoria e Financeiro leem (os demais recebem 403 e não veem)
+  useEffect(() => { api.get('/diretoria/saldo-total').then((r) => setSaldo(r.data)).catch(() => {}) }, [])
 
   const carregar = useCallback(async () => {
     try { const r = await api.get(`/pagamentos/listas/${id}`); setLista(r.data); setMeus({}); setErro('') }
@@ -406,7 +410,19 @@ export default function ListaPagamento() {
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
       <style>{'@media print { .nao-imprime { display: none !important } body { background: #fff !important } }'}</style>
-      <div className="nao-imprime" style={{ marginBottom: 10 }}><Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>Pagamentos da semana</Link></div>
+      <div className="nao-imprime" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <Link to="/pagamentos" style={{ color: '#7C3AED', fontWeight: 700, fontSize: 13 }}>Pagamentos da semana</Link>
+          {saldo && (
+            <div title={`Saldo das contas lido no OPP em ${new Date(saldo.lidoEm).toLocaleString('pt-BR')}, somando ${saldo.contasNaSoma} conta(s). O mesmo número do bloco Saldos da Reunião da Diretoria.`}
+              style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 10, padding: '6px 12px', color: c.texto }}>
+              <div style={{ fontSize: 11, color: c.suave }}>Total que conta (sem cartão, investimentos, Inter e Fundo Fixo)</div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: saldo.totalCentavos < 0 ? '#B91C1C' : c.texto }}>{reais(saldo.totalCentavos)}</div>
+            </div>
+          )}
+        </div>
+        <a href="/diretoria" target="_blank" rel="noopener noreferrer" style={{ ...botao(c), textDecoration: 'none', display: 'inline-block' }} title="Abre a Reunião da Diretoria em outra aba, sem sair desta lista">Abrir Reunião da Diretoria em nova aba</a>
+      </div>
       <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
         aoCiencia={(marcados) => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`, marcados ? { marcados } : {}), marcados ? 'Ciência registrada; os não marcados ficaram vetados.' : 'Ciência registrada.')}
         aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos.')}
