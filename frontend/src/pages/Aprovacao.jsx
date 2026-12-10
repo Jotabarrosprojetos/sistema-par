@@ -271,7 +271,7 @@ export default function Aprovacao() {
               const lucro = recLiq - totalCustos
               const lucroPerc = V > 0 ? (lucro / V) * 100 : 0
               const tercPerc2 = V > 0 ? (totalTerc / V) * 100 : 0
-              const regras = regrasDoPlano(selected.Criado_Em) // por data de criação do plano (Beto, 10/12/2026)
+              const regras = regrasDoPlano(selected.Criado_Em || '1900-01-01') // por data de criação do plano (Beto, 10/12/2026)
               const margemOk = lucroPerc >= regras.margemMinima
               // tercOk: nenhum item individual com custo > 25% do seu valorRef
               const itensTerc25 = (d.terceirizados || []).filter(t => {
@@ -327,8 +327,8 @@ export default function Aprovacao() {
                       {[
                         { label: "Valor do Contrato", val: fmt(V), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
                         { label: "Custo Total", val: fmt(totalCustos), color: T.text1, bg: T.cardAlt, border: T.border, sub: null },
-                        { label: "Lucro Estimado", val: fmt(lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? (isDark ? "#0f2820" : "#F0FDF4") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: margemOk ? "#86EFAC" : "#FECACA", sub: `${lucroPerc.toFixed(1)}% · mín 23%` },
-                        { label: "Custo de Produção", val: fmt(custoProducao), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? (isDark ? "#1c1008" : "#FFFBEB") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: prodOk ? "#FDE68A" : "#FECACA", sub: `${custoProducaoPerc.toFixed(1)}% · máx 30%` },
+                        { label: "Lucro Estimado", val: fmt(lucro), color: margemOk ? "#15803D" : "#DC2626", bg: margemOk ? (isDark ? "#0f2820" : "#F0FDF4") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: margemOk ? "#86EFAC" : "#FECACA", sub: `${lucroPerc.toFixed(1)}% · mín ${regras.margemMinima}%` },
+                        { label: "Custo de Produção", val: fmt(custoProducao), color: prodOk ? "#92400E" : "#DC2626", bg: prodOk ? (isDark ? "#1c1008" : "#FFFBEB") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: prodOk ? "#FDE68A" : "#FECACA", sub: `${custoProducaoPerc.toFixed(1)}% · máx ${regras.tetoCustoProducao}%` },
                         { label: "Total Terceirizados", val: fmt(totalTerc), color: tercOk ? "#1E40AF" : "#DC2626", bg: tercOk ? (isDark ? "#0a1628" : "#EFF6FF") : (isDark ? "#2a0f0f" : "#FEF2F2"), border: tercOk ? "#BFDBFE" : "#FECACA", sub: tercOk ? null : [itensTerc25.length ? `${itensTerc25.length} item(s) acima de 25% do ref.` : "", tercSomaOk ? "" : `${tercPerc2.toFixed(1)}% do contrato (máx 20%)`].filter(Boolean).join(" · ") },
                       ].map(k => (
                         <div key={k.label} style={{ background: k.bg, borderRadius: 12, padding: "14px 16px", border: `1.5px solid ${k.border}`, minWidth: 0 }}>

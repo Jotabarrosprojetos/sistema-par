@@ -9,3 +9,10 @@ test('regras por data de criação do plano (espelho do servidor)', () => {
   assert.equal(regrasDoPlano('2026-11-20T10:00:00Z', '2027-02-01').margemMinima, 23, 'replanejado em 2027 mantém a regra do plano inicial')
   assert.equal(regrasDoPlano('', '2027-02-01').versao, 'v3')
 })
+
+test('corte pelo dia de Fortaleza e data ilegível = plano antigo', () => {
+  assert.equal(regrasDoPlano('2026-12-10T01:30:00Z').versao, 'v1')
+  assert.equal(regrasDoPlano('2026-12-10T03:00:00Z').versao, 'v2')
+  assert.equal(regrasDoPlano('2027-01-01T02:59:00Z').versao, 'v2')
+  assert.equal(regrasDoPlano('09/12/2026').versao, 'v1')
+})

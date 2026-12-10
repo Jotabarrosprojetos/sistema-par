@@ -89,7 +89,7 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   }
   const d = plano.dadosCompletos || {}
   const medicoesReais = plano.medicoesReais || []
-  const par = calcPAR(d, plano.Criado_Em)
+  const par = calcPAR(d, plano.Criado_Em || '1900-01-01')
   const margemOk = par.lucroPerc >= par.regras.margemMinima
   const tercOk = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
   const prodOk = par.custoProducaoPerc <= par.regras.tetoCustoProducao
@@ -743,7 +743,7 @@ export default function RelatoriosPlanejamentoPAR() {
           const estaAberto = aberto === p.ID_Projeto
           const detalhe = detalhes[p.ID_Projeto]
           const d = detalhe?.dadosCompletos || {}
-          const par = detalhe ? calcPAR(d, p.Criado_Em) : null
+          const par = detalhe ? calcPAR(d, p.Criado_Em || '1900-01-01') : null
           const margemOk = par ? par.lucroPerc >= par.regras.margemMinima : true
 
           return (

@@ -13,14 +13,23 @@
 const NOVAS_REGRAS_DESDE = '2026-12-10';
 const MARGEM_25_DESDE = '2027-01-01';
 
-function diaDe(criadoEm) {
-  const s = String(criadoEm || '').slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+/** Dia (AAAA-MM-DD) no fuso de Fortaleza. Data com hora é convertida (Criado_Em vem em UTC); só o dia vale como está. */
+function diaDe(v) {
+  const s = String(v || '').trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
-/** @param criadoEm ISO do plano (Criado_Em). Sem data = plano novo (regras vigentes hoje). */
+/**
+ * @param criadoEm Criado_Em do plano. Vazio/nulo = plano novo (vale a regra do dia). Preenchido mas ilegível = plano antigo (v1):
+ * um plano que já existe nunca muda de regra por causa de uma data mal gravada.
+ */
 function regrasDoPlano(criadoEm, hojeISO) {
-  const dia = diaDe(criadoEm) || diaDe(hojeISO) || new Date().toISOString().slice(0, 10);
+  const temData = String(criadoEm == null ? '' : criadoEm).trim() !== '';
+  const dia = temData ? (diaDe(criadoEm) || '1900-01-01') : (diaDe(hojeISO) || diaDe(new Date().toISOString()));
   if (dia < NOVAS_REGRAS_DESDE) {
     return { versao: 'v1', margemMinima: 23, tetoCustoProducao: 30, despesasGeraisNoCustoDireto: true, tetoDespesasGerais: 7.5 };
   }

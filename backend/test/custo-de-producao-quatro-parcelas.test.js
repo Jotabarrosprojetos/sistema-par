@@ -49,7 +49,7 @@ test('regras por data de criação do plano (Beto, 10/12/2026): v1 antes de 10/1
   assert.equal(regrasDoPlano('2026-12-31').margemMinima, 23);
   assert.deepEqual(regrasDoPlano('2027-01-01'), { versao: 'v3', margemMinima: 25, tetoCustoProducao: 36, despesasGeraisNoCustoDireto: false, tetoDespesasGerais: 2 });
   assert.equal(regrasDoPlano(null, '2027-03-05').margemMinima, 25, 'sem data = plano novo, vale a regra do dia');
-  assert.equal(regrasDoPlano('lixo', '2026-12-20').versao, 'v2');
+  assert.equal(regrasDoPlano('lixo', '2026-12-20').versao, 'v1', 'data ilegível em plano existente = regra antiga');
 });
 
 test('plano novo (v2): custos diretos até 36% sem as despesas gerais; despesas gerais até 2% (Reserva de Contingência)', () => {
@@ -77,4 +77,13 @@ test('margem mínima: 23% para planos de 2026 e 25% para os criados em 2027; o r
   // plano criado em 2026 e replanejado em 2027: Criado_Em continua o de 2026, então segue nos 23%
   const criadoEm = '2026-11-20T10:00:00Z';
   assert.equal(calcularTotais(dados, regrasDoPlano(criadoEm, '2027-02-01')).margemAbaixoMinimo, false);
+});
+
+test('corte pelo dia de Fortaleza (UTC-3) e plano com data ilegível nunca vira regra nova', () => {
+  assert.equal(regrasDoPlano('2026-12-10T01:30:00Z').versao, 'v1', '22h30 do dia 9 em Fortaleza ainda é v1');
+  assert.equal(regrasDoPlano('2026-12-10T03:00:00Z').versao, 'v2', '00h do dia 10 em Fortaleza é v2');
+  assert.equal(regrasDoPlano('2027-01-01T02:59:00Z').versao, 'v2', '23h59 do dia 31/12 em Fortaleza ainda é v2');
+  assert.equal(regrasDoPlano('2027-01-01T03:00:00Z').versao, 'v3');
+  assert.equal(regrasDoPlano('09/12/2026').versao, 'v1', 'data ilegível em plano que existe = regra antiga');
+  assert.equal(regrasDoPlano('', '2026-12-20').versao, 'v2', 'vazio = plano novo');
 });

@@ -361,7 +361,7 @@ async function checkAllAlerts() {
       const recLiq = V * (1 - deductPct / 100);
       const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
-      if (lucroPerc >= regrasDoPlano(pl.Criado_Em).margemMinima) toResolveIds.add(a.ID);
+      if (lucroPerc >= regrasDoPlano(pl.Criado_Em || '1900-01-01').margemMinima) toResolveIds.add(a.ID);
     }
     for (const pl of planejamentos) {
       if (!['Aprovado', 'Pendente Aprovação'].includes(pl.Status)) continue;
@@ -376,7 +376,7 @@ async function checkAllAlerts() {
       const recLiq = V * (1 - deductPct / 100);
       const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
-      const margemMinima = regrasDoPlano(pl.Criado_Em).margemMinima;
+      const margemMinima = regrasDoPlano(pl.Criado_Em || '1900-01-01').margemMinima;
       if (lucroPerc < margemMinima) {
         const proj = projectMap[pl.ID_Projeto];
         toCreate.push({
@@ -399,7 +399,7 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) { toResolveIds.add(a.ID); continue; }
-      const regrasPl = regrasDoPlano(pl.Criado_Em);
+      const regrasPl = regrasDoPlano(pl.Criado_Em || '1900-01-01');
       const prod = custoProducaoDoPlano(dados, regrasPl);
       if (!passaDoLimitePercentual(prod, V, regrasPl.tetoCustoProducao)) toResolveIds.add(a.ID);
     }
@@ -410,7 +410,7 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) continue;
-      const regrasPl = regrasDoPlano(pl.Criado_Em);
+      const regrasPl = regrasDoPlano(pl.Criado_Em || '1900-01-01');
       const prod = custoProducaoDoPlano(dados, regrasPl);
       const prodPerc = (prod / V) * 100;
       if (passaDoLimitePercentual(prod, V, regrasPl.tetoCustoProducao)) {

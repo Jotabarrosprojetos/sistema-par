@@ -366,7 +366,7 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
     let dadosCompletos = {};
     try { dadosCompletos = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
 
-    const totais = calcularTotais(dadosCompletos, regrasDoPlano(plan.Criado_Em));
+    const totais = calcularTotais(dadosCompletos, regrasDoPlano(plan.Criado_Em || '1900-01-01'));
 
     res.json({ ...plan, dadosCompletos, totais });
   } catch (err) {
@@ -387,7 +387,7 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
       return res.status(400).json({ error: 'Informe o projeto do planejamento.' });
     }
     const planoExistente = dados.idProjeto ? await db.findOne('Planejamentos', (p) => p.ID_Projeto === dados.idProjeto) : null;
-    const regras = regrasDoPlano(planoExistente && planoExistente.Criado_Em);
+    const regras = regrasDoPlano(planoExistente ? (planoExistente.Criado_Em || '1900-01-01') : null); // plano que já existe sem data legível = regra antiga
     const totais = calcularTotais(dados, regras);
 
     // Valida se medições somam 100%
@@ -514,7 +514,7 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
       Justificativa: dados.justificativa || '',
       // Quem criou fica gravado só na primeira vez (decisão do Beto, 30/11/2026): salvar de novo não troca o criador.
       Criado_Por: existing?.Criado_Por || req.user.id,
-      Criado_Em: existing?.Criado_Em || new Date().toISOString(),
+      Criado_Em: existing ? (existing.Criado_Em || '') : new Date().toISOString(),
       Aprovado_Por: existing?.Aprovado_Por || '',
       Aprovado_Em: existing?.Aprovado_Em || '',
       Dados_JSON: JSON.stringify(dadosSeguros(dados, existing)),
@@ -775,7 +775,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     let dadosDoPlano = {};
     try { dadosDoPlano = JSON.parse(plan.Dados_JSON || '{}'); } catch { dadosDoPlano = {}; }
     if (acao === 'aprovar') {
-      const totaisAprov = calcularTotais(dadosDoPlano, regrasDoPlano(plan.Criado_Em));
+      const totaisAprov = calcularTotais(dadosDoPlano, regrasDoPlano(plan.Criado_Em || '1900-01-01'));
       if (totaisAprov.terceirosUltrapassouTeto) {
         if (!perfilPodeAutorizarTeto(req.user)) {
           return res.status(403).json({
@@ -1027,7 +1027,7 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
     let dados = {};
     try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
 
-    const totais = calcularTotais(dados, regrasDoPlano(plan.Criado_Em));
+    const totais = calcularTotais(dados, regrasDoPlano(plan.Criado_Em || '1900-01-01'));
     const medicoes = dados.medicoes || [];
     const equipe = dados.equipe || [];
     const terceirizados = dados.terceirizados || [];
