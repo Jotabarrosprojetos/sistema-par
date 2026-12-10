@@ -46,3 +46,20 @@ test('valores: número do servidor não perde o decimal; saldo nunca é negativo
   ])
   assert.deepStrictEqual(s, { total: 3500, recebido: 3100, saldo: 600, linhas: 3 })
 })
+
+test('Nr_NF no formato "O.S. - parcela" é documento do OPP, não nota fiscal (10/12/2026)', async () => {
+  const { ehDocumentoOPP, nfDaMedicao, documentoOPPDaMedicao, momentoDaMedicao } = await import('../src/utils/medicoesMomentos.js')
+  assert.equal(ehDocumentoOPP('78 - 1'), true)
+  assert.equal(ehDocumentoOPP('176-1'), true)
+  assert.equal(ehDocumentoOPP('503'), false)
+  assert.equal(ehDocumentoOPP('NF-12345'), false)
+  assert.equal(ehDocumentoOPP(''), false)
+  assert.equal(nfDaMedicao({ Nr_NF: '503' }), '503')
+  assert.equal(nfDaMedicao({ Nr_NF: '78 - 1' }), '')
+  assert.equal(documentoOPPDaMedicao({ Nr_NF: '78 - 1' }), '78 - 1')
+  assert.equal(documentoOPPDaMedicao({ Nr_NF: '503' }), '')
+  // documento do OPP sem baixa não vira "faturado": com O.S. é a faturar
+  assert.equal(momentoDaMedicao({ Nr_NF: '78 - 1', Nr_OS_OPP: '78', Status_Financeiro: 'Pendente' }), 'a_faturar')
+  assert.equal(momentoDaMedicao({ Nr_NF: '78 - 1', Status_Financeiro: 'Recebido' }), 'recebido')
+  assert.equal(momentoDaMedicao({ Nr_NF: '503', Status_Financeiro: 'Faturado' }), 'faturado')
+})

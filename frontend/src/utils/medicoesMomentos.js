@@ -11,10 +11,19 @@ export const MOMENTOS = {
 
 const dia = (v) => String(v || '').slice(0, 10)
 
+/**
+ * O número do documento do Contas a Receber do OPP vem como "O.S. - parcela" (ex.: "78 - 1"), não como NF (dado real, 10/12/2026:
+ * a base do documento é a O.S. da observação do título; a NF mesmo vem no texto, "NF_Nº 009"). Nr_NF nesse formato é o documento do OPP,
+ * não nota fiscal: não conta como faturado e aparece na tela com o nome certo.
+ */
+export const ehDocumentoOPP = (v) => /^\d+\s*-\s*\d+$/.test(String(v || '').trim())
+export const nfDaMedicao = (m) => (m && m.Nr_NF && !ehDocumentoOPP(m.Nr_NF) ? String(m.Nr_NF) : '')
+export const documentoOPPDaMedicao = (m) => (m && ehDocumentoOPP(m.Nr_NF) ? String(m.Nr_NF).trim() : '')
+
 /** 1 medição (sem O.S. e sem nota) · 2 a faturar (com O.S., sem nota) · 3 faturado (com nota, sem baixa) · 4 recebido (com baixa). */
 export function momentoDaMedicao(m) {
   if (m.Status_Financeiro === 'Recebido') return 'recebido'
-  if (m.Nr_NF) return 'faturado'
+  if (nfDaMedicao(m)) return 'faturado'
   if (m.Nr_OS_OPP || m.OC) return 'a_faturar'
   return 'medicao'
 }

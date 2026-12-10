@@ -9,7 +9,7 @@ import { useTokens, COR, ChipPar, CardsResumo } from '../components/tabelaPar/ui
 import ExportarPar from '../components/tabelaPar/ExportarPar'
 import {
   MOMENTOS, momentoDaMedicao, marcaDeAtraso, dataPrevista, dataParaPeriodo, valoresDaMedicao, somarMedicoes,
-  mesRelativo, intervaloDoMes, dentroDoPeriodo,
+  mesRelativo, intervaloDoMes, dentroDoPeriodo, nfDaMedicao, documentoOPPDaMedicao,
 } from '../utils/medicoesMomentos'
 
 const SETORES_PAR = ['Arquitetura', 'Saneamento', 'Infraestrutura', 'Administrativo']
@@ -33,6 +33,7 @@ const COLUNAS_EXPORT = [
   { chave: 'Nº OS (OPP)', titulo: 'Nº OS (OPP)', valor: (l) => l['Nº OS (OPP)'] },
   ...['Valor total', 'Valor recebido', 'Saldo a receber'].map(t => ({ chave: t, titulo: t, alinhar: 'right', soma: true, valor: (l) => l[t], exportar: (l) => formatBRL(l[t]) })),
   { chave: 'Nº NF', titulo: 'Nº NF', valor: (l) => l['Nº NF'] },
+  { chave: 'Documento OPP (O.S. - parcela)', titulo: 'Documento OPP (O.S. - parcela)', valor: (l) => l['Documento OPP (O.S. - parcela)'] },
   { chave: 'Vencimento', titulo: 'Vencimento', valor: (l) => l['Vencimento'] },
   { chave: 'Data do recebimento', titulo: 'Data do recebimento', valor: (l) => l['Data do recebimento'] },
   { chave: 'Momento', titulo: 'Momento', valor: (l) => l['Momento'] },
@@ -154,7 +155,7 @@ export default function Medicoes() {
         'Setor': setorDe(m), 'Projeto': m.nomeProjeto || '', 'Cliente': m.cliente || '',
         'Medição': m.Nr_Medicao || m.Etapa || m.Descricao || '', 'Data prevista': dataPrevista(m) ? formatDate(dataPrevista(m)) : '',
         'Nº OS (OPP)': m.Nr_OS_OPP || m.OC || '', 'Valor total': v.total, 'Valor recebido': v.recebido, 'Saldo a receber': v.saldo,
-        'Nº NF': m.Nr_NF || '', 'Vencimento': m.Data_Vencimento ? formatDate(m.Data_Vencimento) : '',
+        'Nº NF': nfDaMedicao(m), 'Documento OPP (O.S. - parcela)': documentoOPPDaMedicao(m), 'Vencimento': m.Data_Vencimento ? formatDate(m.Data_Vencimento) : '',
         'Data do recebimento': m.Data_Recebimento ? formatDate(m.Data_Recebimento) : '', 'Momento': MOMENTOS[momento], 'Atraso': marca ? MARCA[marca] : '',
       }
     })
@@ -273,7 +274,11 @@ export default function Medicoes() {
                       <td style={{ padding: '11px 14px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: T.text1 }}>{v.total > 0 ? formatBRL(v.total) : '—'}</td>
                       <td style={{ padding: '11px 14px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: v.recebido > 0 ? '#15803D' : '#CBD5E1' }}>{v.recebido > 0 ? formatBRL(v.recebido) : '—'}</td>
                       <td style={{ padding: '11px 14px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: v.saldo > 0.5 ? '#DC2626' : '#CBD5E1' }}>{v.total > 0 && v.saldo > 0.5 ? formatBRL(v.saldo) : '—'}</td>
-                      <td style={{ padding: '11px 14px', textAlign: 'center', fontSize: 12, fontWeight: 700, color: '#1D4ED8' }}>{m.Nr_NF || '—'}</td>
+                      <td style={{ padding: '11px 14px', textAlign: 'center', fontSize: 12, fontWeight: 700, color: '#1D4ED8' }}>
+                        {nfDaMedicao(m) || (documentoOPPDaMedicao(m)
+                          ? <span style={{ fontSize: 11, fontWeight: 400, fontStyle: 'italic', color: T.text2 }} title="Documento do Contas a Receber do OPP (O.S. - parcela). A nota fiscal ainda não consta no texto do título.">Doc. OPP {documentoOPPDaMedicao(m)}</span>
+                          : '—')}
+                      </td>
                       <td style={{ padding: '11px 14px', textAlign: 'center', fontSize: 12, fontWeight: marca === 'faturado_vencido' ? 700 : 400, color: marca === 'faturado_vencido' ? '#DC2626' : T.text2 }}>
                         {venc ? formatDate(venc) : motivo === 'nao_encontrado' ? <span style={{ fontSize: 10, fontStyle: 'italic', color: '#B45309' }} title="Essa NF ainda não foi lançada no Contas a Receber do OPP">não lançada no OPP</span>
                           : motivo === 'ambiguo' ? <span style={{ fontSize: 10, fontStyle: 'italic', color: '#B45309' }} title="Há mais de uma parcela com esse número de NF no OPP; confira lá qual é a certa">conferir no OPP</span>
@@ -286,7 +291,7 @@ export default function Medicoes() {
                         {m._doPlanejamento && <div style={{ fontSize: 9, color: '#94A3B8', marginTop: 2 }}>do planejamento</div>}
                       </td>
                       <td style={{ padding: '11px 14px', textAlign: 'center' }}>
-                        {m.Nr_NF && <a href={urlFin} target="_blank" rel="noopener noreferrer" style={{ ...lk, color: '#1D4ED8' }} title={`Abrir o título da NF ${m.Nr_NF} no OPP (só leitura)`}>Título OPP</a>}
+                        {m.Nr_NF && <a href={urlFin} target="_blank" rel="noopener noreferrer" style={{ ...lk, color: '#1D4ED8' }} title={nfDaMedicao(m) ? `Abrir o título da NF ${m.Nr_NF} no OPP (só leitura)` : `Abrir o título ${m.Nr_NF} no OPP (só leitura)`}>Título OPP</a>}
                         {osNum && <a href={urlOS} target="_blank" rel="noopener noreferrer" style={{ ...lk, color: '#7C3AED' }} title={`Abrir a O.S. ${osNum} no OPP (só leitura)`}>O.S. OPP</a>}
                         {linkProduto && <a href={linkProduto} target="_blank" rel="noopener noreferrer" style={{ ...lk, color: '#0F766E' }} title="Abrir o produto ou documento">Produto</a>}
                         {m.ID_Projeto && <Link to={`/planejamento/${m.ID_Projeto}`} style={{ ...lk, color: '#475569', marginRight: 0 }} title="Abrir o planejamento no Par">Plano</Link>}
