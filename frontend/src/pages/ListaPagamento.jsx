@@ -6,6 +6,7 @@ import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { reais, dataBR } from '../utils/reuniaoFormat'
 import SomasSelecao from '../components/SomasSelecao'
+import { FILTROS_VAZIOS, temFiltro, valoresDistintos, filtrarItens, ordenarItens, proximaOrdem, linhasExport, CABECALHO_EXPORT } from '../utils/listaPagamentoView'
 
 // Uma lista de pagamentos para a decisão da diretoria (Beto, 01 e 02/12/2026). Serve também de documento: depois de encaminhada ao
 // Financeiro, "Imprimir / salvar PDF" gera o registro do que foi aprovado, adiado, incluído e retirado, com quem decidiu e quando, e
@@ -80,6 +81,9 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   const [vetar, setVetar] = useState({})
   const [fechados, setFechados] = useState({}) // blocos recolhidos (seta no título); ao imprimir, tudo aparece
   const [devolvendo, setDevolvendo] = useState(false)
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS) // filtros só de tela (não gravam nada)
+  const [ordem, setOrdem] = useState(null) // { chave, dir } ao clicar no título da coluna
+  const [exportando, setExportando] = useState(false)
   const [grupo, setGrupo] = useState('') // agrupar a tabela por: fornecedor, categoria, centroCusto, cliente, setor
   const [selObs, setSelObs] = useState({}) // itens marcados para comentar em bloco (quem dá a ciência)
   const [obsAberta, setObsAberta] = useState(false)
@@ -179,7 +183,15 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
     )
   }
   const mostraVoto = decidindo && perm.aprova && !lista.jaConclui
-  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}><th style={{ padding: '6px 8px' }}>Vencimento</th><th style={{ padding: '6px 8px' }}>Fornecedor</th><th style={{ padding: '6px 8px', textAlign: 'right' }}>Valor</th><th style={{ padding: '6px 8px' }}>Situação</th>{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Observação</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Segue p/ aprovação</th>}</tr>)
+  const setaOrdem = (chave) => (ordem && ordem.chave === chave ? (ordem.dir === 'asc' ? ' ▲' : ' ▼') : '')
+  const thOrd = (chave, rotulo, extra = {}) => (
+    <th aria-sort={ordem && ordem.chave === chave ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : 'none'} style={{ padding: '6px 8px', ...extra }}>
+      <button type="button" onClick={() => setOrdem((o) => proximaOrdem(o, chave))} title="Clique para ordenar (crescente, decrescente, sem ordem)" style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: 'inherit', cursor: 'pointer' }}>{rotulo}{setaOrdem(chave)}</button>
+    </th>
+  )
+  const cab = (<tr style={{ textAlign: 'left', color: c.fraco }}>{thOrd('vencimento', 'Vencimento')}{thOrd('fornecedor', 'Fornecedor')}{thOrd('valor', 'Valor', { textAlign: 'right' })}{thOrd('situacao', 'Situação')}{mostraVoto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Meu voto</th>}{euAjusto && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Ajuste</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Observação</th>}{naCiencia && <th className="nao-imprime" style={{ padding: '6px 8px' }}>Segue p/ aprovação</th>}</tr>)
+  const visiveis = (itens) => ordenarItens(filtrarItens(itens, filtros, meus), ordem && ordem.chave, ordem && ordem.dir)
+  const filtrando = temFiltro(filtros)
   const GRUPOS = { fornecedor: 'Fornecedor', categoria: 'Categoria', centroCusto: 'Centro de custo', cliente: 'Cliente', setor: 'Setor' }
   const nCols = 4 + (mostraVoto ? 1 : 0) + (euAjusto ? 1 : 0) + (naCiencia ? 2 : 0)
   const corpoAgrupado = (itens) => {
@@ -191,9 +203,53 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
       ...lis.map((i) => <Linha key={i.id} i={i} />),
     ])
   }
-  const tabela = (itens, vazio) => itens.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div> : (
-    <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{corpoAgrupado(itens)}</tbody></table></div>
-  )
+  const tabela = (todos, vazio) => {
+    if (todos.length === 0) return <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div>
+    const itens = visiveis(todos)
+    if (itens.length === 0) return <div style={{ fontSize: 13, color: c.suave }}>Nenhum pagamento deste bloco com os filtros escolhidos ({todos.length} escondido(s)).</div>
+    return (
+      <div style={{ overflowX: 'auto' }}>
+        {filtrando && <div style={{ fontSize: 12, color: c.suave, marginBottom: 4 }}>Mostrando {itens.length} de {todos.length}: {reais(itens.reduce((s, x) => s + x.valorCentavos, 0))}</div>}
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{corpoAgrupado(itens)}</tbody></table>
+      </div>
+    )
+  }
+  const opcoes = (campo) => valoresDistintos(lista.itens, campo)
+  const seletor = (campo, rotulo) => {
+    const vals = opcoes(campo)
+    if (vals.length === 0) return null
+    return (
+      <label>{rotulo}{' '}
+        <select value={filtros[campo]} onChange={(e) => setFiltros((f) => ({ ...f, [campo]: e.target.value }))} style={{ padding: '5px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, maxWidth: 180 }}>
+          <option value="">Todos</option>
+          {vals.map((v) => <option key={v} value={v}>{v}</option>)}
+        </select>
+      </label>
+    )
+  }
+  async function baixarExcel() {
+    setExportando(true)
+    try {
+      const XLSX = await import('xlsx')
+      const linhas = linhasExport([{ nome: 'Encaminhados', itens: visiveis(encaminhados) }, { nome: 'Não encaminhados', itens: visiveis(demais) }], lista.aprovadores || [])
+      if (linhas.length === 0) { toast.error('Nenhum pagamento para exportar com os filtros escolhidos.'); return }
+      const ws = XLSX.utils.aoa_to_sheet([CABECALHO_EXPORT, ...linhas])
+      ws['!cols'] = [16, 12, 10, 34, 40, 18, 20, 22, 16, 14, 16, 50, 30].map((wch) => ({ wch }))
+      linhas.forEach((_, k) => { const cel = ws[XLSX.utils.encode_cell({ r: k + 1, c: 9 })]; if (cel) cel.z = '#,##0.00' })
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Pagamentos')
+      XLSX.writeFile(wb, `lista-pagamentos-${String(lista.periodo.de).slice(0, 10)}-a-${String(lista.periodo.ate).slice(0, 10)}${filtrando ? '-filtrada' : ''}.xlsx`)
+    } catch { toast.error('Não consegui gerar a planilha.') }
+    finally { setExportando(false) }
+  }
+  const rotuloFiltros = () => {
+    const p = []
+    if (filtros.texto.trim()) p.push(`busca "${filtros.texto.trim()}"`)
+    if (filtros.situacao) p.push(filtros.situacao === 'semMeuVoto' ? 'sem o meu voto' : `situação ${filtros.situacao}`)
+    for (const [k, r] of [['categoria', 'categoria'], ['centroCusto', 'centro de custo'], ['cliente', 'cliente'], ['setor', 'setor']]) if (filtros[k]) p.push(`${r} ${filtros[k]}`)
+    if (filtros.soAtrasados) p.push('só atrasados')
+    return p.join('; ')
+  }
   const bloco = (titulo, sub, corpo) => {
     const chave = String(titulo).replace(/ \(\d+\)$/, '') // o estado do bloco não muda quando só a contagem do título muda
     const alternar = () => setFechados((f) => ({ ...f, [chave]: !f[chave] }))
@@ -282,7 +338,6 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolver} style={botao(c)}>Devolver à diretoria (pedido de reavaliação)</button>}
           {validando && !perm.daCiencia && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação do {cargoCi}.</span>}
           {podeCancelar && <button disabled={ocupado} onClick={aoCancelar} style={{ ...botao(c), color: '#B91C1C', borderColor: '#FCA5A5' }}>Cancelar a lista</button>}
-          {(encaminhada || validando) && <button onClick={() => window.print()} style={botao(c, true)}>Imprimir / salvar PDF</button>}
         </div>
       </div>
       {naCiencia && devolvendo && (
@@ -316,6 +371,32 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         {mostraVoto && nMeus > 0 && <button disabled={ocupado} onClick={() => setMeus({})} style={botao(c)} title="Desfaz o que você marcou e ainda não salvou.">Limpar marcações não salvas</button>}
         {naCiencia && <button disabled={ocupado || Object.values(selObs).filter(Boolean).length === 0} onClick={() => { setObsTexto(''); setObsAberta(true) }} style={botao(c)}>Comentar os marcados ({Object.values(selObs).filter(Boolean).length})</button>}
       </div>
+      <div className="nao-imprime" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, fontSize: 12, color: c.suave }}>
+        <label>Buscar{' '}
+          <input type="search" value={filtros.texto} onChange={(e) => setFiltros((f) => ({ ...f, texto: e.target.value }))} placeholder="fornecedor, descrição, valor..." style={{ padding: '5px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, width: 210 }} />
+        </label>
+        <label>Situação{' '}
+          <select value={filtros.situacao} onChange={(e) => setFiltros((f) => ({ ...f, situacao: e.target.value }))} style={{ padding: '5px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }}>
+            <option value="">Todas</option>
+            <option value="Aprovado">Aprovado</option>
+            <option value="Adiado">Adiado</option>
+            <option value="Pendente">Sem decisão</option>
+            {mostraVoto && <option value="semMeuVoto">Sem o meu voto</option>}
+          </select>
+        </label>
+        {seletor('categoria', 'Categoria')}
+        {seletor('centroCusto', 'Centro de custo')}
+        {seletor('cliente', 'Cliente')}
+        {seletor('setor', 'Setor')}
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><input type="checkbox" checked={filtros.soAtrasados} onChange={(e) => setFiltros((f) => ({ ...f, soAtrasados: e.target.checked }))} /> Só atrasados</label>
+        {(filtrando || ordem) && <button type="button" onClick={() => { setFiltros(FILTROS_VAZIOS); setOrdem(null) }} style={botao(c)}>Limpar filtros e ordem</button>}
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>
+          <button type="button" disabled={exportando} onClick={baixarExcel} style={botao(c)} title="Baixa a planilha com o que está na tela (respeita filtros e ordem)">{exportando ? 'Gerando...' : 'Baixar Excel'}</button>
+          <button type="button" onClick={() => window.print()} style={botao(c)} title="Abre a impressão: escolha Salvar como PDF. Sai o que está na tela (respeita filtros e ordem)">Imprimir / salvar PDF</button>
+        </span>
+      </div>
+      <style>{'.so-imprime { display: none } @media print { .so-imprime { display: block !important } }'}</style>
+      {filtrando && <div className="so-imprime" style={{ fontSize: 12, marginBottom: 8, color: '#000' }}>Filtros aplicados: {rotuloFiltros()}</div>}
       {naCiencia && obsAberta && (
         <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
           <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Observação para {Object.values(selObs).filter(Boolean).length} pagamento(s)</div>
