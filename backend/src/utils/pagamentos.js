@@ -115,13 +115,14 @@ function autorizacaoLiberadaComLista(lista, hojeISO, env = process.env) {
 }
 
 /**
- * Quem vê a lista: o encaminhador (Paulo, Roberta, quem tem a permissão) e quem a criou sempre; os aprovadores só depois da ciência;
+ * Quem vê a lista: o encaminhador (Paulo, Roberta, quem tem a permissão) e quem a criou sempre; os aprovadores a partir da ciência (e, só para ler, na fase de ciência);
  * o Financeiro (quem vai pagar) só depois de encaminhada.
  */
 function listaVisivelPara(lista, { aprovador, encaminhador, idUsuario, perfil }) {
   if (encaminhador || String(lista.Criada_Por_ID) === String(idUsuario)) return true;
   if (perfil === 'Financeiro' && statusLista(lista) === STATUS.ENCAMINHADA) return true;
-  return aprovador && !!lista.Ciente_Por;
+  // Os aprovadores (Diretoria) também veem a lista que aguarda a ciência, só para ler (Beto, 10/12/2026): nada se decide nessa fase.
+  return aprovador && (!!lista.Ciente_Por || statusLista(lista) === STATUS.CIENCIA);
 }
 
 /** Item com um voto Aprovado e um Adiado entre os aprovadores da lista. */

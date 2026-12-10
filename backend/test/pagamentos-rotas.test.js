@@ -96,7 +96,7 @@ test('devolver para ajuste: o Paulo devolve à Roberta antes da Diretoria; ela r
   assert.equal(itens.length, 3);
   // quem não é o Paulo não devolve; motivo curto não vale; ainda não há ajuste aberto para a Roberta mexer
   assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o item três por favor' })).status, 403);
-  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o item três por favor' })).status, 404, 'o Beto nem vê a lista antes da ciência');
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o item três por favor' })).status, 403, 'o Beto vê a lista na fase de ciência, mas não devolve nem dá ciência');
   assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'curto' })).status, 400);
   assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/ajustar`, { retirar: [itens[0].id] })).status, 409);
   const antesAlertas = alertas.length;
@@ -133,9 +133,9 @@ test('criar lista: a Roberta encaminha 8 de 10; o Beto só vê depois da ciênci
   assert.equal(criada.corpo.status, 'Aguardando ciência');
   listaDaRoberta = criada.corpo.id;
   assert.ok(alertas.some((a) => a.tipo === 'PAGAMENTOS_CIENCIA'), 'avisa a Diretoria que há lista esperando ciência');
-  // o Beto ainda não vê
-  assert.deepEqual((await chamar('beto', 'GET', '/api/pagamentos/listas')).corpo.listas, []);
-  assert.equal((await chamar('beto', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).status, 404);
+  // o Beto vê só para ler (10/12/2026): não dá ciência, não vota
+  assert.equal((await chamar('beto', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).status, 200);
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/ciencia`)).status, 403, 'ver não é dar ciência');
   // a Roberta não dá a ciência de si mesma; o Paulo vê e dá
   assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/ciencia`)).status, 403);
   assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/votos`, { votos: [] })).status, 403, 'o Paulo não aprova');

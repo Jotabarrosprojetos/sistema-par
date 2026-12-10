@@ -66,7 +66,8 @@ test('status da lista (ciência, decisão, validação, encaminhada, cancelada),
   for (const aberta of [nova, { ...nova, Ciente_Por: 'Paulo' }, { ...nova, Ciente_Por: 'Paulo', Fechada_Em: 'x' }]) assert.equal(P.listaAberta(aberta), true);
   for (const fechada of [{ ...nova, Encaminhada_Em: 'x' }, { ...nova, Cancelada_Em: 'x' }]) assert.equal(P.listaAberta(fechada), false, 'só quem está encaminhada ou cancelada libera outra lista');
   const v = (extra) => ({ aprovador: false, encaminhador: false, idUsuario: 'x', perfil: 'PO', ...extra });
-  assert.equal(P.listaVisivelPara(nova, v({ aprovador: true, idUsuario: 'beto', perfil: 'Diretoria' })), false, 'Beto não vê antes da ciência do Paulo');
+  assert.equal(P.listaVisivelPara(nova, v({ aprovador: true, idUsuario: 'beto', perfil: 'Diretoria' })), true, 'Beto vê a lista na fase de ciência, só para ler');
+  assert.equal(P.listaVisivelPara({ ...nova, Ajustes: JSON.stringify([{ por: 'Paulo', porId: 'paulo', em: '2026-12-10T10:00:00Z', motivo: 'ajustar' }]) }, v({ aprovador: true, idUsuario: 'beto', perfil: 'Diretoria' })), false, 'com a Roberta ajustando, a Diretoria não vê');
   assert.equal(P.listaVisivelPara({ ...nova, Ciente_Por: 'Paulo' }, v({ aprovador: true, idUsuario: 'beto', perfil: 'Diretoria' })), true);
   assert.equal(P.listaVisivelPara(nova, v({ encaminhador: true, idUsuario: 'paulo' })), true, 'o Paulo vê para dar a ciência');
   assert.equal(P.listaVisivelPara(nova, v({ idUsuario: 'roberta', perfil: 'Financeiro' })), true, 'a Roberta vê a própria lista');
