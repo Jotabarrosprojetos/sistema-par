@@ -68,3 +68,10 @@ test('Nr_NF no formato "O.S. - parcela" é documento do OPP, não nota fiscal (1
   assert.equal(momentoDaMedicao({ Nr_NF: '78 - 1', Nr_OS_OPP: '78', Status_Financeiro: 'Recebido' }), 'recebido')
   assert.equal(momentoDaMedicao({ Nr_NF: '503', Status_Financeiro: 'Faturado' }), 'faturado')
 })
+
+test('campos Doc_OPP e Nota_Fiscal do backend têm prioridade sobre a regra local', async () => {
+  const { nfDaMedicao, documentoOPPDaMedicao } = await import('../src/utils/medicoesMomentos.js')
+  assert.equal(nfDaMedicao({ Nr_NF: '78 - 1', Nota_Fiscal: '', Doc_OPP: '78 - 1' }), '')
+  assert.equal(documentoOPPDaMedicao({ Nr_NF: '78 - 1', Nota_Fiscal: '', Doc_OPP: '78 - 1' }), '78 - 1')
+  assert.equal(nfDaMedicao({ Nr_NF: '503', Nota_Fiscal: '503', Doc_OPP: '' }), '503')
+})

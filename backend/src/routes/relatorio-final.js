@@ -1,4 +1,5 @@
 const express = require('express');
+const { comDocumentoOPP } = require('../utils/documentoOPP');
 const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -192,7 +193,8 @@ router.get('/:idProjeto', async (req, res, next) => {
           statusFinanceiro: m.Status_Financeiro,
           dataPrevisao: m.Data_Previsao,
           dataRealizacao: m.Data_Realizacao,
-          nrNF: m.Nr_NF,
+          nrNF: comDocumentoOPP(m).Nota_Fiscal,
+          docOPP: comDocumentoOPP(m).Doc_OPP,
           oc: m.OC || '',
           nrOsOpp: m.Nr_OS_OPP || '',
         })),

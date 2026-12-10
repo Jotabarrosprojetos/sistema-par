@@ -25,8 +25,15 @@ export const ehDocumentoOPP = (m) => {
   const base = so(mt[1])
   return !!base && (base === so(m.Nr_OS_OPP) || base === so(m.OC))
 }
-export const nfDaMedicao = (m) => (m && m.Nr_NF && !ehDocumentoOPP(m) ? String(m.Nr_NF) : '')
-export const documentoOPPDaMedicao = (m) => (ehDocumentoOPP(m) ? String(m.Nr_NF).trim() : '')
+// O backend já separa (Doc_OPP e Nota_Fiscal, utils/documentoOPP.js); a regra local só vale para resposta antiga sem esses campos.
+export const nfDaMedicao = (m) => {
+  if (m && m.Nota_Fiscal !== undefined) return String(m.Nota_Fiscal || '')
+  return m && m.Nr_NF && !ehDocumentoOPP(m) ? String(m.Nr_NF) : ''
+}
+export const documentoOPPDaMedicao = (m) => {
+  if (m && m.Doc_OPP !== undefined) return String(m.Doc_OPP || '')
+  return ehDocumentoOPP(m) ? String(m.Nr_NF).trim() : ''
+}
 
 /** 1 medição (sem O.S. e sem nota) · 2 a faturar (com O.S., sem nota) · 3 faturado (com nota, sem baixa) · 4 recebido (com baixa). */
 export function momentoDaMedicao(m) {

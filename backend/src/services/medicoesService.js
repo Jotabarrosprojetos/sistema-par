@@ -1,3 +1,4 @@
+const { comDocumentoOPP } = require('../utils/documentoOPP');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { valorPagoDe, titulosPorCentroCusto, pagosEmOrdem, tituloQueCobre, resumoDosTitulos } = require('../utils/recebidoOPP');
 ﻿// Motor de cálculo das Medições & Faturamento, reaproveitado por mais de uma
@@ -526,7 +527,7 @@ async function calcularMedicoesComOPPSemCache(db, filtros = {}) {
     });
   }
 
-  return [...enriched, ...realRows, ...doPlanejamento];
+  return [...enriched, ...realRows, ...doPlanejamento].map(comDocumentoOPP);
 }
 
 // Cache em memória, curto, do resultado completo (já filtrado por
