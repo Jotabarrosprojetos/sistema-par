@@ -38,6 +38,7 @@ const TIPO_LABEL = {
   VINCULO_OPP_INCOMPLETO:   { label: 'Sem Vínculo OPP',        color: '#0E7490', bg: '#ECFEFF' },
 }
 
+const SEM_SETOR = 'Sem setor'
 const FILTROS = ['Todos', 'Crítico', 'Atenção', 'Info']
 const SETOR_COLORS = {
   PO:          { bg: '#EEF2FF', color: '#4338CA' },
@@ -65,15 +66,21 @@ export default function Alertas() {
   const navigate = useNavigate()
   const [limpando, setLimpando] = useState(false)
   const [filtro, setFiltro] = useState('Todos')
-  const [filtroSetor, setFiltroSetor] = useState('')
-  const [agruparPor, setAgruparPor] = useState('tipo') // 'tipo' | 'setor'
+  const [filtroSetor, setFiltroSetor] = useState('') // função: para quem o alerta vai (PO, Financeiro, Diretoria...)
+  const [filtroSetorProd, setFiltroSetorProd] = useState('') // setor de produção do projeto (Arquitetura, Infraestrutura, Saneamento)
+  const [agruparPor, setAgruparPor] = useState('tipo') // 'tipo' | 'funcao' | 'setor'
   const [busca, setBusca] = useState('')
 
   const errCount  = alerts.filter(a => a.Nivel === 'error').length
   const warnCount = alerts.filter(a => a.Nivel === 'warning').length
   const infoCount = alerts.filter(a => a.Nivel === 'info').length
 
-  // Extrai setores únicos dos alertas ativos
+  // Setores de produção que aparecem nos alertas ativos (as três siglas primeiro, na ordem de sempre; o que não tem setor fica em "Sem setor")
+  const SETORES_PROD = ['Arquitetura', 'Infraestrutura', 'Saneamento']
+  const setoresProdDisponiveis = [...SETORES_PROD.filter(s => alerts.some(a => a.setorProjeto === s)), ...(alerts.some(a => !a.setorProjeto) ? [SEM_SETOR] : [])]
+  const setorProdDe = (a) => a.setorProjeto || SEM_SETOR
+
+  // Extrai funções únicas dos alertas ativos (o campo Setor_Destino)
   const setoresDisponiveis = [...new Set(
     alerts.flatMap(a => (a.Setor_Destino || '').split(',').map(s => s.trim()).filter(Boolean))
   )].sort()
@@ -113,10 +120,12 @@ export default function Alertas() {
       const setores = (a.Setor_Destino || '').split(',').map(s => s.trim())
       if (!setores.includes(filtroSetor)) return false
     }
+    if (filtroSetorProd && setorProdDe(a) !== filtroSetorProd) return false
     if (busca) {
       const q = busca.toLowerCase()
       return (a.Mensagem || '').toLowerCase().includes(q) ||
              (a.nomeProjeto || '').toLowerCase().includes(q) ||
+             (a.setorProjeto || '').toLowerCase().includes(q) ||
              (a.Setor_Destino || '').toLowerCase().includes(q)
     }
     return true
@@ -124,9 +133,15 @@ export default function Alertas() {
 
   const ordemNivel = { error: 0, warning: 1, info: 2 }
 
-  // Agrupa por tipo OU por setor
+  // Agrupa por tipo, por função ou por setor de produção
   const grupos = {}
   if (agruparPor === 'setor') {
+    for (const a of alertasFiltrados) {
+      const s = setorProdDe(a)
+      if (!grupos[s]) grupos[s] = []
+      grupos[s].push(a)
+    }
+  } else if (agruparPor === 'funcao') {
     for (const a of alertasFiltrados) {
       const setores = (a.Setor_Destino || 'Outros').split(',').map(s => s.trim()).filter(Boolean)
       for (const s of setores) {
@@ -217,7 +232,7 @@ export default function Alertas() {
           />
           {/* Agrupar por toggle */}
           <div style={{ display: 'flex', background: '#F1F5F9', borderRadius: 8, padding: 3, gap: 2 }}>
-            {[['tipo', 'Por Tipo'], ['setor', 'Por Setor']].map(([v, lbl]) => (
+            {[['tipo', 'Por Tipo'], ['funcao', 'Por Função'], ['setor', 'Por Setor']].map(([v, lbl]) => (
               <button className="press-feedback" key={v} onClick={() => setAgruparPor(v)} style={{
                 padding: '4px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700,
                 background: agruparPor === v ? '#fff' : 'transparent',
@@ -228,10 +243,36 @@ export default function Alertas() {
           </div>
         </div>
 
-        {/* Linha 2: chips de setor */}
-        {setoresDisponiveis.length > 0 && (
+        {/* Linha 2: chips de setor de produção */}
+        {setoresProdDisponiveis.length > 0 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>SETOR:</span>
+            <button className="press-feedback" onClick={() => setFiltroSetorProd('')} style={{
+              padding: '4px 12px', borderRadius: 20, border: `1.5px solid ${!filtroSetorProd ? '#0E7490' : '#E2E8F0'}`,
+              background: !filtroSetorProd ? '#ECFEFF' : '#F8FAFC', color: !filtroSetorProd ? '#0E7490' : '#64748B',
+              fontWeight: !filtroSetorProd ? 700 : 600, fontSize: 12, cursor: 'pointer',
+            }}>Todos</button>
+            {setoresProdDisponiveis.map(s => {
+              const ativo = filtroSetorProd === s
+              const count = alerts.filter(a => setorProdDe(a) === s).length
+              return (
+                <button className="press-feedback" key={s} onClick={() => setFiltroSetorProd(ativo ? '' : s)} style={{
+                  padding: '4px 12px', borderRadius: 20, border: `1.5px solid ${ativo ? '#0E7490' : '#E2E8F0'}`,
+                  background: ativo ? '#ECFEFF' : '#F8FAFC', color: ativo ? '#0E7490' : '#64748B',
+                  fontWeight: ativo ? 700 : 600, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5,
+                }}>
+                  {s}
+                  <span style={{ fontSize: 10, fontWeight: 800, background: ativo ? '#0E7490' : '#CBD5E1', color: '#fff', borderRadius: 10, padding: '1px 5px' }}>{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Linha 3: chips de função (para quem o alerta vai) */}
+        {setoresDisponiveis.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>FUNÇÃO:</span>
             <button className="press-feedback" onClick={() => setFiltroSetor('')} style={{
               padding: '4px 12px', borderRadius: 20, border: `1.5px solid ${!filtroSetor ? '#7C3AED' : '#E2E8F0'}`,
               background: !filtroSetor ? '#EDE9FE' : '#F8FAFC', color: !filtroSetor ? '#7C3AED' : '#64748B',
@@ -274,8 +315,10 @@ export default function Alertas() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           {gruposOrdenados.map(([chave, lista]) => {
-            const tipoInfo = agruparPor === 'setor'
+            const tipoInfo = agruparPor === 'funcao'
               ? { label: chave, ...setorStyle(chave) }
+              : agruparPor === 'setor'
+              ? { label: chave, bg: '#ECFEFF', color: '#0E7490' }
               : (TIPO_LABEL[chave] || { label: chave, color: '#64748B', bg: '#F1F5F9' })
             const cfg = LEVEL[lista[0]?.Nivel] || LEVEL.info
             const errorsInGroup = lista.filter(a => a.Nivel === 'error').length
@@ -287,7 +330,7 @@ export default function Alertas() {
                     {tipoInfo.label}
                   </span>
                   <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 600 }}>{lista.length} alerta{lista.length > 1 ? 's' : ''}</span>
-                  {errorsInGroup > 0 && agruparPor === 'setor' && (
+                  {errorsInGroup > 0 && agruparPor !== 'tipo' && (
                     <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: '#FEF2F2', color: '#DC2626' }}>{errorsInGroup} crítico{errorsInGroup > 1 ? 's' : ''}</span>
                   )}
                   <div style={{ flex: 1, height: 1, background: '#F1F5F9' }} />
@@ -305,12 +348,15 @@ export default function Alertas() {
                         </div>
 
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          {/* Projeto + Setor */}
+                          {/* Projeto + setor de produção + função */}
                           <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                             {alerta.nomeProjeto && (
                               <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', background: '#F8FAFC', padding: '2px 8px', borderRadius: 6, border: '1px solid #E2E8F0' }}>
                                 {alerta.nomeProjeto}
                               </span>
+                            )}
+                            {alerta.setorProjeto && (
+                              <span title="Setor de produção do projeto" style={{ fontSize: 11, fontWeight: 700, color: '#0E7490', background: '#ECFEFF', padding: '2px 8px', borderRadius: 6 }}>{alerta.setorProjeto}</span>
                             )}
                             {setores.map(s => (
                               <span key={s} style={{ fontSize: 11, fontWeight: 700, color: '#7C3AED', background: '#EDE9FE', padding: '2px 8px', borderRadius: 6 }}>

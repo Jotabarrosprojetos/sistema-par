@@ -5,6 +5,7 @@ const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis } = require('../utils/setorDoPO');
 const { naCentral } = require('../utils/alertasCentral');
 const { registrarAuditoria } = require('../middleware/audit');
+const { setorPeloNome } = require('../utils/planosDaCarteira');
 
 // Limpar = visto = a pessoa viu e marcou; some só para ela (decisão do Beto, 05/12/2026).
 const limpadoPor = (alerta, userId) => (alerta.Visto_Por ? String(alerta.Visto_Por).split(',') : []).includes(userId);
@@ -56,9 +57,10 @@ router.get('/', async (req, res, next) => {
     const idsVis = idsProjetosVisiveis(req.user, projects); // PO: só alertas de projeto do seu setor
     if (idsVis) alertas = alertas.filter((a) => idsVis.has(a.ID_Projeto));
     const map = {};
-    for (const p of projects) { map[p.ID_Projeto] = p.Nome; }
+    const setorMap = {}; // setor de produção do projeto (Arquitetura, Infraestrutura, Saneamento): pela sigla do nome, que é o sinal confiável do Par; o campo Setor é a reserva
+    for (const p of projects) { map[p.ID_Projeto] = p.Nome; setorMap[p.ID_Projeto] = setorPeloNome(p.Nome) || String(p.Setor || '').trim(); }
 
-    const enriched = alertas.map((a) => ({ ...a, nomeProjeto: map[a.ID_Projeto] || '' }));
+    const enriched = alertas.map((a) => ({ ...a, nomeProjeto: map[a.ID_Projeto] || '', setorProjeto: setorMap[a.ID_Projeto] || '' }));
     const sorted = enriched.sort((a, b) => new Date(b.Data_Geracao) - new Date(a.Data_Geracao));
 
     res.set('X-Total-Count', String(sorted.length));

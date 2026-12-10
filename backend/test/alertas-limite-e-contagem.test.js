@@ -13,7 +13,7 @@ const alertas = Array.from({ length: 60 }, (_, i) => ({
   Data_Geracao: new Date(2026, 11, 1, 0, i).toISOString(), Mensagem: 'm' + i, Visto_Por: '',
 }));
 const bancoFalso = new Proxy({
-  async readSheet(t) { return t === 'Alertas' ? alertas : t === 'Projetos_Contratos' ? [{ ID_Projeto: 'p1', Nome: 'Obra', Setor: 'Arquitetura' }] : []; },
+  async readSheet(t) { return t === 'Alertas' ? alertas : t === 'Projetos_Contratos' ? [{ ID_Projeto: 'p1', Nome: 'Obra', Setor: 'Arquitetura' }, { ID_Projeto: 'p2', Nome: 'SAN-23-Teste', Setor: '' }] : []; },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 function injetar(rel, exportado) {
   const f = require.resolve(path.join(__dirname, '..', rel));
@@ -52,3 +52,12 @@ test('a contagem traz os críticos (Dashboard não depende mais da lista)', asyn
   assert.equal(c.corpo.total, 60);
   assert.equal(c.corpo.criticos, 15);
 });
+
+test('cada alerta traz o setor de produção do projeto: pela sigla do nome e, sem sigla, pelo campo Setor', async () => {
+  alertas[0].ID_Projeto = 'p2'
+  const r = await ler('?limit=100')
+  const a0 = r.corpo.find((a) => a.ID === 'a0'); const a1 = r.corpo.find((a) => a.ID === 'a1')
+  alertas[0].ID_Projeto = 'p1'
+  assert.equal(a0.setorProjeto, 'Saneamento')
+  assert.equal(a1.setorProjeto, 'Arquitetura')
+})
