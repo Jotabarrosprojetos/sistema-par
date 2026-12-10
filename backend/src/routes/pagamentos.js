@@ -299,14 +299,15 @@ async function listaParaUsuario(req, res, fresco) {
 
 /** Lista criada antes da classificação (agrupar por categoria, centro, cliente, setor): preenche o que falta, uma vez, com os títulos que o OPP ainda tem em aberto.
  * Só em lista aberta, só em item sem nenhum dos quatro campos; falha na leitura do OPP não derruba a tela. */
-const reclassificadas = new Set();
+const reclassificadas = new Map(); // id da lista -> quando tentou (concluída: 'ok'; falha: tenta de novo depois de 2 min)
 async function completarClassificacao(lista, itens) {
   const status = P.statusLista(lista);
   if (status === P.STATUS.ENCAMINHADA || status === P.STATUS.CANCELADA) return;
-  if (reclassificadas.has(String(lista.ID))) return;
+  const tentou = reclassificadas.get(String(lista.ID));
+  if (tentou === 'ok' || (tentou && Date.now() - tentou < 120000)) return;
   const faltam = itens.filter((i) => !i.Categoria && !i.Centro_Custo && !i.Cliente && !i.Setor);
   if (!faltam.length) return;
-  reclassificadas.add(String(lista.ID));
+  reclassificadas.set(String(lista.ID), Date.now());
   try {
     const hoje = hojeFortaleza();
     const titulos = await carregarTitulos(opp, hoje);
@@ -316,11 +317,13 @@ async function completarClassificacao(lista, itens) {
     for (const i of faltam) {
       const k = porId.get(String(i.ID_Titulo));
       if (!k || !(k.categoria || k.centroCusto || k.cliente || k.setor)) continue;
-      const novo = { ...i, Categoria: k.categoria, Centro_Custo: k.centroCusto, Cliente: k.cliente, Setor: k.setor };
+      // Grava só os quatro campos da classificação: nunca a linha inteira, para não desfazer veto, observação ou ajuste feitos por outra rota enquanto o OPP era lido.
+      const novo = { Categoria: k.categoria, Centro_Custo: k.centroCusto, Cliente: k.cliente, Setor: k.setor };
       await db.updateRowById('Pagamentos_Itens', 'ID', i.ID, novo);
       Object.assign(i, novo);
     }
     limpaCache(['Pagamentos_Itens']);
+    reclassificadas.set(String(lista.ID), 'ok');
   } catch (e) { console.warn('[pagamentos] classificação da lista não completada:', e.message); }
 }
 

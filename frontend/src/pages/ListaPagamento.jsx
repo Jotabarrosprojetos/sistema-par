@@ -192,17 +192,21 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   const tabela = (itens, vazio) => itens.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>{vazio}</div> : (
     <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}><thead>{cab}</thead><tbody>{corpoAgrupado(itens)}</tbody></table></div>
   )
-  const bloco = (titulo, sub, corpo) => (
+  const bloco = (titulo, sub, corpo) => {
+    const chave = String(titulo).replace(/ \(\d+\)$/, '') // o estado do bloco não muda quando só a contagem do título muda
+    const alternar = () => setFechados((f) => ({ ...f, [chave]: !f[chave] }))
+    return (
     <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, marginBottom: 16, overflow: 'hidden' }}>
       <style>{'@media print { .bloco-corpo { display: block !important } .bloco-seta { display: none !important } }'}</style>
-      <div onClick={() => setFechados((f) => ({ ...f, [titulo]: !f[titulo] }))} role="button" aria-expanded={!fechados[titulo]} title={fechados[titulo] ? 'Abrir a lista' : 'Recolher a lista'}
-        style={{ padding: '12px 18px', borderBottom: fechados[titulo] ? 'none' : `1px solid ${c.borda}`, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, userSelect: 'none' }}>
-        <span className="bloco-seta" aria-hidden="true" style={{ display: 'inline-block', transition: 'transform .15s', transform: fechados[titulo] ? 'rotate(-90deg)' : 'none', color: c.suave, lineHeight: '22px' }}>▾</span>
+      <div onClick={alternar} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar() } }} tabIndex={0} role="button" aria-expanded={!fechados[chave]} title={fechados[chave] ? 'Abrir a lista' : 'Recolher a lista'}
+        style={{ padding: '12px 18px', borderBottom: fechados[chave] ? 'none' : `1px solid ${c.borda}`, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, userSelect: 'none' }}>
+        <span className="bloco-seta" aria-hidden="true" style={{ display: 'inline-block', transition: 'transform .15s', transform: fechados[chave] ? 'rotate(-90deg)' : 'none', color: c.suave, lineHeight: '22px' }}>▾</span>
         <div><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
       </div>
-      <div className="bloco-corpo" style={{ padding: '12px 18px', display: fechados[titulo] ? 'none' : 'block' }}>{corpo}</div>
+      <div className="bloco-corpo" style={{ padding: '12px 18px', display: fechados[chave] ? 'none' : 'block' }}>{corpo}</div>
     </section>
-  )
+    )
+  }
   const hora = (iso) => new Date(iso).toLocaleString('pt-BR')
 
   return (
