@@ -1,5 +1,6 @@
 const express = require('express');
 const { comDocumentoOPP } = require('../utils/documentoOPP');
+const { calcularMedicoesComOPP } = require('../services/medicoesService');
 const { parseDinheiro } = require('../utils/dinheiro');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -32,6 +33,14 @@ router.get('/:idProjeto', async (req, res, next) => {
 
     if (!projeto) return res.status(404).json({ error: 'Projeto não encontrado.' });
     if (negarSeOutroSetor(req, res, projeto.Setor)) return;
+
+    // NF e documento do OPP vêm do motor de medições (o mesmo da tela Medições), que cruza com o Contas a Receber do OPP.
+    // Só estes dois campos: totais e status continuam das linhas gravadas. Se o OPP falhar, o relatório sai com o que o banco tem.
+    const doMotor = new Map();
+    try {
+      const linhas = await calcularMedicoesComOPP(db, { projeto: idProjeto });
+      for (const l of linhas || []) if (l && l.ID_Projeto === idProjeto && l.ID_Medicao) doMotor.set(String(l.ID_Medicao), l);
+    } catch (e) { console.warn('[relatorio-final] motor de medições indisponível, NF só do banco:', e.message); }
 
     let dadosPlan = {};
     let baseline = null;
@@ -78,6 +87,8 @@ router.get('/:idProjeto', async (req, res, next) => {
     // ── Horas: planejado vs real ──────────────────────────────────────────────
     const horasPlanejadas = baseline?.totalHorasEstimadas ||
       (dadosPlan.equipe || []).reduce((s, e) => s + parseFloat(e.horas || 0), 0);
+
+    const nfEDoc = (m) => { const l = doMotor.get(String(m.ID_Medicao || '')); return comDocumentoOPP(l ? { ...m, Nr_NF: m.Nr_NF || l.Nr_NF, Nr_OS_OPP: m.Nr_OS_OPP || l.Nr_OS_OPP } : m); };
 
     // ── Medições: status completo ─────────────────────────────────────────────
     const medicoesRecebidas = medicoes.filter(m => m.Status_Financeiro === 'Recebido').length;
@@ -193,8 +204,8 @@ router.get('/:idProjeto', async (req, res, next) => {
           statusFinanceiro: m.Status_Financeiro,
           dataPrevisao: m.Data_Previsao,
           dataRealizacao: m.Data_Realizacao,
-          nrNF: comDocumentoOPP(m).Nota_Fiscal,
-          docOPP: comDocumentoOPP(m).Doc_OPP,
+          nrNF: nfEDoc(m).Nota_Fiscal,
+          docOPP: nfEDoc(m).Doc_OPP,
           oc: m.OC || '',
           nrOsOpp: m.Nr_OS_OPP || '',
         })),
