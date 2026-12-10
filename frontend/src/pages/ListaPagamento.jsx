@@ -276,7 +276,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {soLeitura && <span style={{ fontSize: 13, color: c.suave }}>Somente leitura: a lista aguarda a ciência do Diretor Administrativo. A decisão da Diretoria começa depois.</span>}
           {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com o {cargoC} para ajuste. O {cargoC} reenvia quando terminar.</span>}
           {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
-          {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado || nMeus > 0} title={nMeus > 0 ? 'Salve os votos antes de concluir' : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>Concluir a minha decisão</button>}
+          {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado} title={nMeus > 0 ? `Grava os ${nMeus} voto(s) marcados e conclui a sua decisão de uma vez` : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>{nMeus > 0 ? 'Salvar e concluir a minha decisão' : 'Concluir a minha decisão'}</button>}
           {decidindo && lista.jaConclui && <span style={{ fontSize: 13, color: c.suave }}>Você concluiu. Aguardando o outro aprovador.</span>}
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoEncaminhar} style={botao(c, true)}>Autorizar o {cargoC} a pagar o aprovado</button>}
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolver} style={botao(c)}>Devolver à diretoria (pedido de reavaliação)</button>}
@@ -425,8 +425,18 @@ export default function ListaPagamento() {
       </div>
       <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
         aoCiencia={(marcados) => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`, marcados ? { marcados } : {}), marcados ? 'Ciência registrada; os não marcados ficaram vetados.' : 'Ciência registrada.')}
-        aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos.')}
-        aoConcluir={() => { if (window.confirm('Concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.')) acao(() => api.post(`/pagamentos/listas/${id}/concluir`), 'Decisão concluída.') }}
+        aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos. A decisão ainda não foi enviada: clique em "Concluir a minha decisão" quando terminar.')}
+        aoConcluir={() => {
+          const n = Object.keys(meus).length
+          const texto = n > 0 ? `Salvar os ${n} voto(s) marcados e concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.` : 'Concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.'
+          if (!window.confirm(texto)) return
+          acao(async () => {
+            let salvou = false
+            if (n > 0) { await api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }); salvou = true }
+            try { await api.post(`/pagamentos/listas/${id}/concluir`) }
+            catch (e) { if (salvou) { toast('Seus votos foram salvos, mas a decisão NÃO foi concluída.', { icon: '⚠️' }); await carregar() } throw e }
+          }, 'Votos salvos e decisão concluída.')
+        }}
         aoEncaminhar={() => { if (window.confirm('Encaminhar ao Financeiro o que foi aprovado? O que foi adiado fica de fora e a lista não muda mais.')) acao(() => api.post(`/pagamentos/listas/${id}/encaminhar`), 'Lista encaminhada ao Financeiro.') }}
         aoDevolver={() => {
           const justificativa = window.prompt('Pedido de reavaliação para a diretoria: explique por que devolve a lista (mínimo 20 caracteres). Ex.: o pagamento X adiado é o do contrato Y e precisa sair esta semana.')
