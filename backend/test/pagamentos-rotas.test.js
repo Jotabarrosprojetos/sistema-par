@@ -192,7 +192,11 @@ test('decisão item a item: adiar exige motivo; concluir exige voto em tudo; os 
   const falta = await chamar('claudio', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`);
   assert.equal(falta.status, 409);
   assert.equal(falta.corpo.codigo, 'FALTAM_VOTOS');
-  assert.equal(falta.corpo.faltam.length, d0.itens.length - parte.length);
+  // só o que foi encaminhado exige voto (10/12/2026): o resto, sem voto, fica adiado sem pedir decisão
+  const idsParte = new Set(parte.map((v) => v.idItem));
+  const faltamEnc = d0.itens.filter((i) => i.encaminhado && !idsParte.has(i.id));
+  assert.equal(falta.corpo.faltam.length, faltamEnc.length);
+  assert.ok(faltamEnc.length > 0 && faltamEnc.length < d0.itens.length - parte.length + 1);
   const resto = ['T7', 'T8', 'T10', 'ATR'].map((t) => ({ idItem: id(t), decisao: 'Adiado', motivo: t === 'T7' ? 'não reconheço esta dívida' : 'pagar na semana que vem' }));
   assert.equal((await chamar('claudio', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/votos`, { votos: resto })).status, 200);
   const d1 = (await chamar('beto', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).corpo;

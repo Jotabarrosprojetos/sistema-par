@@ -78,6 +78,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   const cargoCi = lista.cientePorCargo || 'Diretor Administrativo'
   const quem = (cargo, nome) => (nome ? `${cargo} (${nome})` : cargo)
   const [vetar, setVetar] = useState({})
+  const [fechados, setFechados] = useState({}) // blocos recolhidos (seta no título); ao imprimir, tudo aparece
   const [devolvendo, setDevolvendo] = useState(false)
   const [grupo, setGrupo] = useState('') // agrupar a tabela por: fornecedor, categoria, centroCusto, cliente, setor
   const [selObs, setSelObs] = useState({}) // itens marcados para comentar em bloco (quem dá a ciência)
@@ -193,8 +194,13 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   )
   const bloco = (titulo, sub, corpo) => (
     <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, marginBottom: 16, overflow: 'hidden' }}>
-      <div style={{ padding: '12px 18px', borderBottom: `1px solid ${c.borda}` }}><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
-      <div style={{ padding: '12px 18px' }}>{corpo}</div>
+      <style>{'@media print { .bloco-corpo { display: block !important } .bloco-seta { display: none !important } }'}</style>
+      <div onClick={() => setFechados((f) => ({ ...f, [titulo]: !f[titulo] }))} role="button" aria-expanded={!fechados[titulo]} title={fechados[titulo] ? 'Abrir a lista' : 'Recolher a lista'}
+        style={{ padding: '12px 18px', borderBottom: fechados[titulo] ? 'none' : `1px solid ${c.borda}`, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, userSelect: 'none' }}>
+        <span className="bloco-seta" aria-hidden="true" style={{ display: 'inline-block', transition: 'transform .15s', transform: fechados[titulo] ? 'rotate(-90deg)' : 'none', color: c.suave, lineHeight: '22px' }}>▾</span>
+        <div><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
+      </div>
+      <div className="bloco-corpo" style={{ padding: '12px 18px', display: fechados[titulo] ? 'none' : 'block' }}>{corpo}</div>
     </section>
   )
   const hora = (iso) => new Date(iso).toLocaleString('pt-BR')

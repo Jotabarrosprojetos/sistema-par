@@ -297,10 +297,38 @@ async function listaParaUsuario(req, res, fresco) {
   return { p, ...c };
 }
 
+/** Lista criada antes da classificação (agrupar por categoria, centro, cliente, setor): preenche o que falta, uma vez, com os títulos que o OPP ainda tem em aberto.
+ * Só em lista aberta, só em item sem nenhum dos quatro campos; falha na leitura do OPP não derruba a tela. */
+const reclassificadas = new Set();
+async function completarClassificacao(lista, itens) {
+  const status = P.statusLista(lista);
+  if (status === P.STATUS.ENCAMINHADA || status === P.STATUS.CANCELADA) return;
+  if (reclassificadas.has(String(lista.ID))) return;
+  const faltam = itens.filter((i) => !i.Categoria && !i.Centro_Custo && !i.Cliente && !i.Setor);
+  if (!faltam.length) return;
+  reclassificadas.add(String(lista.ID));
+  try {
+    const hoje = hojeFortaleza();
+    const titulos = await carregarTitulos(opp, hoje);
+    const pagar = R.montarPagar(titulos.pagar, { hoje, de: lista.Periodo_De, ate: lista.Periodo_Ate, ignorarFornecedores: ignorarFornecedores() });
+    const projetos = await lerProjetos();
+    const porId = new Map([...pagar.noPeriodo, ...pagar.atrasadas, ...pagar.antesDoPeriodo].map((x) => [String(x.id), classificacaoDoTitulo(x, projetos)]));
+    for (const i of faltam) {
+      const k = porId.get(String(i.ID_Titulo));
+      if (!k || !(k.categoria || k.centroCusto || k.cliente || k.setor)) continue;
+      const novo = { ...i, Categoria: k.categoria, Centro_Custo: k.centroCusto, Cliente: k.cliente, Setor: k.setor };
+      await db.updateRowById('Pagamentos_Itens', 'ID', i.ID, novo);
+      Object.assign(i, novo);
+    }
+    limpaCache(['Pagamentos_Itens']);
+  } catch (e) { console.warn('[pagamentos] classificação da lista não completada:', e.message); }
+}
+
 // GET /api/pagamentos/listas/:id: o detalhe, que também serve de documento final (na encaminhada, com a conferência do OPP)
 router.get('/listas/:id', async (req, res, next) => {
   try {
     const c = await listaParaUsuario(req, res); if (!c) return;
+    await completarClassificacao(c.lista, c.itens);
     const conciliacao = P.statusLista(c.lista) === P.STATUS.ENCAMINHADA ? await conciliarComOpp(c.itens) : null;
     res.set('Cache-Control', 'no-store');
     const usuarios = await db.readSheet('USER');
@@ -436,7 +464,9 @@ router.post('/listas/:id/concluir', async (req, res, next) => {
     const concluidos = json(c.lista.Concluidos, []);
     if (concluidos.some((x) => String(x.porId) === String(req.user.id))) return res.status(409).json({ error: 'Você já concluiu a sua decisão.' });
     const { ids } = aprovadoresDaLista(c.lista, []);
+    // Só o que foi encaminhado exige voto (Beto, 10/12/2026): o que não veio para aprovação e não foi votado fica adiado, sem pedir decisão.
     const semMeuVoto = c.itens.filter((i) => {
+      if (i.Encaminhado !== 'Sim') return false;
       const vs = votosDoItem(c.votos, i.ID).filter((v) => ids.includes(v.porId));
       if (vs.some((v) => v.excepcional && v.decisao === 'Aprovado')) return false; // já decidido em caráter excepcional
       return !P.ultimosVotos(vs).some((v) => String(v.porId) === String(req.user.id));
