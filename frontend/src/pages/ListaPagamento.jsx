@@ -1,3 +1,4 @@
+import { separarParaAprovarTodos } from '../utils/aprovarTodos'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
@@ -288,8 +289,14 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </select>
         </label>
         {mostraVoto && (() => {
-          const semVoto = encaminhados.filter((i) => !(meus[i.id] && meus[i.id].decisao) && !i.meuVoto)
-          return semVoto.length > 0 ? <button disabled={ocupado} onClick={() => setMeus((m) => { const n = { ...m }; for (const i of semVoto) n[i.id] = { decisao: 'Aprovado' }; return n })} style={botao(c)} title="Marca como Aprovado só o que ainda não tem voto seu. Nada é gravado até clicar em Salvar meus votos.">Aprovar todos sem voto ({semVoto.length})</button> : null
+          const { aprovaveis, deFora } = separarParaAprovarTodos(encaminhados, meus)
+          if (aprovaveis.length === 0 && deFora.length === 0) return null
+          return (
+            <>
+              {aprovaveis.length > 0 && <button disabled={ocupado} onClick={() => setMeus((m) => { const n = { ...m }; for (const i of aprovaveis) n[i.id] = { decisao: 'Aprovado' }; return n })} style={botao(c)} title="Marca como Aprovado só o que ainda não tem voto seu. Nada é gravado até clicar em Salvar meus votos.">Aprovar todos sem voto ({aprovaveis.length} · {reais(aprovaveis.reduce((s, i) => s + i.valorCentavos, 0))})</button>}
+              {deFora.length > 0 && <span style={{ fontSize: 12, color: '#92400E' }}>{deFora.length} ficam para decidir um a um (fatura de cartão, aviso de título que reaparece ou aprovação excepcional).</span>}
+            </>
+          )
         })()}
         {mostraVoto && nMeus > 0 && <button disabled={ocupado} onClick={() => setMeus({})} style={botao(c)} title="Desfaz o que você marcou e ainda não salvou.">Limpar marcações não salvas</button>}
         {naCiencia && <button disabled={ocupado || Object.values(selObs).filter(Boolean).length === 0} onClick={() => { setObsTexto(''); setObsAberta(true) }} style={botao(c)}>Comentar os marcados ({Object.values(selObs).filter(Boolean).length})</button>}
