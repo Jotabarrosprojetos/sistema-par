@@ -18,7 +18,8 @@ export default function Pagamentos() {
   const [cand, setCand] = useState(null)
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
-  const [marcados, setMarcados] = useState({})
+  const [marcados, setMarcados] = useState({}) // id -> { parte, aberto, vencimento }: guarda o título para a soma valer mesmo fora do filtro atual
+  const [verListas, setVerListas] = useState('vigentes')
   const [obs, setObs] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const enviando = useRef(false) // trava imediata contra duplo clique (o estado só muda no próximo desenho)
@@ -36,7 +37,16 @@ export default function Pagamentos() {
 
   const todos = cand ? [...cand.pagar.noPeriodo, ...cand.pagar.atrasadas] : []
   const ids = Object.keys(marcados).filter((k) => marcados[k])
-  const totalMarcado = somaCentavos(todos.filter((t) => marcados[t.id]).map((t) => t.aberto))
+  const totalMarcado = somaCentavos(ids.map((k) => marcados[k].aberto || 0))
+  const idsVisiveis = new Set(todos.map((t) => String(t.id)))
+  const foraDoFiltro = ids.filter((k) => !idsVisiveis.has(String(k)))
+  const totalFora = somaCentavos(foraDoFiltro.map((k) => marcados[k].aberto || 0))
+  const dadosMarca = (t) => ({ parte: t.parte, aberto: t.aberto, vencimento: t.vencimento })
+  function aplicarFiltro(o) {
+    // a seleção NÃO se perde ao mudar o filtro; avisa quando há marcados que saem da tela
+    if (ids.length) toast(`${ids.length} pagamento(s) continuam marcados (${reais(totalMarcado)}), mesmo os que saírem da tela com o novo filtro.`, { icon: 'ℹ️', duration: 6000 })
+    carregarCand(o)
+  }
 
   async function encaminhar() {
     if (!ids.length) return toast.error('Marque ao menos um pagamento.')
@@ -69,7 +79,7 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
 
   const colunasCand = [
     { chave: 'marca', titulo: 'Marcar', largura: 80, ordenavel: false, semExportar: true, fixa: true,
-      render: (t) => <input type="checkbox" aria-label="Marcar pagamento" checked={!!marcados[t.id]} onClick={(e) => e.stopPropagation()} onChange={(e) => setMarcados((m) => ({ ...m, [t.id]: e.target.checked }))} /> },
+      render: (t) => <input type="checkbox" aria-label="Marcar pagamento" checked={!!marcados[t.id]} onClick={(e) => e.stopPropagation()} onChange={(e) => setMarcados((m) => { const n = { ...m }; if (e.target.checked) n[t.id] = dadosMarca(t); else delete n[t.id]; return n })} /> },
     { chave: 'venc', titulo: 'Vencimento', largura: 190, valor: (t) => t.vencimento || '',
       render: (t) => <>{dataBR(t.vencimento)}{t.diasAtraso ? <span style={{ color: '#A4262C', fontSize: 11 }}> ({t.diasAtraso}d atraso)</span> : null}</>,
       exportar: (t) => dataBR(t.vencimento) + (t.diasAtraso ? ' (' + t.diasAtraso + 'd atraso)' : '') },
@@ -102,8 +112,8 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
             <label style={{ fontSize: 12, color: c.suave }}>De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} style={{ marginLeft: 4, padding: '6px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }} /></label>
             <label style={{ fontSize: 12, color: c.suave }}>até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} style={{ marginLeft: 4, padding: '6px 8px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }} /></label>
-            <button onClick={() => { setMarcados({}); carregarCand({ de, ate }) }} style={botao(true)}>Aplicar período</button>
-            <button onClick={() => { setMarcados({}); carregarCand({ de, ate, atualizar: true }) }} style={botao()}>Atualizar do OPP</button>
+            <button onClick={() => aplicarFiltro({ de, ate })} style={botao(true)}>Aplicar período</button>
+            <button onClick={() => aplicarFiltro({ de, ate, atualizar: true })} style={botao()}>Atualizar do OPP</button>
           </div>
           {cand?.listaAberta && (
             <div style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
@@ -113,7 +123,7 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
           {!cand ? <div style={{ color: c.suave, fontSize: 13 }}>Lendo o OPP...</div> : (
             <>
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                <button onClick={() => setMarcados(Object.fromEntries(cand.pagar.noPeriodo.map((t) => [t.id, true])))} style={botao()}>Marcar tudo do período</button>
+                <button onClick={() => setMarcados((m) => ({ ...m, ...Object.fromEntries(cand.pagar.noPeriodo.map((t) => [t.id, dadosMarca(t)])) }))} style={botao()}>Marcar tudo do período</button>
                 <button onClick={() => setMarcados({})} style={botao()}>Limpar marcas</button>
               </div>
               <ListaPadrao idTela="pagamentos-candidatos" titulo="Pagamentos em aberto no OPP" nomeArquivo="Pagamentos_em_aberto" linhas={todos} colunas={colunasCand}
@@ -125,7 +135,14 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
                   { rotulo: 'Atrasados', valor: ls.filter((t) => t.diasAtraso > 0).length, tom: ls.some((t) => t.diasAtraso > 0) ? 'critico' : undefined, sub: reais(somaCentavos(ls.filter((t) => t.diasAtraso > 0).map((t) => t.aberto))), filtro: (t) => t.diasAtraso > 0 },
                   { rotulo: 'Marcados para encaminhar', valor: ids.length, sub: reais(totalMarcado), filtro: (t) => !!marcados[t.id] },
                 ]} />
-              <SomasSelecao c={c} solicitadoCentavos={somaCentavos(todos.map((t) => t.aberto))} selecionadoCentavos={totalMarcado} qtdSolicitado={todos.length} qtdSelecionado={ids.length} />
+              {foraDoFiltro.length > 0 && (
+                <div style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '8px 12px', fontSize: 13, marginTop: 8 }}>
+                  {foraDoFiltro.length} pagamento(s) marcado(s) estão fora do filtro atual e não aparecem na tabela ({reais(totalFora)}). Continuam na seleção e vão para a lista:{' '}
+                  {foraDoFiltro.slice(0, 5).map((k) => `${marcados[k].parte} (${dataBR(marcados[k].vencimento)})`).join('; ')}{foraDoFiltro.length > 5 ? '…' : ''}.{' '}
+                  <button onClick={() => setMarcados((m) => { const n = { ...m }; foraDoFiltro.forEach((k) => delete n[k]); return n })} style={{ ...botao(), padding: '3px 10px' }}>Desmarcar os que estão fora</button>
+                </div>
+              )}
+              <SomasSelecao c={c} solicitadoCentavos={somaCentavos(todos.map((t) => t.aberto)) + totalFora} selecionadoCentavos={totalMarcado} qtdSolicitado={todos.length + foraDoFiltro.length} qtdSelecionado={ids.length} />
               <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Observação para a diretoria (opcional)" style={{ width: '100%', boxSizing: 'border-box', marginTop: 10, padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto }} />
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
                 <button disabled={ocupado || !ids.length || !!cand.listaAberta} onClick={encaminhar} style={botao(true)}>{ocupado ? 'Enviando...' : `Encaminhar ${ids.length} pagamento(s)`}</button>
@@ -138,8 +155,11 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
 
       <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 18 }}>
         <div style={{ fontWeight: 800, color: c.texto, marginBottom: 10 }}>Listas</div>
+        <div role="group" aria-label="Situação das listas" style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+          {[['vigentes', 'Vigentes'], ['canceladas', 'Canceladas'], ['todas', 'Ambas']].map(([k, r]) => <button key={k} onClick={() => setVerListas(k)} aria-pressed={verListas === k} style={botao(verListas === k)}>{r}</button>)}
+        </div>
         {!dados ? <div style={{ color: c.suave, fontSize: 13 }}>Carregando...</div> : dados.listas.length === 0 ? <div style={{ color: c.suave, fontSize: 13 }}>Nenhuma lista para você ainda.</div> : (
-          <ListaPadrao idTela="pagamentos-listas" titulo="Listas de pagamento" nomeArquivo="Listas_de_pagamento" linhas={dados.listas} colunas={colunasListas} chaveLinha={(l) => l.id}
+          <ListaPadrao idTela="pagamentos-listas" titulo="Listas de pagamento" nomeArquivo="Listas_de_pagamento" linhas={dados.listas.filter((l) => verListas === 'todas' || (verListas === 'canceladas') === (l.status === 'Cancelada'))} colunas={colunasListas} chaveLinha={(l) => l.id}
             onLinhaClick={(l) => navigate('/pagamentos/' + l.id)} busca={(l) => [l.criadaPor, l.status].join(' ')} textoBusca="Buscar por quem criou ou status"
             selecoes={[{ chave: 'status', rotulo: 'Status', get: (l) => l.status }]}
             cards={(ls) => [

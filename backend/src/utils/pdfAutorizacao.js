@@ -26,6 +26,7 @@ function gerarPdfAutorizacao(a) {
     campo('Identificação da conta no OPP', a.ID_Titulo);
 
     titulo('Motivo da autorização excepcional');
+    if (a.Motivo_Categoria) campo('Categoria', a.Motivo_Categoria);
     doc.font('Helvetica').fontSize(10.5).fillColor(PDF.COR.texto).text(a.Motivo_Pedido || '—').moveDown(0.5);
 
     titulo('Caminho da autorização');

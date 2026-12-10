@@ -338,19 +338,18 @@ test('ciência com seleção (09/12/2026): o Paulo manda só os marcados; os vet
   assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste da ciência com seleção' })).status, 200);
 });
 
-test('autorização excepcional com a lista devolvida para ajuste: liberada até a data limite; na ciência continua barrada; título da lista não vale', async () => {
+test('seleção fora do período (10/12/2026): título marcado antes de mudar o filtro entra na lista se segue em aberto no OPP', async () => {
   await limparListasAbertas();
-  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N5', 'N6'] });
-  assert.equal(criada.status, 201);
-  const idL = criada.corpo.id;
-  const itens = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${idL}`)).corpo.itens.filter((i) => i.encaminhado);
-  const sobre = async (rota) => (await chamar('roberta', 'GET', rota)).corpo;
-  // aguardando ciência: a lista está com o Paulo, o pedido excepcional continua barrado
-  const dev = await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'devolvida para a Roberta ajustar o que for preciso' });
-  assert.equal(dev.status, 200);
-  const d = await sobre(`/api/pagamentos/listas/${idL}`);
-  assert.equal(d.status, 'Devolvida para ajuste');
-  // a Roberta inclui na lista só T1 e T2 (encaminhados); T3 não está na lista
-  assert.ok(itens.length === 2);
-  assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste da autorização com lista devolvida' })).status, 200);
+  const longe = R.somaDias(hoje, 20); // fora do período da lista (hoje a hoje+6)
+  despesas.push({ id_conta_pag: 'FORA1', vencimento_pag: longe, nome_fornecedor: 'FORA DO PERIODO', valor_pag: '321,00', liquidado_pag: 'Nao', nome_conta: 'Fora', observacoes_pag: 'Ordem nro. F1', lixeira: 'Nao' });
+  limparCacheSePossivel();
+  const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N1', 'FORA1'] });
+  assert.equal(criada.status, 201, JSON.stringify(criada.corpo));
+  const itens = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${criada.corpo.id}`)).corpo.itens.filter((i) => i.encaminhado);
+  assert.deepEqual(itens.map((i) => i.valorCentavos).sort((a, b) => a - b), [32100, 50000]);
+  // um id que não existe continua barrado
+  await limparListasAbertas();
+  assert.equal((await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['N1', 'NAO-EXISTE'] })).status, 409);
+  despesas.pop();
+  await limparListasAbertas();
 });

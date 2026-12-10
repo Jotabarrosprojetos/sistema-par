@@ -68,7 +68,8 @@ async function chamar(quem, metodo, caminho, corpo) {
 }
 const limparCache = () => require('../src/services/reuniaoDiretoriaService').limparCache();
 const MOTIVO = 'o fornecedor corta o serviço hoje se não pagarmos';
-const pedir = async (quem, idTitulo, extra = {}) => { limparCache(); return chamar(quem, 'POST', '/api/autorizacoes', { idTitulo, motivo: MOTIVO, ...extra }); };
+const A_MOTIVOS = require('../src/utils/autorizacoes').MOTIVOS;
+const pedir = async (quem, idTitulo, extra = {}) => { limparCache(); return chamar(quem, 'POST', '/api/autorizacoes', { idTitulo, motivo: MOTIVO, categoriaMotivo: A_MOTIVOS[0], ...extra }); };
 const det = async (quem, id) => (await chamar(quem, 'GET', `/api/autorizacoes/${id}`));
 
 test('solicitar: só quem tem a marca de encaminhar; exige motivo; título tem de estar em aberto no OPP', async () => {
@@ -204,7 +205,9 @@ test('lista e autorização: com lista aberta não se pede autorização; com au
   limparCache();
   const lista = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['T5', 'T6'] });
   assert.equal(lista.status, 201, 'lista com outros títulos pode abrir mesmo com autorização em andamento');
+  process.env.AUTORIZACAO_LIVRE_ATE = '2020-01-01'; // passada a data limite volta a regra de só fora de lista aberta
   const bloqueada = await pedir('roberta', 'T3');
+  delete process.env.AUTORIZACAO_LIVRE_ATE;
   assert.equal(bloqueada.status, 409);
   assert.equal(bloqueada.corpo.codigo, 'LISTA_ABERTA');
   assert.equal((await chamar('roberta', 'GET', '/api/autorizacoes/candidatos')).corpo.listaAberta.id, lista.corpo.id);
@@ -355,30 +358,28 @@ test('título que volta cruza lista e autorização: aprovado numa lista aparece
   assert.equal(nova.corpo.codigo, 'REAPARECE', 'autorização encaminhada vira marca "já autorizado" na lista');
 });
 
-test('lista devolvida para ajuste libera a autorização excepcional até a data limite (09/12/2026); título encaminhado na lista continua barrado', async () => {
+test('até fev/2027 a autorização excepcional vale com qualquer lista aberta; exige categoria e texto; grava o estado da lista; título encaminhado na lista continua barrado', async () => {
   for (const a of tabelas.Pagamentos_Autorizacoes) if (!a.Cancelada_Em && !a.Encaminhada_Em && !a.Encerrada_Em) a.Cancelada_Em = 'x';
   for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
   limparCache();
-  // devolvida para ajuste: sem ciência, com um pedido de ajuste ainda não reenviado
-  tabelas.Pagamentos_Listas.push({ ID: 'LA', Criada_Por_Nome: 'Roberta', Ajustes: JSON.stringify([{ por: 'Paulo', em: '2026-12-09T12:00:00Z', motivo: 'ajustar a lista' }]) });
+  // lista aguardando ciência (antes barrava)
+  tabelas.Pagamentos_Listas.push({ ID: 'LA', Criada_Por_Nome: 'Roberta', Ciente_Por: '' });
   tabelas.Pagamentos_Itens.push({ ID: 'IA', ID_Lista: 'LA', ID_Titulo: 'T5', Encaminhado: 'Sim' });
   limparCache();
   const cand = (await chamar('roberta', 'GET', '/api/autorizacoes/candidatos')).corpo;
   assert.equal(cand.listaAberta.liberada, true);
+  assert.deepEqual(cand.motivos, A_MOTIVOS);
+  assert.equal((await pedir('roberta', 'T3', { categoriaMotivo: 'inventada' })).status, 400, 'categoria fora da lista');
+  assert.equal((await pedir('roberta', 'T3', { categoriaMotivo: undefined })).status, 400, 'categoria obrigatória');
+  assert.equal((await pedir('roberta', 'T3', { motivo: 'curto' })).status, 400, 'texto livre obrigatório');
   const naLista = await pedir('roberta', 'T5');
   assert.equal(naLista.status, 409);
   assert.equal(naLista.corpo.codigo, 'NA_LISTA', 'o mesmo título não pode estar na lista e na autorização (pagamento em duplicidade)');
   const ok = await pedir('roberta', 'T3');
-  assert.equal(ok.status, 201, 'título fora da lista devolvida pode ser pedido');
-  // passada a data limite, volta a regra atual
-  process.env.AUTORIZACAO_EM_AJUSTE_ATE = '2020-01-01';
-  try {
-    for (const a of tabelas.Pagamentos_Autorizacoes) if (!a.Cancelada_Em && !a.Encaminhada_Em && !a.Encerrada_Em) a.Cancelada_Em = 'x';
-    limparCache();
-    const barrada = await pedir('roberta', 'T6');
-    assert.equal(barrada.status, 409);
-    assert.equal(barrada.corpo.codigo, 'LISTA_ABERTA');
-  } finally { delete process.env.AUTORIZACAO_EM_AJUSTE_ATE; }
+  assert.equal(ok.status, 201, 'título fora da lista pode ser pedido com a lista na ciência');
+  const gravada = tabelas.Pagamentos_Autorizacoes.find((a) => a.ID === ok.corpo.id);
+  assert.equal(gravada.Motivo_Categoria, A_MOTIVOS[0]);
+  assert.equal(gravada.Lista_No_Pedido, 'Aguardando ciência', 'guarda o estado da lista no pedido para a análise de fevereiro');
   for (const l of tabelas.Pagamentos_Listas) if (!l.Cancelada_Em && !l.Encaminhada_Em) l.Cancelada_Em = 'x';
 });
 

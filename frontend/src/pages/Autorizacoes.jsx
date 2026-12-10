@@ -18,6 +18,7 @@ export default function Autorizacoes() {
   const [cand, setCand] = useState(null)
   const [escolhido, setEscolhido] = useState('')
   const [motivo, setMotivo] = useState('')
+  const [categoria, setCategoria] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [lendo, setLendo] = useState(false)
   const enviando = useRef(false)
@@ -35,12 +36,14 @@ export default function Autorizacoes() {
   async function pedir() {
     if (enviando.current) return
     if (!escolhido) return toast.error('Escolha o pagamento.')
+    if (!categoria) return toast.error('Escolha a categoria do motivo.')
+    if (motivo.trim().length < 10) return toast.error('Complete com o texto livre explicando o motivo (mínimo 10 caracteres).')
     enviando.current = true; setOcupado(true)
     try {
       let confirma = false
       for (let tentativa = 0; tentativa < 2; tentativa++) {
         try {
-          const r = await api.post('/autorizacoes', { idTitulo: escolhido, motivo, confirmaReaparecido: confirma })
+          const r = await api.post('/autorizacoes', { idTitulo: escolhido, motivo, categoriaMotivo: categoria, confirmaReaparecido: confirma })
           toast.success('Autorização solicitada.'); navigate(`/autorizacoes/${r.data.id}`); return
         } catch (e) {
           const d = e.response?.data
@@ -78,7 +81,7 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
           <b style={{ color: c.texto }}>Solicitar uma autorização</b>
           {!cand && <div style={{ marginTop: 8 }}><BotaoPar variante="primario" onClick={abrirPedido}>{lendo ? 'Lendo o OPP, pode levar até 1 minuto...' : 'Escolher o pagamento'}</BotaoPar></div>}
           {cand?.listaAberta && !cand.listaAberta.liberada && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta (criada por {cand.listaAberta.criadaPor}, {cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
-          {cand?.listaAberta?.liberada && <div style={{ marginTop: 8, color: c.suave, fontSize: 13 }}>A lista de {cand.listaAberta.criadaPor} está devolvida para ajuste (ninguém decidindo). Por enquanto, o pedido excepcional é permitido. Não escolha um pagamento que esteja encaminhado nessa lista.</div>}
+          {cand?.regraLivre && <div style={{ marginTop: 8, color: c.suave, fontSize: 13 }}>Período de teste: a solicitação excepcional está liberada, com ou sem lista aberta, até a primeira semana de fevereiro. Escolha a categoria e explique o motivo: os dados servirão para avaliar a regra.{cand.listaAberta ? ` Há uma lista aberta (${cand.listaAberta.status}); não escolha um pagamento que esteja encaminhado nela.` : ''}</div>}
           {cand && (!cand.listaAberta || cand.listaAberta.liberada) && (
             <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12, color: c.suave }}>
@@ -90,7 +93,11 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
                 <option value="">— escolha o pagamento em aberto —</option>
                 {cand.titulos.map((t) => <option key={t.id} value={t.id} disabled={t.emAutorizacao}>{dataBR(t.vencimento)} · {t.fornecedor} · {reais(t.valorCentavos)}{t.emAutorizacao ? ' (já em autorização)' : ''}</option>)}
               </select>
-              <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Por que este pagamento não pode esperar a lista? (mínimo 10 caracteres)" style={campo} />
+              <select value={categoria} onChange={(e) => setCategoria(e.target.value)} style={campo} aria-label="Categoria do motivo">
+                <option value="">— categoria do motivo —</option>
+                {(cand.motivos || []).map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Complemento obrigatório: explique exatamente o motivo desta solicitação (mínimo 10 caracteres)" style={campo} />
               <div><button disabled={ocupado} onClick={() => pedir()} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#15803D', color: '#fff', cursor: ocupado ? 'wait' : 'pointer' }}>{ocupado ? 'Enviando...' : 'Solicitar autorização'}</button></div>
             </div>
           )}

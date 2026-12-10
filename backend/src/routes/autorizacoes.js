@@ -66,7 +66,7 @@ function resumo(a) {
 function detalhar(a, req, extra = {}) {
   const status = A.statusAutorizacao(a);
   return {
-    ...resumo(a), idTitulo: a.ID_Titulo, motivoPedido: a.Motivo_Pedido, solicitadaPorId: a.Solicitada_Por_ID,
+    ...resumo(a), idTitulo: a.ID_Titulo, motivoPedido: a.Motivo_Pedido, motivoCategoria: a.Motivo_Categoria || '', listaNoPedido: a.Lista_No_Pedido || '', solicitadaPorId: a.Solicitada_Por_ID,
     cientePor: a.Ciente_Por || '', cienteEm: a.Ciente_Em || '', cientePorId: a.Ciente_Por_ID || '',
     decididaPor: a.Decidida_Por || '', decididaEm: a.Decidida_Em || '', decisaoMotivo: a.Decisao_Motivo || '',
     devolucoes: json(a.Devolucoes, []), encaminhadaPor: a.Encaminhada_Por || '', encaminhadaEm: a.Encaminhada_Em || '',
@@ -95,7 +95,7 @@ router.get('/candidatos', async (req, res, next) => {
     const aberta = await listaAberta();
     res.set('Cache-Control', 'no-store');
     res.json({
-      hoje: l.hoje, lidoEm: l.lidoEm, truncado: l.truncado,
+      hoje: l.hoje, lidoEm: l.lidoEm, truncado: l.truncado, motivos: A.MOTIVOS, regraLivre: P.autorizacaoLiberadaComLista({}, l.hoje),
       listaAberta: aberta ? { id: aberta.ID, criadaPor: aberta.Criada_Por_Nome, status: P.statusLista(aberta), liberada: P.autorizacaoLiberadaComLista(aberta, l.hoje) } : null,
       titulos: l.titulos.map((t) => ({ id: String(t.id), fornecedor: t.parte, descricao: [t.descricao, t.observacao].filter(Boolean).join(' · '), vencimento: t.vencimento, valorCentavos: t.aberto, emAutorizacao: emCurso.has(String(t.id)) }))
         .sort((x, y) => x.vencimento.localeCompare(y.vencimento) || x.fornecedor.localeCompare(y.fornecedor)).slice(0, 600),
@@ -108,9 +108,10 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
   try {
     const p = await eu(req);
     if (!p.encaminha) return res.status(403).json({ error: 'Você não tem a permissão de encaminhar pagamentos.' });
-    const { idTitulo, motivo, confirmaReaparecido } = req.body || {};
+    const { idTitulo, motivo, confirmaReaparecido, categoriaMotivo } = req.body || {};
     if (!idTitulo) return res.status(400).json({ error: 'Escolha o pagamento.' });
-    if (String(motivo || '').trim().length < 10) return res.status(400).json({ error: 'Explique por que este pagamento não pode esperar a lista (mínimo 10 caracteres).' });
+    if (!A.MOTIVOS.includes(categoriaMotivo)) return res.status(400).json({ error: 'Escolha na lista a categoria do motivo.' });
+    if (String(motivo || '').trim().length < 10) return res.status(400).json({ error: 'Complete com o texto livre explicando exatamente o motivo (mínimo 10 caracteres).' });
     limpaCache();
     const aberta = await listaAberta();
     if (aberta && !P.autorizacaoLiberadaComLista(aberta, hojeFortaleza())) return res.status(409).json({ error: `Há uma lista aberta (criada por ${aberta.Criada_Por_Nome}, ${P.statusLista(aberta)}). A autorização excepcional só vale fora de lista aberta: conclua ou cancele a lista antes.`, codigo: 'LISTA_ABERTA', idListaAberta: aberta.ID });
@@ -149,7 +150,7 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
     const t = l.titulo;
     const nova = {
       ID: uuidv4(), ID_Titulo: String(t.id), Fornecedor: t.parte, Descricao: [t.descricao, t.observacao].filter(Boolean).join(' · '), Vencimento: t.vencimento,
-      Valor_Centavos: String(t.aberto), Motivo_Pedido: String(motivo).trim().slice(0, 400),
+      Valor_Centavos: String(t.aberto), Motivo_Pedido: String(motivo).trim().slice(0, 400), Motivo_Categoria: categoriaMotivo, Lista_No_Pedido: aberta ? P.statusLista(aberta) : '',
       Solicitada_Por_ID: String(req.user.id), Solicitada_Por_Nome: nome(req), Solicitada_Em: agora,
       Ciente_Por: diretoriaCiente ? nome(req) : '', Ciente_Por_ID: diretoriaCiente ? String(req.user.id) : '', Ciente_Em: diretoriaCiente ? agora : '',
       Aprovadores_IDs: '', Decisao: '', Decidida_Por_ID: '', Decidida_Por: '', Decidida_Em: '', Decisao_Motivo: '', Devolucoes: '[]',

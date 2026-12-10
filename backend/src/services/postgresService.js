@@ -266,6 +266,9 @@ async function ensureSheetsExist() {
     // Lista de pagamentos devolvida pelo Paulo à Roberta para ajuste (08/12/2026): JSON com os pedidos e os reenvios. Só acréscimo.
     `ALTER TABLE "Pagamentos_Listas" ADD COLUMN IF NOT EXISTS "Ajustes" TEXT`,
     // Item vetado por quem dá a ciência (Paulo), 09/12/2026: o item sai dos encaminhados, fica visível à Diretoria com quem vetou e quando. Só acréscimo.
+    // Autorização excepcional liberada até fev/2027 (10/12/2026): categoria do motivo e estado da lista no pedido, para a análise do fim do período. Só acréscimo.
+    `ALTER TABLE "Pagamentos_Autorizacoes" ADD COLUMN IF NOT EXISTS "Motivo_Categoria" TEXT`,
+    `ALTER TABLE "Pagamentos_Autorizacoes" ADD COLUMN IF NOT EXISTS "Lista_No_Pedido" TEXT`,
     `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Vetado_Por" TEXT`,
     `ALTER TABLE "Pagamentos_Itens" ADD COLUMN IF NOT EXISTS "Vetado_Em" TEXT`,
     `ALTER TABLE "USER" ADD COLUMN IF NOT EXISTS "Pode_Encaminhar_Pagamentos" TEXT`,

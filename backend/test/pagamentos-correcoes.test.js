@@ -214,17 +214,12 @@ test('Limpar tudo da minha lista: qualquer perfil pode, porque só mexe na lista
   assert.equal((await chamar('beto', 'POST', '/api/alertas/limpar')).status, 200);
 });
 
-test('autorização excepcional liberada só com a lista devolvida para ajuste e até a data limite (09/12/2026)', () => {
+test('autorização excepcional liberada com qualquer lista aberta até a data limite (10/12/2026)', () => {
   const P = require('../src/utils/pagamentos');
-  const devolvida = { Ajustes: JSON.stringify([{ por: 'Paulo', em: 'x', motivo: 'ajuste' }]) }; // sem ciência, ajuste aberto
-  const naCiencia = {};
-  const naDecisao = { Ciente_Por: 'Paulo' };
-  assert.equal(P.statusLista(devolvida), P.STATUS.AJUSTE);
-  assert.equal(P.autorizacaoLiberadaComLista(devolvida, '2026-12-10', {}), true);
-  assert.equal(P.autorizacaoLiberadaComLista(naCiencia, '2026-12-10', {}), false);
-  assert.equal(P.autorizacaoLiberadaComLista(naDecisao, '2026-12-10', {}), false);
-  assert.equal(P.autorizacaoLiberadaComLista(devolvida, '2026-12-31', {}), true);
-  assert.equal(P.autorizacaoLiberadaComLista(devolvida, '2027-01-01', {}), false, 'em janeiro volta a regra atual');
-  assert.equal(P.autorizacaoLiberadaComLista(devolvida, '2027-01-10', { AUTORIZACAO_EM_AJUSTE_ATE: '2027-01-31' }), true);
+  const lista = { ID: 'x' };
+  assert.equal(P.autorizacaoLiberadaComLista(lista, '2026-12-10', {}), true);
+  assert.equal(P.autorizacaoLiberadaComLista(lista, '2027-02-07', {}), true);
+  assert.equal(P.autorizacaoLiberadaComLista(lista, '2027-02-08', {}), false, 'depois da primeira semana de fevereiro volta a regra atual');
+  assert.equal(P.autorizacaoLiberadaComLista(lista, '2027-03-01', { AUTORIZACAO_LIVRE_ATE: '2027-03-31' }), true);
   assert.equal(P.autorizacaoLiberadaComLista(null, '2026-12-10', {}), false);
 });

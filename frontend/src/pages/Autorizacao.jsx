@@ -30,6 +30,7 @@ export function AutorizacaoView({ a, c, ocupado, aoCiencia, aoDecidir, aoEncamin
           {linha('Descrição', a.descricao)}
           {linha('Vencimento', dataBR(a.vencimento))}
           {linha('Valor', reais(a.valorCentavos))}
+          {a.motivoCategoria ? linha('Categoria do motivo', a.motivoCategoria) : null}
           {linha('Motivo da autorização excepcional', a.motivoPedido)}
           {a.aviso && <div style={{ padding: 10, borderRadius: 8, border: `1px solid ${c.ruim}`, color: c.ruim, fontSize: 13, marginBottom: 8 }}>{a.aviso}</div>}
           {linha('Solicitada por', `${a.solicitadaPor} em ${dh(a.solicitadaEm)}`)}

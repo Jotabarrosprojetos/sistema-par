@@ -203,7 +203,11 @@ router.post('/listas', serializar(() => 'pagamentos-criar'), async (req, res, ne
     const titulos = await carregarTitulos(opp, hoje);
     if (titulos.truncado) return res.status(409).json({ error: 'A leitura do OPP chegou ao limite de registros e pode estar incompleta. Não é seguro montar a lista agora; avise o desenvolvimento.' });
     const pagar = R.montarPagar(titulos.pagar, { hoje, de, ate, ignorarFornecedores: ignorarFornecedores() });
-    const { itens, naoEncontrados } = P.montarItens(pagar, ids);
+    // Seleção que sobrevive à troca de filtro (10/12/2026): marcado fora do período atual entra na lista se continua em aberto no OPP.
+    const noPagar = new Set([...pagar.noPeriodo, ...pagar.atrasadas].map((x) => String(x.id)));
+    const foraDoPeriodo = new Set(ids.map(String).filter((id) => !noPagar.has(id)));
+    const extras = foraDoPeriodo.size ? R.montarPagar(titulos.pagar, { hoje, de: '0000-01-01', ate: '9999-12-31', ignorarFornecedores: ignorarFornecedores() }).noPeriodo.filter((x) => foraDoPeriodo.has(String(x.id))) : [];
+    const { itens, naoEncontrados } = P.montarItens({ noPeriodo: [...pagar.noPeriodo, ...extras], atrasadas: pagar.atrasadas }, ids);
     if (naoEncontrados.length) return res.status(409).json({ error: 'Alguns pagamentos marcados já não estão em aberto no OPP (foram pagos, estornados, excluídos ou mudaram de data). Atualize a lista e marque de novo.', naoEncontrados });
     // Marcas de quem já passou por uma lista encaminhada: aprovado e ainda em aberto (baixa pendente?) ou adiado antes
     const avisos = P.avisosDosTitulos(itens.map((i) => i.idTitulo), await historicoEncaminhadas());
