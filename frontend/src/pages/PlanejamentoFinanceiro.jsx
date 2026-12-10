@@ -1121,7 +1121,7 @@ export default function PlanejamentoFinanceiro() {
     ${kpi("Lucro Estimado",     fV(par.lucro),          margemOk, `${fN(par.lucroPerc)}% (mín ${par.regras.margemMinima}%)`)}
     ${kpi("Terceirizados",      `${fN(par.percTerceiros)}%`, tercOk, "máx 20% do contrato")}
     ${kpi("Custo de Produção",  `${fN(par.custoProducaoPerc)}%`, prodOk, `máx ${par.regras.tetoCustoProducao}%`)}
-    ${kpi("Despesas Gerais",    `${fN(par.percDespesasGerais)}%`, despOk, `máx ${String(par.regras.tetoDespesasGerais).replace(".", ",")}%`)}
+    ${kpi(par.regras.despesasGeraisNoCustoDireto ? "Despesas Gerais" : "Reserva de Contingência",    `${fN(par.percDespesasGerais)}%`, despOk, `máx ${String(par.regras.tetoDespesasGerais).replace(".", ",")}%`)}
   </div>
 
   <h2>Resumo Financeiro</h2>
@@ -1134,7 +1134,7 @@ export default function PlanejamentoFinanceiro() {
     ${finRow("Equipe Interna", `- ${fV(par.totalEquipe)}`)}
     ${finRow("Terceirizados", `- ${fV(par.totalTerceiros)}`)}
     ${finRow("Despesas Internas", `- ${fV(par.totalDespesasInternas)}`)}
-    ${finRow("Despesas Gerais", `- ${fV(par.totalDespesas)}`)}
+    ${finRow(par.regras.despesasGeraisNoCustoDireto ? "Despesas Gerais" : "Reserva de Contingência (desp. gerais)", `- ${fV(par.totalDespesas)}`)}
     ${finRow("Lucro Estimado", fV(par.lucro), true, margemOk ? "#2F7D4F" : "#A4262C")}
   </div>
 
@@ -1197,7 +1197,7 @@ export default function PlanejamentoFinanceiro() {
   )}
 
   ${despGerais.length > 0 ? `
-  <h2>Despesas Gerais (${despGerais.length} · ${fV(par.totalDespesas)})</h2>
+  <h2>${par.regras.despesasGeraisNoCustoDireto ? "Despesas Gerais" : "Reserva de Contingência"} (${despGerais.length} · ${fV(par.totalDespesas)})</h2>
   ${rowsHtml(
     ["Descrição", "Valor"],
     despGerais.map(d => [d.descricao, fV(pBR(d.valor))])
@@ -1479,7 +1479,7 @@ export default function PlanejamentoFinanceiro() {
                   })}
                   {!tercSomaOk && <div>• Terceirizados ({fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato.</div>}
                   {!prodOk && <div>• Custo de produção ({fmtN(par.custoProducaoPerc)}%) acima de {par.regras.tetoCustoProducao}%.</div>}
-                  {!despGeraisOk && <div>• Despesas Gerais ({fmtN(par.percDespesasGerais)}%) acima de {String(par.regras.tetoDespesasGerais).replace('.', ',')}%.</div>}
+                  {!despGeraisOk && <div>• {par.regras.despesasGeraisNoCustoDireto ? 'Despesas Gerais' : 'Reserva de Contingência'} ({fmtN(par.percDespesasGerais)}%) acima de {String(par.regras.tetoDespesasGerais).replace('.', ',')}%.</div>}
                 </div>
               </div>
             </div>
@@ -1949,7 +1949,7 @@ export default function PlanejamentoFinanceiro() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 24, fontSize: 13 }}>
                       <span>Reserva: <b>{fmt(reserva)}</b></span>
                       <span>Planejado nas despesas: <b>{fmt(par.totalDespesas)}</b></span>
-                      <span style={{ color: saldoRes < 0 ? "#DC2626" : "#15803D" }}>Saldo da reserva: <b>{fmt(saldoRes)}</b></span>
+                      <span style={{ color: saldoRes < -0.005 ? "#DC2626" : "#15803D" }}>Saldo da reserva: <b>{fmt(saldoRes)}</b></span>
                     </div>
                   </div>
                 )
@@ -2026,7 +2026,7 @@ export default function PlanejamentoFinanceiro() {
                     }),
                     !tercSomaOk && `Terceirizados (${fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato`,
                     !prodOk && `Custo de produção (${fmtN(par.custoProducaoPerc)}%) acima de ${par.regras.tetoCustoProducao}%`,
-                    !despGeraisOk && `Despesas Gerais (${fmtN(par.percDespesasGerais)}%) acima de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}%`,
+                    !despGeraisOk && `${par.regras.despesasGeraisNoCustoDireto ? 'Despesas Gerais' : 'Reserva de Contingência'} (${fmtN(par.percDespesasGerais)}%) acima de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}%`,
                   ].filter(Boolean)
                   if (lista.length > 0) {
                     setModalRessalva({ open: true, lista, justificativa: "" })
