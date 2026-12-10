@@ -68,7 +68,7 @@ export default function Pagamentos() {
 
 ${linhas}
 
-Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo assim?`
+Confirme com o Financeiro se a baixa ficou pendente. Encaminhar mesmo assim?`
             if (!window.confirm(texto)) return
             confirma = true
           } else { toast.error(d?.error || 'Erro ao encaminhar'); return }
@@ -108,7 +108,7 @@ Confirme com a Roberta ou a Gabriela se a baixa ficou pendente. Encaminhar mesmo
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
       <h1 style={{ fontSize: 24, fontWeight: 900, color: c.texto, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Pagamentos da semana</h1>
-      <p style={{ fontSize: 13, color: c.suave, marginBottom: 16 }}>Quem tem a permissão de encaminhar marca os pagamentos; a diretoria decide item a item. O Paulo dá a ciência quando a lista vem da Roberta.</p>
+      <p style={{ fontSize: 13, color: c.suave, marginBottom: 16 }}>Quem tem a permissão de encaminhar marca os pagamentos; a diretoria decide item a item. O Diretor Administrativo dá a ciência quando a lista vem do Financeiro.</p>
 
       {perm.encaminha && (
         <section style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: 18, marginBottom: 20 }}>

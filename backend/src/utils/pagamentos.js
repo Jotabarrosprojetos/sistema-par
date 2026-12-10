@@ -30,6 +30,13 @@ function ehAprovador(usuarioDoBanco, userDoToken) {
   return ehDiretoria(userDoToken) && !!usuarioDoBanco && flagLigada(usuarioDoBanco.Aprova_Pagamentos) && String(usuarioDoBanco.Ativo).toLowerCase() !== 'false';
 }
 
+/** Cargo/setor para exibir nas telas e mensagens no lugar do nome da pessoa (Beto, 10/12/2026). */
+function cargoDoUsuario(u) {
+  if (!u) return '';
+  if (u.Perfil === 'Diretoria') return podeEncaminhar(u, { perfilCadastro: 'Diretoria' }) ? 'Diretor Administrativo' : 'Diretoria';
+  return u.Perfil || '';
+}
+
 /** Quem dá a ciência: diretor com a permissão avulsa de encaminhar (hoje o Paulo). */
 function podeDarCiencia(usuarioDoBanco, userDoToken) {
   return ehDiretoria(userDoToken) && podeEncaminhar(usuarioDoBanco, userDoToken);
@@ -173,4 +180,4 @@ function totais(itens) {
   };
 }
 
-module.exports = { STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, ajustesDe, ajusteAberto, listaAberta, autorizacaoLiberadaComLista, listaVisivelPara, divergente, avisosDosTitulos, totais };
+module.exports = { cargoDoUsuario, STATUS, flagLigada, podeEncaminhar, ehAprovador, podeDarCiencia, montarItens, ultimosVotos, situacaoItem, statusLista, ajustesDe, ajusteAberto, listaAberta, autorizacaoLiberadaComLista, listaVisivelPara, divergente, avisosDosTitulos, totais };

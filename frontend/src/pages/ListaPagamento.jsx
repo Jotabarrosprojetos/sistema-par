@@ -73,6 +73,9 @@ function ComprasDaFatura({ idLista, idItem, c }) {
 
 export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, aoObservacao, aoBuscarNovos, aoIncluirNovos, ocupado, meuId }) {
   const perm = lista.permissoes
+  const cargoC = lista.criadaPorCargo || 'Financeiro' // cargo ou setor no lugar do nome da pessoa nas ações e orientações
+  const cargoCi = lista.cientePorCargo || 'Diretor Administrativo'
+  const quem = (cargo, nome) => (nome ? `${cargo} (${nome})` : cargo)
   const [vetar, setVetar] = useState({})
   const [devolvendo, setDevolvendo] = useState(false)
   const [grupo, setGrupo] = useState('') // agrupar a tabela por: fornecedor, categoria, centroCusto, cliente, setor
@@ -121,9 +124,9 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {i.faturaCartao && <ComprasDaFatura idLista={lista.id} idItem={i.id} c={c} />}
           {(i.categoria || i.centroCusto || i.cliente || i.setor) && <div style={{ fontSize: 11, color: c.fraco }}>{[i.categoria, i.centroCusto, i.cliente, i.setor].filter(Boolean).join(' · ')}</div>}
-          {i.obsCiencia && <div style={{ fontSize: 12, marginTop: 3, color: '#1D4ED8', fontWeight: 600 }}>Observação de {i.obsPor || 'quem deu a ciência'}: {i.obsCiencia}</div>}
+          {i.obsCiencia && <div style={{ fontSize: 12, marginTop: 3, color: '#1D4ED8', fontWeight: 600 }}>Observação do Diretor Administrativo: {i.obsCiencia}</div>}
           {aviso}
-          {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado por {i.vetadoPor}{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
+          {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado pelo Diretor Administrativo{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
           {i.conferencia && (
             <details style={{ marginTop: 3, fontSize: 12 }}>
               <summary style={{ cursor: 'pointer', fontWeight: 700, color: COR_CONF[i.conferencia.situacao] }}>{ROTULO_CONF[i.conferencia.situacao]} · {i.conferencia.resumo}</summary>
@@ -200,8 +203,8 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <div style={{ fontSize: 12, color: c.suave }}>Lista de pagamentos de {dataBR(lista.periodo.de)} a {dataBR(lista.periodo.ate)}</div>
         <div style={{ fontSize: 20, fontWeight: 900, marginTop: 2 }}>{lista.status}</div>
         <div style={{ fontSize: 13, color: c.suave, marginTop: 6 }}>
-          Criada por <b>{lista.criadaPor}</b> em {hora(lista.criadaEm)}.
-          {lista.cientePor ? <> Ciência de <b>{lista.cientePor}</b> em {hora(lista.cienteEm)}.</> : ' Aguarda a ciência da Diretoria.'}
+          Criada por <b>{quem(cargoC, lista.criadaPor)}</b> em {hora(lista.criadaEm)}.
+          {lista.cientePor ? <> Ciência do <b>{quem(cargoCi, lista.cientePor)}</b> em {hora(lista.cienteEm)}.</> : ' Aguarda a ciência da Diretoria.'}
           {lista.concluidos.length > 0 && <> Decisão concluída por {lista.concluidos.map((x) => x.por).join(' e ')}.</>}
           {lista.encaminhadaEm ? <> Validada e encaminhada ao Financeiro por <b>{lista.encaminhadaPor}</b> em {hora(lista.encaminhadaEm)}.</> : null}
           {lista.canceladaEm ? <> Cancelada por <b>{lista.canceladaPor}</b> em {hora(lista.canceladaEm)}: {lista.canceladaMotivo}.</> : null}
@@ -210,12 +213,12 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         {lista.observacao && <div style={{ fontSize: 13, color: c.texto, marginTop: 6 }}>Observação: {lista.observacao}</div>}
         {(lista.ajustes || []).length > 0 && (
           <div style={{ marginTop: 8, fontSize: 13, color: '#B45309' }}>
-            {lista.ajustes.map((a, k) => <div key={k}><b>Pedido de ajuste de {a.por}</b> ({hora(a.em)}): {a.motivo}{a.reenviadoEm ? <> · reenviada por {a.reenviadoPor} em {hora(a.reenviadoEm)}</> : ' · aguardando o ajuste'}</div>)}
+            {lista.ajustes.map((a, k) => <div key={k}><b>Pedido de ajuste do {quem(cargoCi, a.por)}</b> ({hora(a.em)}): {a.motivo}{a.reenviadoEm ? <> · reenviada pelo {cargoC} em {hora(a.reenviadoEm)}</> : ' · aguardando o ajuste'}</div>)}
           </div>
         )}
         {lista.devolucoes.length > 0 && (
           <div style={{ marginTop: 8, fontSize: 13, color: '#6D28D9' }}>
-            {lista.devolucoes.map((d, k) => <div key={k}><b>Pedido de reavaliação de {d.por}</b> ({hora(d.em)}): {d.justificativa}</div>)}
+            {lista.devolucoes.map((d, k) => <div key={k}><b>Pedido de reavaliação do {quem(cargoCi, d.por)}</b> ({hora(d.em)}): {d.justificativa}</div>)}
           </div>
         )}
         {(() => {
@@ -251,24 +254,24 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         )}
         <div className="nao-imprime" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {naCiencia && (() => { const n = encaminhados.filter((i) => vetar[i.id]).length; const seguem = encaminhados.filter((i) => !vetar[i.id]); return <button disabled={ocupado || seguem.length === 0} onClick={() => aoCiencia(n > 0 ? seguem.map((i) => i.id) : undefined)} style={botao(c, true)}>{n > 0 ? `Mandar à Diretoria só os marcados (${seguem.length}) e vetar ${n}` : 'Passar à Diretoria (dar ciência)'}</button> })()}
-          {naCiencia && <button disabled={ocupado} onClick={() => setDevolvendo((v) => !v)} style={botao(c)}>Devolver à {lista.criadaPor} para ajuste</button>}
-          {euAjusto && <button disabled={ocupado} onClick={aoReenviar} style={botao(c, true)}>Reenviar ao {(lista.ajustes[lista.ajustes.length - 1] || {}).por || 'Paulo'}</button>}
-          {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com {lista.criadaPor} para ajuste. Ela reenvia quando terminar.</span>}
+          {naCiencia && <button disabled={ocupado} onClick={() => setDevolvendo((v) => !v)} style={botao(c)}>Devolver ao {cargoC} para ajuste</button>}
+          {euAjusto && <button disabled={ocupado} onClick={aoReenviar} style={botao(c, true)}>Reenviar ao {cargoCi}</button>}
+          {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com o {cargoC} para ajuste. O {cargoC} reenvia quando terminar.</span>}
           {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
           {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado || nMeus > 0} title={nMeus > 0 ? 'Salve os votos antes de concluir' : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>Concluir a minha decisão</button>}
           {decidindo && lista.jaConclui && <span style={{ fontSize: 13, color: c.suave }}>Você concluiu. Aguardando o outro aprovador.</span>}
-          {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoEncaminhar} style={botao(c, true)}>Autorizar {lista.criadaPor} a pagar o aprovado</button>}
+          {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoEncaminhar} style={botao(c, true)}>Autorizar o {cargoC} a pagar o aprovado</button>}
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolver} style={botao(c)}>Devolver à diretoria (pedido de reavaliação)</button>}
-          {validando && !perm.daCiencia && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação de {lista.cientePor}.</span>}
+          {validando && !perm.daCiencia && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação do {cargoCi}.</span>}
           {podeCancelar && <button disabled={ocupado} onClick={aoCancelar} style={{ ...botao(c), color: '#B91C1C', borderColor: '#FCA5A5' }}>Cancelar a lista</button>}
           {(encaminhada || validando) && <button onClick={() => window.print()} style={botao(c, true)}>Imprimir / salvar PDF</button>}
         </div>
       </div>
       {naCiencia && devolvendo && (
         <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
-          <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Devolver à {lista.criadaPor} para ajuste</div>
+          <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Devolver ao {cargoC} para ajuste</div>
           <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>Escreva o que não localizou ou o que ela deve ajustar. A lista volta para ela e a Diretoria não a vê enquanto isso. Os itens desmarcados em "Segue p/ aprovação" vão como "não localizado".</div>
-          <textarea value={consideracao} onChange={(e) => setConsideracao(e.target.value)} rows={4} placeholder="Considerações para a Roberta (mínimo 10 caracteres)" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
+          <textarea value={consideracao} onChange={(e) => setConsideracao(e.target.value)} rows={4} placeholder="Considerações para o Financeiro (mínimo 10 caracteres)" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button disabled={ocupado || consideracao.trim().length < 10} onClick={() => aoDevolverAjuste(consideracao.trim(), encaminhados.filter((i) => vetar[i.id]).map((i) => i.id))} style={botao(c, true)}>Devolver com as considerações</button>
             <button disabled={ocupado} onClick={() => setDevolvendo(false)} style={botao(c)}>Voltar</button>
@@ -287,7 +290,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
       {naCiencia && obsAberta && (
         <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
           <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Observação para {Object.values(selObs).filter(Boolean).length} pagamento(s)</div>
-          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>O texto aparece para {lista.criadaPor} e para a Diretoria. Deixe vazio e salve para apagar a observação.</div>
+          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>O texto aparece para o {cargoC} e para a Diretoria. Deixe vazio e salve para apagar a observação.</div>
           <textarea value={obsTexto} onChange={(e) => setObsTexto(e.target.value)} rows={3} maxLength={400} placeholder="Ex.: negociação em andamento, contrato ainda não localizado" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button disabled={ocupado} onClick={async () => { const ok = await aoObservacao(Object.keys(selObs).filter((k) => selObs[k]), obsTexto); if (ok) { setObsAberta(false); setSelObs({}); setObsTexto('') } }} style={botao(c, true)}>Salvar observação</button>
@@ -295,7 +298,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </div>
         </div>
       )}
-      {bloco(euAjusto ? 'Solicitados' : `Encaminhados por ${lista.criadaPor}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
+      {bloco(euAjusto ? 'Solicitados' : `Encaminhados pelo ${cargoC}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
       {bloco(euAjusto ? 'Adiados e não encaminhados' : 'Demais pagamentos do período e atrasados (não encaminhados)', euAjusto ? 'Estavam na leitura do OPP e ficaram de fora ou foram vetados. Pode incluí-los de volta.' : 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
       {euAjusto && bloco('Novos no OPP', 'Títulos lançados no OPP depois da lista (por exemplo uma negociação que fechou). Lance no OPP, clique em Atualizar e inclua na lista.', (
         <div>
