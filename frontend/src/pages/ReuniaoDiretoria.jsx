@@ -140,7 +140,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
   const rc = painel.receber
   const so = painel.saldosOpp
   const [filtroCliente, setFiltroCliente] = useState('')
-  const [filtroNF, setFiltroNF] = useState('ambos') // com NF = título com número de documento (faturado); sem NF = a faturar [PENDENTE DE VALIDAÇÃO com a Roberta]
+  const [filtroNF, setFiltroNF] = useState('ambos') // com NF = o texto do título traz o número da NF (faturado); sem NF = a faturar. Validado com dado real em 10/12/2026: n_documento_rec do OPP é "OS - parcela", não a NF
   const [setorEntregas, setSetorEntregas] = useState('')
   const termo = filtroCliente.trim().toLowerCase()
   const casaCliente = (nome) => !termo || String(nome || '').toLowerCase().includes(termo)
@@ -198,11 +198,11 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
 
           <Bloco c={c} titulo="3. Contas a receber" subtitulo="O período na frente, com a soma no fim; depois o atrasado agrupado por cliente (clique para abrir os títulos).">
             <input value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} placeholder="Filtrar por cliente" style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, width: 260, marginBottom: 10 }} />
-            <select value={filtroNF} onChange={(e) => setFiltroNF(e.target.value)} title="Com NF = título com número de documento no OPP (faturado). Sem NF = a faturar." style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, marginLeft: 8, marginBottom: 10 }}>
+            <select value={filtroNF} onChange={(e) => setFiltroNF(e.target.value)} title="Com NF = o texto do título traz o número da nota (ex.: NF_Nº 417). Sem NF = a faturar (ex.: MEDIÇÃO*, ou NF_Nº sem número)." style={{ padding: '7px 12px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.card, color: c.texto, fontSize: 13, marginLeft: 8, marginBottom: 10 }}>
               <option value="ambos">Com NF e sem NF</option><option value="com">Só com NF (faturado)</option><option value="sem">Só sem NF (a faturar)</option>
             </select>
             {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (() => {
-              const casaNF = (t) => filtroNF === 'ambos' || (filtroNF === 'com') === !!String(t.nrDocumento || '').trim()
+              const casaNF = (t) => filtroNF === 'ambos' || (filtroNF === 'com') === !!String(t.nrNF || '').trim()
               const grupos = rc.atrasadoPorCliente.map((g) => { const itens = g.itens.filter(casaNF); return { ...g, itens, qtd: itens.length, total: itens.reduce((t, x) => t + x.aberto, 0) } }).filter((g) => g.qtd > 0 && casaCliente(g.cliente)).sort((x, y) => y.total - x.total)
               const totalAtrasado = grupos.reduce((t, g) => t + g.total, 0)
               const noPeriodo = rc.noPeriodo.filter((t) => casaNF(t) && casaCliente(t.parte))

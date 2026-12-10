@@ -109,3 +109,18 @@ test('período que começa depois de hoje: o que vence entre hoje e o início ap
   const normal = R.montarPagar(t, { hoje: HOJE, de: HOJE, ate: '2026-12-07' });
   assert.deepEqual(normal.antesDoPeriodo, [], 'período que começa hoje não tem "antes"');
 });
+
+test('contas a receber: a NF vem do texto do título; n_documento_rec ("OS - parcela") não é NF (10/12/2026)', () => {
+  const { normalizarTitulo, nfDoTexto } = require('../src/utils/reuniaoDiretoria');
+  assert.equal(nfDoTexto('3ª MEDIÇÃO - NF_Nº 009'), '009');
+  assert.equal(nfDoTexto('1ª MEDIÇÃO - NF_ Nº 12'), '12');
+  assert.equal(nfDoTexto('PLANO DE TRABALHO - NF_Nº 13'), '13');
+  assert.equal(nfDoTexto('NF 417'), '417');
+  assert.equal(nfDoTexto('10ª MEDIÇÃO - NF_Nº'), '', 'NF_Nº sem número = a faturar');
+  assert.equal(nfDoTexto('12ª MEDIÇÃO*'), '', 'MEDIÇÃO* = a faturar');
+  assert.equal(nfDoTexto('INFRAESTRUTURA 12'), '', 'NF dentro de palavra não conta');
+  assert.equal(nfDoTexto(''), '');
+  const base = { id_conta_rec: '1', vencimento_rec: '2026-12-11', valor_rec: '100,00', nome_cliente: 'CLIENTE', n_documento_rec: '207 - 1' };
+  assert.equal(normalizarTitulo({ ...base, nome_conta: '10ª MEDIÇÃO - NF_Nº' }, 'receber').nrNF, '', 'o documento "207 - 1" não vira NF');
+  assert.equal(normalizarTitulo({ ...base, nome_conta: '3ª MEDIÇÃO - NF_Nº 009' }, 'receber').nrNF, '009');
+});

@@ -50,6 +50,12 @@ function ordemDeCompraDoTitulo(raw) {
 
 const { centrosDoLancamento } = require('./classificacaoPagamento');
 
+/** Número da NF escrito no texto do título a receber ("2ª MEDIÇÃO - NF_Nº 417", "NF_ Nº 12"); vazio se o texto não traz número. */
+function nfDoTexto(texto) {
+  const m = /(?:^|[^A-Za-z])NF[\s_.\-]*(?:N[º°o.]*)?[\s_.:\-]*(\d+)/i.exec(String(texto || ''));
+  return m ? m[1] : '';
+}
+
 function normalizarTitulo(raw, tipo) {
   const pagar = tipo === 'pagar';
   const valor = centavos(pagar ? raw.valor_pag : raw.valor_rec);
@@ -66,6 +72,8 @@ function normalizarTitulo(raw, tipo) {
     descricao: String(raw.nome_conta || '').trim(),
     observacao: String((pagar ? raw.observacoes_pag : raw.observacoes_rec) || '').trim(),
     nrDocumento: String((pagar ? raw.n_documento_pag : raw.n_documento_rec) || '').trim(),
+    // No contas a receber o n_documento_rec do OPP é "OS - parcela" (ex.: "79 - 3") e vem em todo título; a NF mesmo está no texto ("3ª MEDIÇÃO - NF_Nº 009"). Sem número no texto = a faturar (ex.: "MEDIÇÃO*").
+    nrNF: pagar ? '' : nfDoTexto(raw.nome_conta),
     categoria: String((pagar ? raw.categoria_pag : raw.categoria_rec) || '').trim(),
     centros: pagar ? centrosDoLancamento(raw) : [], // centro(s) de custo do lançamento (rateio = vários), para agrupar a lista de pagamentos
     // caixa/banco da baixa (nome do campo a confirmar com dado real do OPP: tenta os nomes prováveis; vazio se não vier)
@@ -201,4 +209,4 @@ function ultimaReuniaoDoMes(hojeISO) {
   return somaDias(hojeISO, 7).slice(0, 7) !== hojeISO.slice(0, 7);
 }
 
-module.exports = { dataISO, diasEntre, somaDias, centavos, periodoPadrao, normalizarTitulo, emAberto, montarPagar, montarFinanciamentos, montarReceber, proximoMes, ultimaReuniaoDoMes };
+module.exports = { nfDoTexto, dataISO, diasEntre, somaDias, centavos, periodoPadrao, normalizarTitulo, emAberto, montarPagar, montarFinanciamentos, montarReceber, proximoMes, ultimaReuniaoDoMes };
