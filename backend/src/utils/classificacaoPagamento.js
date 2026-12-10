@@ -13,6 +13,12 @@ function centrosDoLancamento(raw) {
   return t ? [t] : [];
 }
 
+/** Despesa da empresa, sem projeto: todos os centros de custo do lançamento são ADMINISTRATIVO. */
+function ehCentroAdministrativo(centros) {
+  const lista = (centros || []).filter(Boolean);
+  return lista.length > 0 && lista.every((c) => /^administrativ/.test(semAcento(c)));
+}
+
 function projetoDoCentro(centro, projetos) {
   const c = semAcento(centro);
   if (!c) return null;
@@ -32,6 +38,7 @@ function projetoDoCentro(centro, projetos) {
 /** { centroCusto, cliente, setor } a partir dos centros do lançamento e dos projetos do Par. */
 function classificar(centros, projetos) {
   const lista = centros || [];
+  if (ehCentroAdministrativo(lista)) return { centroCusto: lista.join(' + '), cliente: 'Empresa (administrativo)', setor: 'Administrativo' };
   const achados = lista.map((c) => projetoDoCentro(c, projetos));
   const unico = (campo) => {
     const valores = [...new Set(achados.map((p) => (p ? String(p[campo] || '').trim() : '')))];
@@ -41,4 +48,4 @@ function classificar(centros, projetos) {
   return { centroCusto: lista.join(' + '), cliente: unico('Cliente'), setor: unico('Setor') };
 }
 
-module.exports = { centrosDoLancamento, classificar, projetoDoCentro };
+module.exports = { ehCentroAdministrativo, centrosDoLancamento, classificar, projetoDoCentro };

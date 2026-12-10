@@ -30,3 +30,12 @@ test('classificar: "OBRA 1" não casa com "OBRA 10"; vence o cadastro mais longo
   assert.equal(classificar(['OBRA 10 - fase 2'], ps).cliente, 'B');
   assert.equal(classificar(['OBRA 11'], ps).cliente, '', 'sem correspondência segura');
 });
+
+test('centro de custo ADMINISTRATIVO: despesa da empresa, sem projeto', () => {
+  const { ehCentroAdministrativo } = require('../src/utils/classificacaoPagamento');
+  assert.equal(ehCentroAdministrativo(['ADMINISTRATIVO']), true);
+  assert.equal(ehCentroAdministrativo(['Administrativo - geral']), true);
+  assert.equal(ehCentroAdministrativo(['ADMINISTRATIVO', 'ESCOLA SAO JOSE']), false, 'rateio com projeto não é só administrativo');
+  assert.equal(ehCentroAdministrativo([]), false);
+  assert.deepEqual(classificar(['ADMINISTRATIVO'], projetos), { centroCusto: 'ADMINISTRATIVO', cliente: 'Empresa (administrativo)', setor: 'Administrativo' });
+});

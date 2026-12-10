@@ -8,6 +8,7 @@
 const { parseDinheiro } = require('./dinheiro');
 const { ativos } = require('./vinculoTerceirizacao');
 const { ehFaturaCartao, comprasDoCaixaCartao, conferirFaturaCartao } = require('./cartaoCredito');
+const { ehCentroAdministrativo } = require('./classificacaoPagamento');
 
 const cent = (v) => Math.round(parseDinheiro(v) * 100);
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -31,6 +32,15 @@ function conferirPagamento(titulo, ctx = {}) {
   // Fatura do cartão tem ordem de compra, mas não é terceirização: confere pelas compras do caixa Cartão (09/12/2026)
   if (ehFaturaCartao(titulo)) return conferirFaturaCartao(titulo, ctx.comprasCartao || comprasDoCaixaCartao(ctx.titulosPagar));
   const oc = String(titulo.oc || '').trim();
+  // Despesa da empresa (centro de custo ADMINISTRATIVO): não é de projeto, então não há contrato ativo no Par para conferir (Beto, 10/12/2026).
+  // Com ordem de compra, vale conferir o centro de custo: pode ser despesa de um projeto lançada no administrativo por engano (ex.: assinatura pedida por um projeto).
+  if (ehCentroAdministrativo(titulo.centros)) {
+    return {
+      situacao: 'ADMINISTRATIVO', revisarCentro: !!oc,
+      resumo: oc ? `Centro de custo ADMINISTRATIVO com a ordem de compra ${oc}: confirmar se é despesa da empresa ou se deveria estar no centro de custo do projeto que a solicitou.` : 'Despesa da empresa (centro de custo ADMINISTRATIVO): não há contrato de projeto a conferir.',
+      checks: [],
+    };
+  }
   if (!oc) {
     return { situacao: 'SEM_OC', resumo: 'Sem ordem de compra no título do OPP: não é terceirização ligada a contrato. Conferir à mão.', checks: [] };
   }

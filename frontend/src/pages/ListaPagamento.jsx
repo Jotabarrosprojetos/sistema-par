@@ -16,8 +16,8 @@ import SomasSelecao from '../components/SomasSelecao'
 const COR_SITUACAO = { Aprovado: '#15803D', Adiado: '#B45309', Pendente: '#64748B' }
 const ROTULO_OPP = { BAIXADO: ['Baixado no OPP', '#15803D'], EM_ABERTO: ['AINDA EM ABERTO no OPP: confira a baixa', '#B91C1C'], NAO_LOCALIZADO: ['Não localizado na leitura do OPP', '#B45309'] }
 
-const ROTULO_CONF = { CONFERE: 'Confere', ATENCAO: 'Conferir', DIVERGE: 'Não bate', SEM_OC: 'Sem ordem de compra' }
-const COR_CONF = { CONFERE: '#15803D', ATENCAO: '#B45309', DIVERGE: '#B91C1C', SEM_OC: '#64748B' }
+const ROTULO_CONF = { CONFERE: 'Confere', ATENCAO: 'Conferir', DIVERGE: 'Não bate', SEM_OC: 'Sem ordem de compra', ADMINISTRATIVO: 'Administrativo' }
+const COR_CONF = { CONFERE: '#15803D', ATENCAO: '#B45309', DIVERGE: '#B91C1C', SEM_OC: '#64748B', ADMINISTRATIVO: '#64748B' }
 
 /** Compras que formam uma fatura de cartão (lista à parte: a aprovação é uma linha só). Só leitura; busca no servidor ao abrir. */
 function ComprasDaFatura({ idLista, idItem, c }) {

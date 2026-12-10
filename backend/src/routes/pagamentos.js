@@ -325,7 +325,7 @@ router.get('/listas/:id/conferencia', async (req, res, next) => {
     }
     const todos = Object.values(itens);
     res.set('Cache-Control', 'no-store');
-    res.json({ lidoEm: titulos.lidoEm, itens, totais: { confere: todos.filter((x) => x.situacao === 'CONFERE').length, atencao: todos.filter((x) => x.situacao === 'ATENCAO').length, diverge: todos.filter((x) => x.situacao === 'DIVERGE').length, semOC: todos.filter((x) => x.situacao === 'SEM_OC').length } });
+    res.json({ lidoEm: titulos.lidoEm, itens, totais: { confere: todos.filter((x) => x.situacao === 'CONFERE').length, atencao: todos.filter((x) => x.situacao === 'ATENCAO').length, diverge: todos.filter((x) => x.situacao === 'DIVERGE').length, administrativo: todos.filter((x) => x.situacao === 'ADMINISTRATIVO').length, revisarCentro: todos.filter((x) => x.revisarCentro).length, semOC: todos.filter((x) => x.situacao === 'SEM_OC').length } });
   } catch (err) { next(err); }
 });
 
