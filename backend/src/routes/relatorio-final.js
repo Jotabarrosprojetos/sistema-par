@@ -6,6 +6,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { negarSeOutroSetor } = require('../utils/setorDoPO');
 
+const LIMITE_MOTOR_MS = Number(process.env.RELATORIO_FINAL_LIMITE_MOTOR_MS) || 5000;
 const router = express.Router();
 router.use(authMiddleware);
 router.use(authorize(PERFIS.LEITURA_FINANCEIRA)); // PO ainda precisa: baseline e exportação do plano dentro do planejamento; filtro por setor na fatia 3
@@ -38,7 +39,10 @@ router.get('/:idProjeto', async (req, res, next) => {
     // Só estes dois campos: totais e status continuam das linhas gravadas. Se o OPP falhar, o relatório sai com o que o banco tem.
     const doMotor = new Map();
     try {
-      const linhas = await calcularMedicoesComOPP(db, { projeto: idProjeto });
+      // Limite de 5 s: o OPP não tem timeout próprio e o relatório não pode ficar preso nele (revisão de 10/12/2026).
+      let relogio;
+      const limite = new Promise((_, no) => { relogio = setTimeout(() => no(new Error('tempo esgotado (5 s)')), LIMITE_MOTOR_MS); });
+      const linhas = await Promise.race([calcularMedicoesComOPP(db, { projeto: idProjeto }), limite]).finally(() => clearTimeout(relogio));
       for (const l of linhas || []) if (l && l.ID_Projeto === idProjeto && l.ID_Medicao) doMotor.set(String(l.ID_Medicao), l);
     } catch (e) { console.warn('[relatorio-final] motor de medições indisponível, NF só do banco:', e.message); }
 

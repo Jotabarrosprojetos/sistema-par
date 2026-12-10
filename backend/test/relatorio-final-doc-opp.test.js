@@ -24,6 +24,8 @@ const bancoFalso = new Proxy({
   async findOne(t, pred) { return (tabelas[t] || []).find(pred) || null; },
 }, { get: (alvo, nome) => alvo[nome] || (async () => []) });
 let motorFalha = false;
+let motorLento = false;
+process.env.RELATORIO_FINAL_LIMITE_MOTOR_MS = '150';
 function injetar(rel, exportado) {
   const f = require.resolve(path.join(__dirname, '..', rel));
   require.cache[f] = { id: f, filename: f, loaded: true, exports: exportado, children: [], paths: [] };
@@ -32,6 +34,7 @@ injetar('src/services/googleSheetsService.js', bancoFalso);
 injetar('src/services/medicoesService.js', {
   calcularMedicoesComOPP: async () => {
     if (motorFalha) throw new Error('OPP fora do ar');
+    if (motorLento) await new Promise((ok) => setTimeout(ok, 3000));
     return [
       { ID_Medicao: 'm1', ID_Projeto: 'p1', Nr_NF: '78 - 1', Nr_OS_OPP: '78' },
       { ID_Medicao: 'm2', ID_Projeto: 'p1', Nr_NF: '503', Nr_OS_OPP: '78' },
@@ -73,4 +76,14 @@ test('motor fora do ar: o relatório sai, com NF só do banco', async () => {
   assert.equal(status, 200);
   assert.equal(corpo.medicoes.lista.length, 3);
   assert.equal(corpo.medicoes.lista[1].nrNF, '');
+});
+
+test('motor lento: o relatório não espera além do limite', async () => {
+  motorLento = true;
+  const ini = Date.now();
+  const { status, corpo } = await ler();
+  motorLento = false;
+  assert.equal(status, 200);
+  assert.ok(Date.now() - ini < 2000, 'esperou o motor lento');
+  assert.equal(corpo.medicoes.lista.length, 3);
 });
