@@ -109,11 +109,24 @@ function saldoDeTerceirizacao(itens, vinculos, contratos, ordens = {}) {
   const vivos = (contratos || []).filter((c) => String(c.Status || '').trim() !== 'Cancelado');
   const porId = new Map(vivos.map((c) => [String(c.ID), c]));
   // Valor do contrato = valor da ordem de compra do OPP (Beto, 10/12/2026); sem OC lida, vale o Valor_Contratado gravado no Par (mesma regra da tela de Terceirizados).
-  const valor = (c) => { const oc = ordens && ordens[String((c && c.OC) || '').trim()]; return (oc && oc.total) || parseDinheiro(c && c.Valor_Contratado); };
+  const valorBruto = (c) => { const oc = ordens && ordens[String((c && c.OC) || '').trim()]; return (oc && oc.total) || parseDinheiro(c && c.Valor_Contratado); };
+  // Duas linhas de contrato na mesma ordem de compra: o dinheiro da OC é um só, então conta uma vez (a segunda entra com 0 e é avisada).
+  const ocJaContada = new Set(); let ocRepetidas = 0;
+  const memo = new Map(); // o valor de cada contrato é decidido uma vez só (a ordem de leitura define quem leva a OC)
+  const valor = (c) => {
+    const id = String(c && c.ID);
+    if (memo.has(id)) return memo.get(id);
+    const oc = String((c && c.OC) || '').trim();
+    let v;
+    if (oc && ordens && ordens[oc] && ocJaContada.has(oc)) { ocRepetidas += 1; v = 0; } else { if (oc && ordens && ordens[oc]) ocJaContada.add(oc); v = valorBruto(c); }
+    memo.set(id, v);
+    return v;
+  };
+  const chavesDoPlano = new Set((itens || []).map((i) => i.chave));
   const noItem = new Map(); const ligados = new Set();
   for (const v of ativos(vinculos)) {
     const c = porId.get(String(v.ID_Terceirizado));
-    if (!c) continue;
+    if (!c || !chavesDoPlano.has(String(v.Item_Chave))) continue; // vínculo para item que não existe mais no plano aprovado: o contrato volta a ser "sem item"
     ligados.add(String(c.ID));
     if (!noItem.has(String(v.Item_Chave))) noItem.set(String(v.Item_Chave), []);
     noItem.get(String(v.Item_Chave)).push(c);
@@ -133,7 +146,7 @@ function saldoDeTerceirizacao(itens, vinculos, contratos, ordens = {}) {
     itens: porItem,
     geral: {
       planejado, contratadoNosItens, contratadoSemItem, saldo: arred(planejado - contratadoNosItens - contratadoSemItem),
-      contratosSemItem: semItem.length, contratosSemValor: porItem.reduce((s, i) => s + i.contratosSemValor, 0) + semItem.filter((c) => !valor(c)).length,
+      contratosSemItem: semItem.length, ocRepetidas, contratosSemValor: porItem.reduce((s, i) => s + i.contratosSemValor, 0) + semItem.filter((c) => !valor(c)).length,
     },
   };
 }

@@ -174,7 +174,7 @@ test('saldo de terceirizados: vínculo desfeito não conta e projeto sem itens f
   assert.equal(r.geral.contratadoSemItem, 400, 'o contrato desfeito do item volta a ser contrato sem item');
   assert.equal(r.geral.saldo, 600);
   const vazio = V.saldoDeTerceirizacao([], [], []);
-  assert.deepEqual(vazio.geral, { planejado: 0, contratadoNosItens: 0, contratadoSemItem: 0, saldo: 0, contratosSemItem: 0, contratosSemValor: 0 });
+  assert.deepEqual(vazio.geral, { planejado: 0, contratadoNosItens: 0, contratadoSemItem: 0, saldo: 0, contratosSemItem: 0, contratosSemValor: 0, ocRepetidas: 0 });
 });
 
 test('saldo de terceirizados: o valor do contrato é o da ordem de compra do OPP; sem OC lida, vale o do Par', () => {
@@ -185,4 +185,15 @@ test('saldo de terceirizados: o valor do contrato é o da ordem de compra do OPP
   assert.equal(r.itens[0].contratado, 9500, 'a OC manda');
   assert.equal(r.itens[1].contratado, 2500, 'OC 999 não está na leitura do OPP: usa o valor do Par');
   assert.equal(r.geral.saldo, 1000);
+});
+
+test('saldo de terceirizados: OC repetida conta uma vez e vínculo para item que sumiu do plano volta a "sem item"', () => {
+  const itens = V.itensDoPlanoComChave({ ID: 'pl1', ID_Projeto: 'P1' }, [{ servico: 'A', custo: '1.000,00' }]);
+  const contratos = [{ ID: 'c1', OC: '77', Valor_Contratado: '', Status: 'Em Andamento' }, { ID: 'c2', OC: '77', Valor_Contratado: '', Status: 'Em Andamento' }, { ID: 'c3', Valor_Contratado: '400,00', Status: 'Em Andamento' }];
+  const vinc = [{ ID_Terceirizado: 'c1', Item_Chave: itens[0].chave, Situacao: 'ativo' }, { ID_Terceirizado: 'c3', Item_Chave: 'pl1#9', Situacao: 'ativo' }];
+  const r = V.saldoDeTerceirizacao(itens, vinc, contratos, { 77: { total: 600 } });
+  assert.equal(r.itens[0].contratado, 600);
+  assert.equal(r.geral.contratadoSemItem, 400, 'o contrato do item que sumiu aparece como sem item');
+  assert.equal(r.geral.ocRepetidas, 1);
+  assert.equal(r.geral.saldo, 0, '1000 - 600 - 400');
 });
