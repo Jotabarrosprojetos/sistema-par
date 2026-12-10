@@ -125,7 +125,7 @@ test('devolver para ajuste: o Paulo devolve à Roberta antes da Diretoria; ela r
   assert.equal((await chamar('roberta', 'POST', `/api/pagamentos/listas/${idL}/cancelar`, { motivo: 'fim do teste de ajuste' })).status, 200);
 });
 
-test('criar lista: a Roberta encaminha 8 de 10; o Beto só vê depois da ciência do Paulo; os 2 que ficaram fora aparecem à parte', async () => {
+test('criar lista: a Roberta encaminha 8 de 10; o Beto vê só para ler na fase de ciência; os 2 que ficaram fora aparecem à parte', async () => {
   assert.equal((await chamar('gabriela', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['T1'] })).status, 403);
   assert.equal((await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: ['NAO-EXISTE'] })).status, 409);
   const criada = await chamar('roberta', 'POST', '/api/pagamentos/listas', { ...periodo, ids: idsTitulos(8), observacao: 'pagar o que dá' });

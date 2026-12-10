@@ -87,6 +87,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   const [selNovos, setSelNovos] = useState({})
   const [consideracao, setConsideracao] = useState('')
   const naCiencia = lista.status === 'Aguardando ciência' && perm.daCiencia
+  const soLeitura = lista.status === 'Aguardando ciência' && !perm.daCiencia && perm.aprova
   const decidindo = lista.status === 'Aguardando decisão'
   const validando = lista.status === 'Aguardando validação'
   const encaminhada = lista.status === 'Encaminhada ao Financeiro'
@@ -141,7 +142,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <td style={{ padding: '6px 8px', fontWeight: 700, color: COR_SITUACAO[i.situacao] }}>
           {i.situacao}{i.excepcional ? ' (excepcional)' : ''}
           {i.divergencia && <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#FEF3C7', color: '#92400E' }}>DIVERGÊNCIA</span>}
-          {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>{v.por}: {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
+          {i.votos.map((v) => <div key={v.por} style={{ fontSize: 11, fontWeight: 400, color: c.suave }}>Diretor ({v.por}): {v.decisao}{v.excepcional ? ' (exc.)' : ''}{v.motivo ? ` — ${v.motivo}` : ''}</div>)}
           {encaminhada && i.situacao === 'Aprovado' && i.opp && <div style={{ fontSize: 11, fontWeight: 700, color: ROTULO_OPP[i.opp][1] }}>{ROTULO_OPP[i.opp][0]}</div>}
         </td>
         {naCiencia && (
@@ -205,7 +206,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         <div style={{ fontSize: 13, color: c.suave, marginTop: 6 }}>
           Criada por <b>{quem(cargoC, lista.criadaPor)}</b> em {hora(lista.criadaEm)}.
           {lista.cientePor ? <> Ciência do <b>{quem(cargoCi, lista.cientePor)}</b> em {hora(lista.cienteEm)}.</> : ' Aguarda a ciência da Diretoria.'}
-          {lista.concluidos.length > 0 && <> Decisão concluída por {lista.concluidos.map((x) => x.por).join(' e ')}.</>}
+          {lista.concluidos.length > 0 && <> Decisão concluída por {lista.concluidos.map((x) => `Diretor (${x.por})`).join(' e ')}.</>}
           {lista.encaminhadaEm ? <> Validada e encaminhada ao Financeiro por <b>{lista.encaminhadaPor}</b> em {hora(lista.encaminhadaEm)}.</> : null}
           {lista.canceladaEm ? <> Cancelada por <b>{lista.canceladaPor}</b> em {hora(lista.canceladaEm)}: {lista.canceladaMotivo}.</> : null}
           {lista.oppLidoEm ? <> Dados do OPP lidos em {hora(lista.oppLidoEm)}.</> : null}
@@ -256,6 +257,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {naCiencia && (() => { const n = encaminhados.filter((i) => vetar[i.id]).length; const seguem = encaminhados.filter((i) => !vetar[i.id]); return <button disabled={ocupado || seguem.length === 0} onClick={() => aoCiencia(n > 0 ? seguem.map((i) => i.id) : undefined)} style={botao(c, true)}>{n > 0 ? `Mandar à Diretoria só os marcados (${seguem.length}) e vetar ${n}` : 'Passar à Diretoria (dar ciência)'}</button> })()}
           {naCiencia && <button disabled={ocupado} onClick={() => setDevolvendo((v) => !v)} style={botao(c)}>Devolver ao {cargoC} para ajuste</button>}
           {euAjusto && <button disabled={ocupado} onClick={aoReenviar} style={botao(c, true)}>Reenviar ao {cargoCi}</button>}
+          {soLeitura && <span style={{ fontSize: 13, color: c.suave }}>Somente leitura: a lista aguarda a ciência do Diretor Administrativo. A decisão da Diretoria começa depois.</span>}
           {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com o {cargoC} para ajuste. O {cargoC} reenvia quando terminar.</span>}
           {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
           {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado || nMeus > 0} title={nMeus > 0 ? 'Salve os votos antes de concluir' : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>Concluir a minha decisão</button>}

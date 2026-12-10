@@ -33,7 +33,7 @@ function ehAprovador(usuarioDoBanco, userDoToken) {
 /** Cargo/setor para exibir nas telas e mensagens no lugar do nome da pessoa (Beto, 10/12/2026). */
 function cargoDoUsuario(u) {
   if (!u) return '';
-  if (u.Perfil === 'Diretoria') return podeEncaminhar(u, { perfilCadastro: 'Diretoria' }) ? 'Diretor Administrativo' : 'Diretoria';
+  if (u.Perfil === 'Diretoria') return podeEncaminhar(u, { perfilCadastro: 'Diretoria' }) ? 'Diretor Administrativo' : 'Diretor';
   return u.Perfil || '';
 }
 

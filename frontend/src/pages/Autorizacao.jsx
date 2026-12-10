@@ -34,10 +34,10 @@ export function AutorizacaoView({ a, c, ocupado, aoCiencia, aoDecidir, aoEncamin
           {linha('Motivo da autorização excepcional', a.motivoPedido)}
           {a.aviso && <div style={{ padding: 10, borderRadius: 8, border: `1px solid ${c.ruim}`, color: c.ruim, fontSize: 13, marginBottom: 8 }}>{a.aviso}</div>}
           {linha('Solicitada por', `${a.solicitadaPor} em ${dh(a.solicitadaEm)}`)}
-          {linha('Ciência', a.cientePor ? `${a.cientePor} em ${dh(a.cienteEm)}` : '')}
-          {linha('Decisão', a.decisao ? `${a.decisao} por ${a.decididaPor} em ${dh(a.decididaEm)}${a.decisaoMotivo ? ' — ' + a.decisaoMotivo : ''}` : '')}
-          {(a.devolucoes || []).map((d, i) => <div key={i}>{linha('Pedido de reavaliação', `${d.por} em ${dh(d.em)}: ${d.justificativa} (decisão anterior: ${d.decisaoAnterior} por ${d.decididaPor}${d.motivoAnterior ? ' — ' + d.motivoAnterior : ''})`)}</div>)}
-          {linha('Encaminhada ao Financeiro', a.encaminhadaPor ? `${a.encaminhadaPor} em ${dh(a.encaminhadaEm)}` : '')}
+          {linha('Ciência', a.cientePor ? `Diretor Administrativo (${a.cientePor}) em ${dh(a.cienteEm)}` : '')}
+          {linha('Decisão', a.decisao ? `${a.decisao} por Diretor (${a.decididaPor}) em ${dh(a.decididaEm)}${a.decisaoMotivo ? ' — ' + a.decisaoMotivo : ''}` : '')}
+          {(a.devolucoes || []).map((d, i) => <div key={i}>{linha('Pedido de reavaliação', `Diretor Administrativo (${d.por}) em ${dh(d.em)}: ${d.justificativa} (decisão anterior: ${d.decisaoAnterior} por Diretor (${d.decididaPor})${d.motivoAnterior ? ' — ' + d.motivoAnterior : ''})`)}</div>)}
+          {linha('Encaminhada ao Financeiro', a.encaminhadaPor ? `Diretor Administrativo (${a.encaminhadaPor}) em ${dh(a.encaminhadaEm)}` : '')}
           {linha('Encerrada', a.encerradaPor ? `${a.encerradaPor} em ${dh(a.encerradaEm)}` : '')}
           {linha('Cancelada', a.canceladaPor ? `${a.canceladaPor} em ${dh(a.canceladaEm)} — ${a.canceladaMotivo}` : '')}
           {a.status === 'Encaminhada ao Financeiro' && a.opp && <div style={{ fontSize: 13, color: a.opp === 'EM_ABERTO' ? c.ruim : c.suave, marginBottom: 8 }}>{a.opp === 'EM_ABERTO' ? 'Ainda em aberto no OPP: dê a baixa depois de pagar.' : 'Não localizado na leitura do OPP (já baixado ou fora da janela de datas): confira.'}</div>}
