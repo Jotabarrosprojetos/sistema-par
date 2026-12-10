@@ -151,6 +151,34 @@ export default function VincularTerceirizacao() {
 
                 {p.travaPlanoAntigo && <div style={{ fontSize: 12, color: "#DC2626", marginBottom: 8 }}>Há vínculo de plano antigo cujo item mudou de nome ou de posição (em vermelho abaixo). Enquanto ele não for desfeito, este projeto não aceita vínculo novo.</div>}
 
+                {p.saldo && p.saldo.itens.length > 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <h3 style={{ fontSize: 13, margin: "0 0 6px" }}>Saldo de terceirizados (planejado x contratado)</h3>
+                    <div style={{ fontSize: 11, color: sub, marginBottom: 6 }}>Contratado = valor da ordem de compra do contrato ligado ao item (sem OC lida no OPP, vale o valor gravado no Par). Saldo negativo = contratou acima do planejado.</div>
+                    <div style={{ overflowX: "auto" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                        <thead><tr style={{ textAlign: "left", color: sub }}><th style={{ padding: "4px 6px" }}>Item do plano</th><th style={{ padding: "4px 6px", textAlign: "right" }}>Planejado</th><th style={{ padding: "4px 6px", textAlign: "right" }}>Contratado</th><th style={{ padding: "4px 6px", textAlign: "right" }}>Saldo</th></tr></thead>
+                        <tbody>
+                          {p.saldo.itens.map((i) => (
+                            <tr key={i.chave} style={{ borderTop: `1px solid ${brd}` }}>
+                              <td style={{ padding: "4px 6px" }}>{i.nome || "(sem nome)"}{i.contratos === 0 ? <span style={{ color: sub }}> · ainda sem contrato</span> : null}{i.contratosSemValor > 0 ? <span style={{ color: "#D97706" }}> · {i.contratosSemValor} contrato(s) sem valor</span> : null}</td>
+                              <td style={{ padding: "4px 6px", textAlign: "right", whiteSpace: "nowrap" }}>{formatarMoeda(i.planejado)}</td>
+                              <td style={{ padding: "4px 6px", textAlign: "right", whiteSpace: "nowrap" }}>{formatarMoeda(i.contratado)}</td>
+                              <td style={{ padding: "4px 6px", textAlign: "right", whiteSpace: "nowrap", fontWeight: 700, color: i.saldo < 0 ? "#DC2626" : undefined }}>{formatarMoeda(i.saldo)}</td>
+                            </tr>
+                          ))}
+                          <tr style={{ borderTop: `2px solid ${brd}`, fontWeight: 800 }}>
+                            <td style={{ padding: "6px" }}>Saldo geral{p.saldo.geral.contratosSemItem > 0 ? <span style={{ fontWeight: 400, color: sub }}> (inclui {p.saldo.geral.contratosSemItem} contrato(s) ainda sem item: {formatarMoeda(p.saldo.geral.contratadoSemItem)})</span> : null}</td>
+                            <td style={{ padding: "6px", textAlign: "right", whiteSpace: "nowrap" }}>{formatarMoeda(p.saldo.geral.planejado)}</td>
+                            <td style={{ padding: "6px", textAlign: "right", whiteSpace: "nowrap" }}>{formatarMoeda(p.saldo.geral.contratadoNosItens + p.saldo.geral.contratadoSemItem)}</td>
+                            <td style={{ padding: "6px", textAlign: "right", whiteSpace: "nowrap", color: p.saldo.geral.saldo < 0 ? "#DC2626" : undefined }}>{formatarMoeda(p.saldo.geral.saldo)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
                 {p.semItem.length > 0 && (
                   <>
                     <h3 style={{ fontSize: 13, margin: "0 0 6px" }}>Contratados sem item do plano</h3>

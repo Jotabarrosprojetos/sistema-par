@@ -7,6 +7,8 @@
  * Funções puras: quem lê e grava no banco é a rota.
  */
 
+const { parseDinheiro } = require('./dinheiro');
+
 const SITUACAO_ATIVO = 'ativo';
 const SITUACAO_DESFEITO = 'desfeito';
 
@@ -91,7 +93,49 @@ function itensDoPlanoComChave(plano, itens) {
     indice: i,
     idTarefaFisica: item && item.idTarefa ? String(item.idTarefa) : '',
     nome: (item && (item.servico || item.descricao || item.nome)) || '',
+    custoPlanejado: parseDinheiro(item && item.custo), // o que o plano reservou para este item (reais)
   }));
+}
+
+/**
+ * Saldo de terceirizados de UM projeto (Beto, 10/12/2026: "contratado" = valor do contrato ligado ao item).
+ * Por item: planejado - contratado (soma do valor (da ordem de compra, ver abaixo) dos contratos NÃO cancelados com vínculo ativo no item; saldo negativo = estourou).
+ * Geral: planejado do plano - tudo o que já está contratado no projeto (contratos ligados a item + contratos ainda sem item), porque
+ * o dinheiro já está comprometido mesmo antes do vínculo. Contrato sem valor é contado à parte, para não parecer saldo livre.
+ * `itens` = itensDoPlanoComChave (com custoPlanejado); `vinculos` = vínculos do projeto já com a chave atual; `contratos` = contratos do projeto.
+ * `ordens` = mapa OC -> { total } da aba OrdensCompra_OPP. Só calcula; não grava nada. Valores em reais (número).
+ */
+function saldoDeTerceirizacao(itens, vinculos, contratos, ordens = {}) {
+  const vivos = (contratos || []).filter((c) => String(c.Status || '').trim() !== 'Cancelado');
+  const porId = new Map(vivos.map((c) => [String(c.ID), c]));
+  // Valor do contrato = valor da ordem de compra do OPP (Beto, 10/12/2026); sem OC lida, vale o Valor_Contratado gravado no Par (mesma regra da tela de Terceirizados).
+  const valor = (c) => { const oc = ordens && ordens[String((c && c.OC) || '').trim()]; return (oc && oc.total) || parseDinheiro(c && c.Valor_Contratado); };
+  const noItem = new Map(); const ligados = new Set();
+  for (const v of ativos(vinculos)) {
+    const c = porId.get(String(v.ID_Terceirizado));
+    if (!c) continue;
+    ligados.add(String(c.ID));
+    if (!noItem.has(String(v.Item_Chave))) noItem.set(String(v.Item_Chave), []);
+    noItem.get(String(v.Item_Chave)).push(c);
+  }
+  const arred = (n) => Math.round(n * 100) / 100;
+  const porItem = (itens || []).map((i) => {
+    const cs = noItem.get(i.chave) || [];
+    const contratado = arred(cs.reduce((s, c) => s + valor(c), 0));
+    const planejado = arred(i.custoPlanejado || 0);
+    return { chave: i.chave, nome: i.nome, planejado, contratado, saldo: arred(planejado - contratado), contratos: cs.length, contratosSemValor: cs.filter((c) => !valor(c)).length };
+  });
+  const semItem = vivos.filter((c) => !ligados.has(String(c.ID)));
+  const planejado = arred(porItem.reduce((s, i) => s + i.planejado, 0));
+  const contratadoNosItens = arred(porItem.reduce((s, i) => s + i.contratado, 0));
+  const contratadoSemItem = arred(semItem.reduce((s, c) => s + valor(c), 0));
+  return {
+    itens: porItem,
+    geral: {
+      planejado, contratadoNosItens, contratadoSemItem, saldo: arred(planejado - contratadoNosItens - contratadoSemItem),
+      contratosSemItem: semItem.length, contratosSemValor: porItem.reduce((s, i) => s + i.contratosSemValor, 0) + semItem.filter((c) => !valor(c)).length,
+    },
+  };
 }
 
 /**
@@ -229,5 +273,5 @@ function planejarAutomaticos({ contratos, itens, vinculos, temPlanoAprovado = tr
 module.exports = {
   LINHA_DE_CORTE_PADRAO, linhaDeCorte, criadaEm, ehSolicitacaoNova, planejarAutomaticos,
   SITUACAO_ATIVO, SITUACAO_DESFEITO, chaveDoItem, idsLigados, ligadasDoContrato, ativos,
-  itensDoPlanoComChave, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual, pendenciasDoPlanoAntigo,
+  itensDoPlanoComChave, saldoDeTerceirizacao, sugerirParaProjeto, avaliarConfirmacao, situacaoDoVinculo, chaveAtualDoVinculo, comChaveAtual, pendenciasDoPlanoAntigo,
 };

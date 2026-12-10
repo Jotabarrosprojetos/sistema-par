@@ -136,3 +136,53 @@ test('pendenciasDoPlanoAntigo: só vínculo ativo por posição cujo item mudou 
   const sumiu = { ID: 'e', Item_Chave: 'pl1#7', Item_Nome: 'Batimetria', Situacao: 'ativo' };
   assert.deepStrictEqual(V.pendenciasDoPlanoAntigo([...base, mudou, sumiu], itens).map((v) => v.ID), ['d', 'e']);
 });
+
+test('saldo de terceirizados: planejado menos o valor dos contratos ligados ao item, e no geral inclui o contrato ainda sem item', () => {
+  const plano = { ID: 'pl1', ID_Projeto: 'P1' };
+  const itens = V.itensDoPlanoComChave(plano, [{ servico: 'Topografia', custo: '10.000,00' }, { servico: 'Sondagem', custo: '5.000,50' }, { servico: 'Projeto elétrico', custo: '2.000,00' }]);
+  assert.equal(itens[0].custoPlanejado, 10000);
+  assert.equal(itens[1].custoPlanejado, 5000.5);
+  const contratos = [
+    { ID: 'c1', Valor_Contratado: '9.000,00', Status: 'Em Andamento' },
+    { ID: 'c2', Valor_Contratado: '6.000,00', Status: 'Em Andamento' }, // estoura o item 2
+    { ID: 'c3', Valor_Contratado: '1.500,00', Status: 'Em Andamento' }, // sem item
+    { ID: 'c4', Valor_Contratado: '999,00', Status: 'Cancelado' }, // cancelado não conta
+    { ID: 'c5', Valor_Contratado: '', Status: 'Em Andamento' }, // sem valor
+  ];
+  const vinculos = [
+    { ID_Terceirizado: 'c1', Item_Chave: itens[0].chave, Situacao: 'ativo' },
+    { ID_Terceirizado: 'c2', Item_Chave: itens[1].chave, Situacao: 'ativo' },
+    { ID_Terceirizado: 'c4', Item_Chave: itens[2].chave, Situacao: 'ativo' },
+    { ID_Terceirizado: 'c5', Item_Chave: itens[2].chave, Situacao: 'ativo' },
+  ];
+  const r = V.saldoDeTerceirizacao(itens, vinculos, contratos);
+  assert.deepEqual(r.itens.map((i) => [i.planejado, i.contratado, i.saldo]), [[10000, 9000, 1000], [5000.5, 6000, -999.5], [2000, 0, 2000]]);
+  assert.equal(r.itens[2].contratos, 1, 'o cancelado não conta como contrato do item');
+  assert.equal(r.itens[2].contratosSemValor, 1);
+  assert.equal(r.geral.planejado, 17000.5);
+  assert.equal(r.geral.contratadoNosItens, 15000);
+  assert.equal(r.geral.contratadoSemItem, 1500);
+  assert.equal(r.geral.saldo, 500.5);
+  assert.equal(r.geral.contratosSemItem, 1);
+  assert.equal(r.geral.contratosSemValor, 1);
+});
+
+test('saldo de terceirizados: vínculo desfeito não conta e projeto sem itens fica zerado', () => {
+  const itens = V.itensDoPlanoComChave({ ID: 'pl1', ID_Projeto: 'P1' }, [{ servico: 'A', custo: '1.000,00' }]);
+  const r = V.saldoDeTerceirizacao(itens, [{ ID_Terceirizado: 'c1', Item_Chave: itens[0].chave, Situacao: 'desfeito' }], [{ ID: 'c1', Valor_Contratado: '400,00', Status: 'Em Andamento' }]);
+  assert.equal(r.itens[0].contratado, 0);
+  assert.equal(r.geral.contratadoSemItem, 400, 'o contrato desfeito do item volta a ser contrato sem item');
+  assert.equal(r.geral.saldo, 600);
+  const vazio = V.saldoDeTerceirizacao([], [], []);
+  assert.deepEqual(vazio.geral, { planejado: 0, contratadoNosItens: 0, contratadoSemItem: 0, saldo: 0, contratosSemItem: 0, contratosSemValor: 0 });
+});
+
+test('saldo de terceirizados: o valor do contrato é o da ordem de compra do OPP; sem OC lida, vale o do Par', () => {
+  const itens = V.itensDoPlanoComChave({ ID: 'pl1', ID_Projeto: 'P1' }, [{ servico: 'A', custo: '10.000,00' }, { servico: 'B', custo: '3.000,00' }]);
+  const contratos = [{ ID: 'c1', OC: '1278', Valor_Contratado: '8.000,00', Status: 'Em Andamento' }, { ID: 'c2', OC: '999', Valor_Contratado: '2.500,00', Status: 'Em Andamento' }];
+  const vinc = [{ ID_Terceirizado: 'c1', Item_Chave: itens[0].chave, Situacao: 'ativo' }, { ID_Terceirizado: 'c2', Item_Chave: itens[1].chave, Situacao: 'ativo' }];
+  const r = V.saldoDeTerceirizacao(itens, vinc, contratos, { 1278: { total: 9500 } });
+  assert.equal(r.itens[0].contratado, 9500, 'a OC manda');
+  assert.equal(r.itens[1].contratado, 2500, 'OC 999 não está na leitura do OPP: usa o valor do Par');
+  assert.equal(r.geral.saldo, 1000);
+});

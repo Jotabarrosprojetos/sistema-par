@@ -15,6 +15,7 @@ const { filtrarPorSetor, negarSeOutroSetor, podeVerSetor } = require('../utils/s
 const { registrarAuditoria } = require('../middleware/audit');
 const { planoAprovadoMaisRecente, terceirizadosDoPlano } = require('../services/fisicoFinanceiroTerceirizados');
 const V = require('../utils/vinculoTerceirizacao');
+const { parseDinheiro } = require('../utils/dinheiro');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -31,7 +32,7 @@ const PERFIS_CONFIRMA = ['Comercial', 'Diretoria'];
 const quem = (req) => req.user?.nome || req.user?.email || String(req.user?.id || '');
 
 /** Monta a situação de um projeto: itens do plano, contratos, vínculos e sugestões. */
-function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
+function situacaoDoProjeto(projeto, planos, contratos, vinculos, ordens = {}) {
   const plano = planoAprovadoMaisRecente(planos.filter((p) => p.ID_Projeto === projeto.ID_Projeto));
   const itens = V.itensDoPlanoComChave(plano, terceirizadosDoPlano(plano));
   const meusContratos = contratos.filter((c) => c.ID_Projeto === projeto.ID_Projeto && c.Status !== 'Cancelado');
@@ -69,6 +70,7 @@ function situacaoDoProjeto(projeto, planos, contratos, vinculos) {
     // Plano antigo com vínculo cujo item mudou ou sumiu da posição: vínculo novo no projeto fica travado até resolver.
     travaPlanoAntigo: temPlano && V.pendenciasDoPlanoAntigo(meusVinculos, itens).length > 0,
     itens: itens.map((i) => ({ chave: i.chave, nome: i.nome })), semItem, vinculados, itensSemContrato,
+    saldo: temPlano ? V.saldoDeTerceirizacao(itens, meusVinculos, meusContratos, ordens) : null, // planejado x contratado por item e no geral (só leitura)
   };
 }
 
@@ -78,10 +80,12 @@ router.get('/', authorize(PERFIS.LEITURA_FINANCEIRA), async (req, res, next) => 
     const [projetos, planos, contratos, vinculos] = await Promise.all([
       db.readSheet('Projetos_Contratos'), db.readSheet('Planejamentos'), db.readSheet('Terceirizados'), db.readSheet('Vinculo_Terceirizacao'),
     ]);
+    const ordens = {};
+    for (const o of await db.readSheet('OrdensCompra_OPP').catch(() => [])) { const id = String(o.ID_OC || '').trim(); if (id) ordens[id] = { total: parseDinheiro(o.Valor_Total || 0) }; }
     let lista = filtrarPorSetor(req.user, projetos, (p) => p.Setor);
     if (req.query.projeto) lista = lista.filter((p) => p.ID_Projeto === req.query.projeto);
     if (req.query.setor) lista = lista.filter((p) => String(p.Setor || '').trim().toLowerCase() === String(req.query.setor).trim().toLowerCase());
-    const projetosSit = lista.map((p) => situacaoDoProjeto(p, planos, contratos, vinculos))
+    const projetosSit = lista.map((p) => situacaoDoProjeto(p, planos, contratos, vinculos, ordens))
       .filter((s) => s.semItem.length || s.vinculados.length || s.itensSemContrato.length);
     const soma = (f) => projetosSit.reduce((n, s) => n + f(s), 0);
     // Contrato sem projeto (a tarefa comercial não está ligada a nenhum projeto no ClickUp): não dá para vincular a item; só aparece, para ser arrumado no ClickUp.
