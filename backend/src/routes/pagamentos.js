@@ -559,7 +559,7 @@ router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.
     const c = await listaParaUsuario(req, res, true); if (!c) return;
     if (!c.p.encaminha || String(c.lista.Criada_Por_ID) !== String(req.user.id)) return res.status(403).json({ error: 'Só quem criou a lista ajusta.' });
     if (P.statusLista(c.lista) !== P.STATUS.AJUSTE) return res.status(409).json({ error: 'Esta lista não está devolvida para ajuste.' });
-    const { incluir, retirar, incluirNovos } = req.body || {};
+    const { incluir, retirar, incluirNovos, confirmaReaparecidos } = req.body || {};
     const lis = (v) => (Array.isArray(v) ? v.map(String) : []);
     const inc = new Set(lis(incluir)); const ret = new Set(lis(retirar)); const novosIds = new Set(lis(incluirNovos));
     const porId = new Map(c.itens.map((i) => [String(i.ID), i]));
@@ -582,6 +582,10 @@ router.post('/listas/:id/ajustar', serializar((req) => `pagamentos-ajuste-${req.
       const emAutNovos = [...novosIds].filter((id) => disponiveis.get(id).emAutorizacao);
       if (emAutNovos.length) return res.status(409).json({ error: 'Há título novo que já tem uma autorização excepcional em andamento. Não inclua na lista: seria pago duas vezes.', codigo: 'EM_AUTORIZACAO', ids: emAutNovos });
       novosItens = [...novosIds].map((id) => disponiveis.get(id));
+      // título aprovado numa lista anterior que segue aberto no OPP (baixa pendente?): exige confirmação, como na criação da lista
+      const avisosConf = P.avisosDosTitulos(novosItens.map((n) => String(n.id)), await historicoEncaminhadas());
+      const reap = novosItens.filter((n) => avisosConf[String(n.id)] && avisosConf[String(n.id)].tipo === 'REAPARECE_APROVADO');
+      if (reap.length && confirmaReaparecidos !== true) return res.status(409).json({ error: 'Há título que já foi autorizado numa lista anterior e continua em aberto no OPP. Confirme com a Roberta ou a Gabriela se a baixa ficou pendente antes de incluir.', codigo: 'REAPARECE', itens: reap.map((n) => ({ idTitulo: String(n.id), fornecedor: n.parte, valorCentavos: n.aberto })) });
     }
     for (const id of inc) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Sim' });
     for (const id of ret) await db.updateRowById('Pagamentos_Itens', 'ID', id, { ...porId.get(id), Encaminhado: 'Nao' });

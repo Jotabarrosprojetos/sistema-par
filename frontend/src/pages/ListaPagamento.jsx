@@ -374,7 +374,18 @@ export default function ListaPagamento() {
         aoAjustar={(corpo) => acao(() => api.post(`/pagamentos/listas/${id}/ajustar`, corpo))}
         aoObservacao={async (itens, texto) => { try { await api.post(`/pagamentos/listas/${id}/observacoes`, { itens, texto }); toast.success('Observação salva.'); await carregar(); return true } catch (e) { toast.error(e.response?.data?.error || 'Erro ao salvar a observação'); return false } }}
         aoBuscarNovos={async () => { try { const r = await api.get(`/pagamentos/listas/${id}/novos`, { timeout: 120000 }); return r.data } catch (e) { toast.error(e.response?.data?.error || 'Erro ao ler o OPP'); return null } }}
-        aoIncluirNovos={async (idsTitulos) => { try { await api.post(`/pagamentos/listas/${id}/ajustar`, { incluirNovos: idsTitulos }); toast.success('Incluído na lista.'); await carregar(); return true } catch (e) { toast.error(e.response?.data?.error || 'Erro ao incluir'); return false } }}
+        aoIncluirNovos={async (idsTitulos) => {
+          let confirma = false
+          for (let tentativa = 0; tentativa < 2; tentativa++) {
+            try { await api.post(`/pagamentos/listas/${id}/ajustar`, { incluirNovos: idsTitulos, confirmaReaparecidos: confirma }); toast.success('Incluído na lista.'); await carregar(); return true } catch (e) {
+              const d = e.response?.data
+              if (d?.codigo === 'REAPARECE' && !confirma && window.confirm(`ATENÇÃO: ${d.error}\n\n${d.itens.map((x) => `• ${x.fornecedor} (${reais(x.valorCentavos)})`).join('\n')}\n\nIncluir mesmo assim?`)) { confirma = true; continue }
+              if (d?.codigo !== 'REAPARECE') toast.error(d?.error || 'Erro ao incluir')
+              return false
+            }
+          }
+          return false
+        }}
         aoReenviar={() => { if (window.confirm('Reenviar a lista ajustada? O Par confere de novo se cada pagamento ainda está em aberto no OPP.')) acao(() => api.post(`/pagamentos/listas/${id}/reenviar`), 'Lista reenviada.') }}
         aoCancelar={() => { const motivo = window.prompt('Por que cancelar esta lista? (mínimo 10 caracteres) Ela sai do fluxo e libera a abertura de outra.'); if (motivo) acao(() => api.post(`/pagamentos/listas/${id}/cancelar`, { motivo }), 'Lista cancelada.') }} />
     </div>

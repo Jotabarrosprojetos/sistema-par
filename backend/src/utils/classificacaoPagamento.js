@@ -16,7 +16,17 @@ function centrosDoLancamento(raw) {
 function projetoDoCentro(centro, projetos) {
   const c = semAcento(centro);
   if (!c) return null;
-  return (projetos || []).find((p) => { const k = semAcento(p.Centro_Custo_OPP); return k && (c === k || c.includes(k) || (k.includes(c) && c.length > 4)); }) || null;
+  // igualdade vence; senão o cadastro mais longo que aparece no centro (evita "OBRA 1" casar com "OBRA 10"); empate de tamanho sem igualdade = ambíguo, não classifica
+  let melhor = null; let tam = 0; let ambiguo = false;
+  for (const p of projetos || []) {
+    const k = semAcento(p.Centro_Custo_OPP);
+    if (!k) continue;
+    if (c === k) return p;
+    const casa = new RegExp('(^|[^a-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(c);
+    if (!casa) continue;
+    if (k.length > tam) { melhor = p; tam = k.length; ambiguo = false; } else if (k.length === tam && melhor && semAcento(melhor.Centro_Custo_OPP) !== k) ambiguo = true;
+  }
+  return ambiguo ? null : melhor;
 }
 
 /** { centroCusto, cliente, setor } a partir dos centros do lançamento e dos projetos do Par. */
