@@ -4,14 +4,14 @@ const { broadcast } = require('./websocketService');
 const { v4: uuidv4 } = require('uuid');
 const { calcularMedicoesComOPP } = require('./medicoesService');
 const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
+const { regrasDoPlano } = require('../utils/regrasPlanejamento');
 
 // ── Constantes PAR (espelha planejamento.js) ──────────────────────────────────
 // Terceirizados: soma sobre o valor do contrato, 20% bloqueia e 15% avisa (decisao do Beto, 29/11/2026).
 // A regra de 25% e outra: cada item sobre o seu valorRef (planejamento.js).
 const TETO_AVISO        = parseFloat(process.env.TETO_TERCEIROS_AVISO    || '15');
 const TETO_BLOQUEIO     = 20;   // HARDCODE PAR — nunca muda por .env
-const MARGEM_MINIMA     = 23;   // HARDCODE PAR
-const TETO_CUSTO_PROD   = 30;   // HARDCODE PAR
+// Margem mínima e teto do custo de produção por data de criação do plano: utils/regrasPlanejamento.js (Beto, 10/12/2026)
 const MAX_HORAS_TAREFA  = 16;   // HARDCODE PAR — acima exige particionamento
 const DIAS_SEM_ATUALIZACAO = parseInt(process.env.ALERTA_DIAS_SEM_ATUALIZACAO || '2');
 const DIAS_A_PLANEJAR      = parseInt(process.env.ALERTA_DIAS_A_PLANEJAR      || '7');
@@ -361,7 +361,7 @@ async function checkAllAlerts() {
       const recLiq = V * (1 - deductPct / 100);
       const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
-      if (lucroPerc >= MARGEM_MINIMA) toResolveIds.add(a.ID);
+      if (lucroPerc >= regrasDoPlano(pl.Criado_Em).margemMinima) toResolveIds.add(a.ID);
     }
     for (const pl of planejamentos) {
       if (!['Aprovado', 'Pendente Aprovação'].includes(pl.Status)) continue;
@@ -376,11 +376,12 @@ async function checkAllAlerts() {
       const recLiq = V * (1 - deductPct / 100);
       const custos = custoProducaoDoPlano(dados);
       const lucroPerc = V > 0 ? ((recLiq - custos) / V) * 100 : 0;
-      if (lucroPerc < MARGEM_MINIMA) {
+      const margemMinima = regrasDoPlano(pl.Criado_Em).margemMinima;
+      if (lucroPerc < margemMinima) {
         const proj = projectMap[pl.ID_Projeto];
         toCreate.push({
           tipo: 'MARGEM_ABAIXO_MINIMO', idProjeto: pl.ID_Projeto,
-          mensagem: `Margem do projeto "${proj?.Nome || pl.Nome_Projeto}" em ${lucroPerc.toFixed(1)}% — abaixo do mínimo PAR de ${MARGEM_MINIMA}%.`,
+          mensagem: `Margem do projeto "${proj?.Nome || pl.Nome_Projeto}" em ${lucroPerc.toFixed(1)}% — abaixo do mínimo PAR de ${margemMinima}%.`,
           nivel: 'error', setorDestino: ['PO', 'Coordenador', 'Diretoria'],
         });
       }
@@ -398,8 +399,9 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) { toResolveIds.add(a.ID); continue; }
-      const prod = custoProducaoDoPlano(dados);
-      if (!passaDoLimitePercentual(prod, V, TETO_CUSTO_PROD)) toResolveIds.add(a.ID);
+      const regrasPl = regrasDoPlano(pl.Criado_Em);
+      const prod = custoProducaoDoPlano(dados, regrasPl);
+      if (!passaDoLimitePercentual(prod, V, regrasPl.tetoCustoProducao)) toResolveIds.add(a.ID);
     }
     for (const pl of planejamentos) {
       if (!['Aprovado', 'Pendente Aprovação'].includes(pl.Status)) continue;
@@ -408,13 +410,14 @@ async function checkAllAlerts() {
       try { dados = JSON.parse(pl.Dados_JSON || '{}'); } catch {}
       const V = parseBR(dados.valorContrato || pl.Valor_Contrato);
       if (V === 0) continue;
-      const prod = custoProducaoDoPlano(dados);
+      const regrasPl = regrasDoPlano(pl.Criado_Em);
+      const prod = custoProducaoDoPlano(dados, regrasPl);
       const prodPerc = (prod / V) * 100;
-      if (passaDoLimitePercentual(prod, V, TETO_CUSTO_PROD)) {
+      if (passaDoLimitePercentual(prod, V, regrasPl.tetoCustoProducao)) {
         const proj = projectMap[pl.ID_Projeto];
         toCreate.push({
           tipo: 'CUSTO_PRODUCAO_ULTRAPASSOU', idProjeto: pl.ID_Projeto,
-          mensagem: `Custo de produção do projeto "${proj?.Nome || pl.Nome_Projeto}" em ${prodPerc.toFixed(1)}% — acima do teto PAR de ${TETO_CUSTO_PROD}%.`,
+          mensagem: `Custo de produção do projeto "${proj?.Nome || pl.Nome_Projeto}" em ${prodPerc.toFixed(1)}% — acima do teto PAR de ${regrasPl.tetoCustoProducao}%.`,
           nivel: 'error', setorDestino: ['PO', 'Coordenador', 'Diretoria'],
         });
       }
@@ -589,12 +592,13 @@ async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setor
 
 // Custo de produção (Custo Direto), regra do Beto de 08/12/2026: terceirizados + equipe + despesas internas + despesas gerais.
 // Mesma conta de calcularTotais em routes/planejamento.js (hora da equipe = mediaHora do plano, ou R$ 36,40 se vazia).
-function custoProducaoDoPlano(dados) {
+// Sem `regras` devolve o CUSTO TOTAL (inclui despesas gerais), que é o que entra na margem; com `regras` das versões v2/v3 as despesas gerais ficam de fora (Reserva de Contingência).
+function custoProducaoDoPlano(dados, regras) {
   const num = (v) => parseDinheiro(v);
   return (dados.terceirizados || []).reduce((s, t) => s + num(t.custo), 0)
     + (dados.equipe || []).reduce((s, e) => s + num(e.horas) * (num(e.mediaHora) || 36.4), 0)
     + (dados.despesasInternas || []).reduce((s, d) => s + num(d.custo), 0)
-    + (dados.despesas || []).reduce((s, d) => s + num(d.valor), 0);
+    + (!regras || regras.despesasGeraisNoCustoDireto ? (dados.despesas || []).reduce((s, d) => s + num(d.valor), 0) : 0);
 }
 
 module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano };

@@ -20,6 +20,7 @@ import { BotaoPar } from "../components/tabelaPar/ui"
 import { ligarPorNome, ordenarTarefas } from '../utils/ligarAoFisico'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 import { dataOuTexto, diasEntre, rotuloInicioOS } from '../utils/osExterna'
+import { regrasDoPlano } from '../utils/regrasPlanejamento'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -147,14 +148,16 @@ function calcPAR(form) {
   const lucroPerc = V > 0 ? (lucro / V) * 100 : 0
   const percTerceiros = V > 0 ? (totalTerceiros / V) * 100 : 0
   const percDespesasGerais = V > 0 ? (totalDespesas / V) * 100 : 0
-  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalDespesas + totalTerceiros) / V) * 100 : 0 // Custo Direto: terceirizados + equipe + despesas internas + despesas gerais
-  return { V, ip, ta, co, impostos, taxaAdm, comissao, receitaLiquida, totalTerceiros, totalEquipe, totalDespesasInternas, totalDespesas, totalCustos, custoTotalDisplay, lucro, lucroPerc, percTerceiros, percDespesasGerais, custoProducaoPerc }
+  // Regras por data de criação do plano (Beto, 10/12/2026): v1 inclui as despesas gerais no custo de produção (30%); v2/v3 não (36%, despesas gerais = Reserva de Contingência de 2%)
+  const regras = regrasDoPlano(form.criadoEm)
+  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalTerceiros + (regras.despesasGeraisNoCustoDireto ? totalDespesas : 0)) / V) * 100 : 0
+  return { regras, V, ip, ta, co, impostos, taxaAdm, comissao, receitaLiquida, totalTerceiros, totalEquipe, totalDespesasInternas, totalDespesas, totalCustos, custoTotalDisplay, lucro, lucroPerc, percTerceiros, percDespesasGerais, custoProducaoPerc }
 }
 
 const FORM0 = {
   nomeProjeto: "", cliente: "", nrContratoOS: "", idCentroCustoOpp: "", nrOsOpp: "", setor: "", tipologia: "", empresa: "",
   respPlanejamento: "", respAprovacao: "", linkClickUp: "", justificativa: "",
-  valorContrato: "", impostosPerc: "16,33", taxaAdmPerc: "12",
+  criadoEm: "", valorContrato: "", impostosPerc: "16,33", taxaAdmPerc: "12",
   dataInicioOS: "", dataOsExterna: "", dataEntregaContrato: "", dataEntregaPlanejada: "",
   medicoes: [], terceirizados: [], equipe: [], despesas: [], despesasInternas: [],
 }
@@ -359,6 +362,7 @@ export default function PlanejamentoFinanceiro() {
       setHistoricoBaselines(d._historicoBaselines || [])
       setCcSalvoId(String(p.ID_Centro_Custo_OPP || d.idCentroCustoOpp || ''))
       const novoForm = {
+        criadoEm:          p.Criado_Em          || "",
         nomeProjeto:       p.Nome_Projeto       || d.nomeProjeto       || proj.Nome     || "",
         cliente:           p.Cliente            || d.cliente           || proj.Cliente  || "",
         nrContratoOS:      p.Nr_Contrato_OS     || d.nrContratoOS      || "",
@@ -538,7 +542,7 @@ export default function PlanejamentoFinanceiro() {
 
   const par = calcPAR(form)
   const formBloqueado = planStatus === "Pendente Aprovação" || (planStatus === "Pendente Replanejamento" && !isDiretor)
-  const margemOk = par.lucroPerc >= 23
+  const margemOk = par.lucroPerc >= par.regras.margemMinima
   // tercOk: nenhum item individual pode ter custo > 25% do seu valor de referência (valorRef) — regra confirmada pelo Beto em 29/11/2026
   const itensTerc25 = (form.terceirizados || []).filter(t => {
     const custo = parseBR(t.custo)
@@ -547,8 +551,8 @@ export default function PlanejamentoFinanceiro() {
   // Soma dos terceirizados sobre o valor do contrato: 20% (onde não há valor de referência). Decisão do Beto, 29/11/2026.
   const tercSomaOk = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
   const tercOk = itensTerc25.length === 0 && tercSomaOk
-  const prodOk = par.custoProducaoPerc <= 30
-  const despGeraisOk = par.percDespesasGerais <= 7.5
+  const prodOk = par.custoProducaoPerc <= par.regras.tetoCustoProducao
+  const despGeraisOk = par.percDespesasGerais <= par.regras.tetoDespesasGerais
   // Mesma conta do save (centavos de arredondamento fechados na ultima medicao),
   // arredondada a 2 casas: o selo "N etapas · X%" e o aviso "somam 100%" sempre
   // mostram o mesmo numero (antes um dizia 99,99% e o outro "100%").
@@ -1022,10 +1026,10 @@ export default function PlanejamentoFinanceiro() {
       const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/)
       return m ? `${m[3]}/${m[2]}/${m[1]}` : s
     }
-    const margemOk = par.lucroPerc >= 23
+    const margemOk = par.lucroPerc >= par.regras.margemMinima
     const tercOk   = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
-    const prodOk   = par.custoProducaoPerc <= 30
-    const despOk   = par.percDespesasGerais <= 7.5
+    const prodOk   = par.custoProducaoPerc <= par.regras.tetoCustoProducao
+    const despOk   = par.percDespesasGerais <= par.regras.tetoDespesasGerais
 
     const rowsHtml = (headers, rows, empty = "Nenhum item") => {
       if (!rows.length) return `<p style="color:#94A3B8;font-size:11px;padding:4px 0">${empty}</p>`
@@ -1114,10 +1118,10 @@ export default function PlanejamentoFinanceiro() {
   <div class="kpis">
     ${kpi("Valor do Contrato",  fV(par.V),              par.V > 0)}
     ${kpi("Receita Líquida",    fV(par.receitaLiquida), par.receitaLiquida > 0)}
-    ${kpi("Lucro Estimado",     fV(par.lucro),          margemOk, `${fN(par.lucroPerc)}% (mín 23%)`)}
+    ${kpi("Lucro Estimado",     fV(par.lucro),          margemOk, `${fN(par.lucroPerc)}% (mín ${par.regras.margemMinima}%)`)}
     ${kpi("Terceirizados",      `${fN(par.percTerceiros)}%`, tercOk, "máx 20% do contrato")}
-    ${kpi("Custo de Produção",  `${fN(par.custoProducaoPerc)}%`, prodOk, "máx 30%")}
-    ${kpi("Despesas Gerais",    `${fN(par.percDespesasGerais)}%`, despOk, "máx 7,5%")}
+    ${kpi("Custo de Produção",  `${fN(par.custoProducaoPerc)}%`, prodOk, `máx ${par.regras.tetoCustoProducao}%`)}
+    ${kpi("Despesas Gerais",    `${fN(par.percDespesasGerais)}%`, despOk, `máx ${String(par.regras.tetoDespesasGerais).replace(".", ",")}%`)}
   </div>
 
   <h2>Resumo Financeiro</h2>
@@ -1468,14 +1472,14 @@ export default function PlanejamentoFinanceiro() {
               <div>
                 <div style={{ fontWeight: 700, color: "#DC2626", fontSize: 13 }}>Projeto fora da Metodologia PAR</div>
                 <div style={{ fontSize: 12, color: "#991B1B", marginTop: 4, lineHeight: 1.6 }}>
-                  {!margemOk && <div>• Margem ({fmtN(par.lucroPerc)}%) abaixo de 23%.</div>}
+                  {!margemOk && <div>• Margem ({fmtN(par.lucroPerc)}%) abaixo de {par.regras.margemMinima}%.</div>}
                   {itensTerc25.map((t, i) => {
                     const custo = parseBR(t.custo); const ref2 = parseBR(t.valorRef)
                     return <div key={i}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmt(excessoSobreLimite(custo, ref2))} acima do limite de 25% do valor de referência.</div>
                   })}
                   {!tercSomaOk && <div>• Terceirizados ({fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato.</div>}
-                  {!prodOk && <div>• Custo de produção ({fmtN(par.custoProducaoPerc)}%) acima de 30%.</div>}
-                  {!despGeraisOk && <div>• Despesas Gerais ({fmtN(par.percDespesasGerais)}%) acima de 7,5%.</div>}
+                  {!prodOk && <div>• Custo de produção ({fmtN(par.custoProducaoPerc)}%) acima de {par.regras.tetoCustoProducao}%.</div>}
+                  {!despGeraisOk && <div>• Despesas Gerais ({fmtN(par.percDespesasGerais)}%) acima de {String(par.regras.tetoDespesasGerais).replace('.', ',')}%.</div>}
                 </div>
               </div>
             </div>
@@ -1858,6 +1862,9 @@ export default function PlanejamentoFinanceiro() {
           {/* Seção 5: Equipe */}
           <Section title="Equipe e Despesas Internas" open={sections.equipe} onToggle={() => toggle("equipe")} badge={`${form.equipe.length} · ${fmt(par.totalEquipe)}`}>
             <div style={{ marginTop: 16 }}>
+              <div style={{ fontWeight: 800, fontSize: 13, color: "#0F172A", marginBottom: 12 }}>
+                Equipe <span style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", marginLeft: 6 }}>{form.equipe.length} · {fmt(par.totalEquipe)}</span>
+              </div>
               {(form.equipe || []).map((e, i) => (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
                   <Field label={i === 0 ? "Colaborador" : ""}><input value={e.colaborador || ""} onChange={ev => editRow("equipe", i, "colaborador", ev.target.value)} style={INPUT} placeholder="Nome ou cargo" /></Field>
@@ -1930,7 +1937,7 @@ export default function PlanejamentoFinanceiro() {
           </Section>
 
           {/* Seção 6: Despesas */}
-          <Section title="Despesas Gerais" open={sections.despesas} onToggle={() => toggle("despesas")} badge={`${form.despesas.length} · ${fmt(par.totalDespesas)}`} limitBadge={{ ok: despGeraisOk, label: `${fmtN(par.percDespesasGerais)}% de 7,5% máx` }}>
+          <Section title="Despesas Gerais" open={sections.despesas} onToggle={() => toggle("despesas")} badge={`${form.despesas.length} · ${fmt(par.totalDespesas)}`} limitBadge={{ ok: despGeraisOk, label: `${fmtN(par.percDespesasGerais)}% de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}% máx` }}>
             <div style={{ marginTop: 16 }}>
               {(form.despesas || []).map((d, i) => (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "3fr 1fr auto", gap: 8, marginBottom: 8, alignItems: "end" }}>
@@ -1997,14 +2004,14 @@ export default function PlanejamentoFinanceiro() {
                 </button>
                 <button onClick={() => {
                   const lista = [
-                    !margemOk && `Margem (${fmtN(par.lucroPerc)}%) abaixo de 23%`,
+                    !margemOk && `Margem (${fmtN(par.lucroPerc)}%) abaixo de ${par.regras.margemMinima}%`,
                     ...itensTerc25.map(t => {
                       const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
                       return `Terceirizado "${t.servico || 'sem nome'}": custo ${fmt(excessoSobreLimite(custo, ref))} acima do limite de 25% do valor de referência`
                     }),
                     !tercSomaOk && `Terceirizados (${fmtN(par.percTerceiros)}%) acima de 20% do valor do contrato`,
-                    !prodOk && `Custo de produção (${fmtN(par.custoProducaoPerc)}%) acima de 30%`,
-                    !despGeraisOk && `Despesas Gerais (${fmtN(par.percDespesasGerais)}%) acima de 7,5%`,
+                    !prodOk && `Custo de produção (${fmtN(par.custoProducaoPerc)}%) acima de ${par.regras.tetoCustoProducao}%`,
+                    !despGeraisOk && `Despesas Gerais (${fmtN(par.percDespesasGerais)}%) acima de ${String(par.regras.tetoDespesasGerais).replace('.', ',')}%`,
                   ].filter(Boolean)
                   if (lista.length > 0) {
                     setModalRessalva({ open: true, lista, justificativa: "" })

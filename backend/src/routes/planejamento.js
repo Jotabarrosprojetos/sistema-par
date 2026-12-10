@@ -10,15 +10,15 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
 const { filtrarPorSetor, negarSeOutroSetor, restricaoDeSetor } = require('../utils/setorDoPO');
 const { auditMiddleware, registrarAuditoria } = require('../middleware/audit');
+const { regrasDoPlano } = require('../utils/regrasPlanejamento');
 
 // ── Constantes hardcoded PAR (Metodologia Jota Barros) ───────────────────────
-const MARGEM_MINIMA_PERC      = 23;    // ⚠️ HARDCODE — nunca pode ser menor
+// Margem mínima, teto de custo de produção e teto de despesas gerais dependem da data de criação do plano: utils/regrasPlanejamento.js (Beto, 10/12/2026)
 // Regra dos terceirizados (Beto, 29/11/2026): onde ha valor de referencia, o limite e 25% do valorRef de cada item;
 // onde nao ha referencia, vale 20% do valor total do contrato (soma dos terceirizados), com aviso a partir de 15%.
 const TETO_TERCEIROS_PERC     = 20;    // ⚠️ Soma dos terceirizados sobre o contrato, sem bypass de diretoria
 const AVISO_TERCEIROS_PERC    = 15;
 const LIMITE_ITEM_SOBRE_REF_PERC = 25; // ⚠️ Cada item terceirizado sobre o seu valorRef
-const TETO_CUSTO_PRODUCAO     = 30;    // Terceirizados + Equipe + Despesas internas + Despesas gerais <= 30% do contrato (08/12/2026)
 const CUSTO_HORA_INTERNA      = 36.40; // R$/hora — equipe técnica interna
 const MAX_HORAS_TAREFA        = 16;    // horas — acima disso exige particionamento
 const PRAZO_MAX_PLANEJAMENTO  = 7;     // dias — máximo para sair do status "A PLANEJAR"
@@ -143,7 +143,7 @@ function ehCategoriaTerceirizada(categoria) {
   return norm.includes('terceiriz') || norm.includes('subcontrat');
 }
 
-function calcularTotais(dados) {
+function calcularTotais(dados, regras = regrasDoPlano(null)) {
   const V = parseBR(dados.valorContrato);
 
   // Taxas ajustáveis — com mínimos protegidos
@@ -173,8 +173,9 @@ function calcularTotais(dados) {
   const totalDespesasInternas = (dados.despesasInternas || []).reduce((s, d) => s + parseBR(d.custo), 0);
   const totalCustos    = totalTerceiros + totalEquipe + totalDespesasInternas + totalDespesas;
 
-  // Custo de Produção (Custo Direto, regra do Beto de 08/12/2026) = Terceirizados + Equipe + Despesas internas + Despesas gerais; teto de 30% do contrato
-  const custoProducao     = totalEquipe + totalTerceiros + totalDespesasInternas + totalDespesas;
+  // Custo de Produção (Custo Direto): planos antigos (v1, regra de 08/12/2026) = Terceirizados + Equipe + Despesas internas + Despesas gerais, teto 30%;
+  // planos novos (v2/v3, Beto 10/12/2026) = Terceirizados + Equipe + Despesas internas, teto 36%; as despesas gerais vão para a Reserva de Contingência (2%).
+  const custoProducao     = totalEquipe + totalTerceiros + totalDespesasInternas + (regras.despesasGeraisNoCustoDireto ? totalDespesas : 0);
   const custoProducaoPerc = V > 0 ? (custoProducao / V) * 100 : 0;
 
   const lucroEstimado = receitaLiquida - totalCustos;
@@ -192,10 +193,14 @@ function calcularTotais(dados) {
     .map((t) => ({ servico: t.servico || '', custo: parseBR(t.custo), valorRef: parseBR(t.valorRef) }));
 
   // Custo de produção (30% hardcode)
-  const custoProducaoUltrapassou = passaDoLimitePercentual(custoProducao, V, TETO_CUSTO_PRODUCAO);
+  const custoProducaoUltrapassou = passaDoLimitePercentual(custoProducao, V, regras.tetoCustoProducao);
+
+  // Despesas gerais = Reserva de Contingência, 2% do contrato (só planos novos; nos antigos o teto de 7,5% fica na tela)
+  const percDespesasGerais = V > 0 ? (totalDespesas / V) * 100 : 0;
+  const despesasGeraisUltrapassou = !regras.despesasGeraisNoCustoDireto && passaDoLimitePercentual(totalDespesas, V, regras.tetoDespesasGerais);
 
   // Margem mínima (23% hardcode)
-  const margemAbaixoMinimo = lucroPerc < MARGEM_MINIMA_PERC;
+  const margemAbaixoMinimo = lucroPerc < regras.margemMinima;
 
   // Terceirizados sem vínculo com item do contrato
   const tercSemVinculo = terceirizados.filter(t => !t.vinculo || String(t.vinculo).trim() === '');
@@ -211,7 +216,9 @@ function calcularTotais(dados) {
     terceirosUltrapassouTeto,
     itensAcimaDoRef,
     custoProducaoUltrapassou,
+    despesasGeraisUltrapassou, percDespesasGerais,
     margemAbaixoMinimo,
+    regras,
     tercSemVinculo: tercSemVinculo.length,
 
     // Nível de alerta terceiros
@@ -221,11 +228,12 @@ function calcularTotais(dados) {
 
     // Limites para referência no frontend
     limites: {
-      margemMinima: MARGEM_MINIMA_PERC,
+      margemMinima: regras.margemMinima,
+      tetoDespesasGerais: regras.tetoDespesasGerais,
       tetoTerceiros: TETO_TERCEIROS_PERC,
       avisoTerceiros: AVISO_TERCEIROS_PERC,
       limiteItemSobreRef: LIMITE_ITEM_SOBRE_REF_PERC,
-      tetoCustoProducao: TETO_CUSTO_PRODUCAO,
+      tetoCustoProducao: regras.tetoCustoProducao,
       custoHoraInterna: CUSTO_HORA_INTERNA,
     },
   };
@@ -358,7 +366,7 @@ router.get('/:id', authMiddleware, authorize('PO','Comercial','Financeiro','Coor
     let dadosCompletos = {};
     try { dadosCompletos = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
 
-    const totais = calcularTotais(dadosCompletos);
+    const totais = calcularTotais(dadosCompletos, regrasDoPlano(plan.Criado_Em));
 
     res.json({ ...plan, dadosCompletos, totais });
   } catch (err) {
@@ -378,7 +386,9 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
     } else if (restricaoDeSetor(req.user) !== null) {
       return res.status(400).json({ error: 'Informe o projeto do planejamento.' });
     }
-    const totais = calcularTotais(dados);
+    const planoExistente = dados.idProjeto ? await db.findOne('Planejamentos', (p) => p.ID_Projeto === dados.idProjeto) : null;
+    const regras = regrasDoPlano(planoExistente && planoExistente.Criado_Em);
+    const totais = calcularTotais(dados, regras);
 
     // Valida se medições somam 100%
     const medicoes = dados.medicoes || [];
@@ -412,19 +422,28 @@ router.post('/', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), audi
 
       if (totais.margemAbaixoMinimo && !enviadoComRessalva) {
         return res.status(400).json({
-          error: `Margem de lucro (${totais.lucroPerc.toFixed(1)}%) está abaixo do mínimo obrigatório de ${MARGEM_MINIMA_PERC}%. Ajuste os custos antes de enviar para aprovação.`,
+          error: `Margem de lucro (${totais.lucroPerc.toFixed(1)}%) está abaixo do mínimo obrigatório de ${regras.margemMinima}%. Ajuste os custos antes de enviar para aprovação.`,
           codigo: 'MARGEM_ABAIXO_MINIMO',
           margemAtual: totais.lucroPerc,
-          margemMinima: MARGEM_MINIMA_PERC,
+          margemMinima: regras.margemMinima,
         });
       }
 
       if (totais.custoProducaoUltrapassou && !enviadoComRessalva) {
         return res.status(400).json({
-          error: `Custo de produção (${totais.custoProducaoPerc.toFixed(1)}%) ultrapassa o teto de ${TETO_CUSTO_PRODUCAO}%. Revise terceirizados, equipe e despesas.`,
+          error: `Custo de produção (${totais.custoProducaoPerc.toFixed(1)}%) ultrapassa o teto de ${regras.tetoCustoProducao}%. Revise terceirizados, equipe e despesas.`,
           codigo: 'CUSTO_PRODUCAO_ULTRAPASSOU',
           custoAtual: totais.custoProducaoPerc,
-          tetoPermitido: TETO_CUSTO_PRODUCAO,
+          tetoPermitido: regras.tetoCustoProducao,
+        });
+      }
+
+      if (totais.despesasGeraisUltrapassou && !enviadoComRessalva) {
+        return res.status(400).json({
+          error: `Despesas gerais (${totais.percDespesasGerais.toFixed(1)}% do contrato) ultrapassam a Reserva de Contingência de ${regras.tetoDespesasGerais}%. Revise as despesas gerais ou use a justificativa de ressalva.`,
+          codigo: 'DESPESAS_GERAIS_ULTRAPASSOU',
+          percAtual: totais.percDespesasGerais,
+          tetoPermitido: regras.tetoDespesasGerais,
         });
       }
 
@@ -756,7 +775,7 @@ async function handleAprovar(req, res, next, acaoForced) {
     let dadosDoPlano = {};
     try { dadosDoPlano = JSON.parse(plan.Dados_JSON || '{}'); } catch { dadosDoPlano = {}; }
     if (acao === 'aprovar') {
-      const totaisAprov = calcularTotais(dadosDoPlano);
+      const totaisAprov = calcularTotais(dadosDoPlano, regrasDoPlano(plan.Criado_Em));
       if (totaisAprov.terceirosUltrapassouTeto) {
         if (!perfilPodeAutorizarTeto(req.user)) {
           return res.status(403).json({
@@ -1008,7 +1027,7 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
     let dados = {};
     try { dados = JSON.parse(plan.Dados_JSON || '{}'); } catch {}
 
-    const totais = calcularTotais(dados);
+    const totais = calcularTotais(dados, regrasDoPlano(plan.Criado_Em));
     const medicoes = dados.medicoes || [];
     const equipe = dados.equipe || [];
     const terceirizados = dados.terceirizados || [];
@@ -1019,10 +1038,10 @@ router.get('/:id/checar-integridade', authMiddleware, authorize('PO','Comercial'
     const tarefasGrandes = equipe.filter(e => parseNumero(e.horas || 0) > MAX_HORAS_TAREFA);
 
     const checklist = [
-      { item: 'Margem de lucro ≥ 23%',           ok: !totais.margemAbaixoMinimo,         valor: `${totais.lucroPerc.toFixed(1)}%`,         critico: true  },
+      { item: `Margem de lucro ≥ ${totais.regras.margemMinima}%`,           ok: !totais.margemAbaixoMinimo,         valor: `${totais.lucroPerc.toFixed(1)}%`,         critico: true  },
       { item: 'Terceirizados ≤ 20% do contrato',  ok: !totais.terceirosUltrapassouTeto,   valor: `${totais.percTerceiros.toFixed(1)}%`,     critico: true  },
       { item: 'Cada terceirizado ≤ 25% do valor de referência', ok: totais.itensAcimaDoRef.length === 0, valor: `${totais.itensAcimaDoRef.length} item(ns) acima`, critico: true  },
-      { item: 'Custo de produção ≤ 30%',          ok: !totais.custoProducaoUltrapassou,   valor: `${totais.custoProducaoPerc.toFixed(1)}%`, critico: true  },
+      { item: `Custo de produção ≤ ${totais.regras.tetoCustoProducao}%`,          ok: !totais.custoProducaoUltrapassou,   valor: `${totais.custoProducaoPerc.toFixed(1)}%`, critico: true  },
       { item: 'Medições somam 100%',              ok: Math.abs(somaMedicoes - 100) < 0.01, valor: `${somaMedicoes.toFixed(2)}%`,            critico: true  },
       { item: 'Nº ou data da O.S. definido',      ok: temDataInicio,                       valor: dados.dataInicioOS || '—',                critico: false },
       { item: 'Data de entrega definida',         ok: temDataEntrega,                      valor: dados.dataEntregaContrato || '—',         critico: false },

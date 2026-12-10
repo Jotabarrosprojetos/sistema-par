@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { perfilDecideAprovacao } from '../utils/acessoTelas'
 import ListaAprovacao from '../components/Planejamento/ListaAprovacao'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
+import { regrasDoPlano } from '../utils/regrasPlanejamento'
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
 const fmtCur = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
@@ -270,7 +271,8 @@ export default function Aprovacao() {
               const lucro = recLiq - totalCustos
               const lucroPerc = V > 0 ? (lucro / V) * 100 : 0
               const tercPerc2 = V > 0 ? (totalTerc / V) * 100 : 0
-              const margemOk = lucroPerc >= 23
+              const regras = regrasDoPlano(selected.Criado_Em) // por data de criação do plano (Beto, 10/12/2026)
+              const margemOk = lucroPerc >= regras.margemMinima
               // tercOk: nenhum item individual com custo > 25% do seu valorRef
               const itensTerc25 = (d.terceirizados || []).filter(t => {
                 const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
@@ -279,8 +281,8 @@ export default function Aprovacao() {
               // soma dos terceirizados sobre o contrato: 20% (decisão do Beto, 29/11/2026)
               const tercSomaOk = !passaDoLimitePercentual(totalTerc, V, 20)
               const tercOk = itensTerc25.length === 0 && tercSomaOk
-              const prodOk = (V > 0 ? ((totalTerc + totalEq + totalDespInt + totalDesp) / V * 100) : 0) <= 30
-              const custoProducao = totalTerc + totalEq + totalDespInt + totalDesp
+              const custoProducao = totalTerc + totalEq + totalDespInt + (regras.despesasGeraisNoCustoDireto ? totalDesp : 0)
+              const prodOk = (V > 0 ? custoProducao / V * 100 : 0) <= regras.tetoCustoProducao
               const custoProducaoPerc = V > 0 ? custoProducao / V * 100 : 0
               const medicoes = d.medicoesCronograma || d.medicoes || []
 
@@ -341,7 +343,7 @@ export default function Aprovacao() {
                     {(!margemOk || !tercOk) && (
                       <div style={{ padding: "12px 16px", borderRadius: 10, background: isDark ? "#2a0f0f" : "#FEF2F2", border: "1.5px solid #FECACA" }}>
                         <div style={{ fontWeight: 700, color: "#DC2626", fontSize: 13, marginBottom: 4 }}>Fora da Metodologia PAR</div>
-                        {!margemOk && <div style={{ fontSize: 12, color: "#B91C1C" }}>• Margem ({lucroPerc.toFixed(1)}%) abaixo do mínimo de 23%</div>}
+                        {!margemOk && <div style={{ fontSize: 12, color: "#B91C1C" }}>• Margem ({lucroPerc.toFixed(1)}%) abaixo do mínimo de {regras.margemMinima}%</div>}
                         {itensTerc25.map((t, i) => {
                           const ref = parseBR(t.valorRef); const custo = parseBR(t.custo)
                           return <div key={i} style={{ fontSize: 12, color: "#B91C1C", marginTop: 3 }}>• Terceirizado "{t.servico || 'sem nome'}": custo {fmt(excessoSobreLimite(custo, ref))} acima do limite de 25% do valor de referência</div>

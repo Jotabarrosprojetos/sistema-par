@@ -361,9 +361,9 @@ export default function Configuracoes() {
       </Section>
 
       <Section title="Regras PAR" icon={CheckCircle}>
-        <InfoRow label="Margem mínima de lucro" value=">= 23%" status="ok" />
+        <InfoRow label="Margem mínima de lucro" value=">= 23% (planos criados até 31/12/2026); >= 25% (planos criados a partir de 01/01/2027)" status="ok" />
         <InfoRow label="Custo máximo terceirizados" value="soma <= 20% do contrato; cada item <= 25% do valor de referência" status="ok" />
-        <InfoRow label="Custo máximo produção" value="<= 30% do contrato" status="ok" />
+        <InfoRow label="Custo máximo produção" value="Planos criados a partir de 10/12/2026: custos diretos (terceirizados, equipe, despesas internas) <= 36%, e despesas gerais <= 2% (Reserva de Contingência). Planos anteriores: <= 30% com as despesas gerais dentro. O replanejamento mantém a regra do plano inicial." status="ok" />
         <p style={{ fontSize: 12, color: "#94A3B8", marginTop: 12 }}>
           Estas regras são aplicadas automaticamente nos relatórios finais e no semáforo de projetos.
         </p>

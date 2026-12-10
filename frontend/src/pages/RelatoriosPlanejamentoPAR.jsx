@@ -1,6 +1,7 @@
 import { comEmissor } from '../utils/emissor'
 import { carimboEmissao } from '../utils/carimbo'
 import { esc } from '../utils/escapeHtml'
+import { regrasDoPlano } from '../utils/regrasPlanejamento'
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { FileText, ChevronDown, ChevronRight, Printer, Search, X, ArrowLeft } from "lucide-react"
@@ -12,7 +13,8 @@ const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency:
 const fmtN = (v, dec = 1) => Number(v || 0).toFixed(dec)
 const pBR = (v) => parseDinheiro(v)
 
-function calcPAR(d) {
+function calcPAR(d, criadoEm) {
+  const regras = regrasDoPlano(criadoEm) // por data de criação do plano (Beto, 10/12/2026)
   const V = pBR(d.valorContrato)
   const ip = Math.max(pBR(d.impostosPerc) || 16.33, 16.33)
   const ta = Math.max(pBR(d.taxaAdmPerc) || 12, 5)
@@ -30,8 +32,8 @@ function calcPAR(d) {
   const lucroPerc = V > 0 ? (lucro / V) * 100 : 0
   const percTerceiros = V > 0 ? (totalTerceiros / V) * 100 : 0
   const percDespesasGerais = V > 0 ? (totalDespesas / V) * 100 : 0
-  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalDespesas + totalTerceiros) / V) * 100 : 0
-  return { V, ip, ta, co, impostos, taxaAdm, comissao, receitaLiquida, totalTerceiros, totalEquipe, totalDespesasInternas, totalDespesas, totalCustos, lucro, lucroPerc, percTerceiros, percDespesasGerais, custoProducaoPerc }
+  const custoProducaoPerc = V > 0 ? ((totalEquipe + totalDespesasInternas + totalTerceiros + (regras.despesasGeraisNoCustoDireto ? totalDespesas : 0)) / V) * 100 : 0
+  return { regras, V, ip, ta, co, impostos, taxaAdm, comissao, receitaLiquida, totalTerceiros, totalEquipe, totalDespesasInternas, totalDespesas, totalCustos, lucro, lucroPerc, percTerceiros, percDespesasGerais, custoProducaoPerc }
 }
 
 function KPI({ label, value, ok, sub }) {
@@ -87,11 +89,12 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
   }
   const d = plano.dadosCompletos || {}
   const medicoesReais = plano.medicoesReais || []
-  const par = calcPAR(d)
-  const margemOk = par.lucroPerc >= 23
+  const par = calcPAR(d, plano.Criado_Em)
+  const margemOk = par.lucroPerc >= par.regras.margemMinima
   const tercOk = !passaDoLimitePercentual(par.totalTerceiros, par.V, 20)
-  const prodOk = par.custoProducaoPerc <= 30
-  const despOk = par.percDespesasGerais <= 7.5
+  const prodOk = par.custoProducaoPerc <= par.regras.tetoCustoProducao
+  const despOk = par.percDespesasGerais <= par.regras.tetoDespesasGerais
+  const tetoGeraisTxt = String(par.regras.tetoDespesasGerais).replace('.', ',')
 
   function imprimir() {
     const fD = (s) => {
@@ -175,10 +178,10 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
     <div class="kpi"><div class="kpi-label">Valor do Contrato</div><div class="kpi-val ok">${fV(par.V)}</div></div>
     <div class="kpi"><div class="kpi-label">Receita Líquida</div><div class="kpi-val ok">${fV(par.receitaLiquida)}</div></div>
     <div class="kpi"><div class="kpi-label">Custo Total</div><div class="kpi-val">${fV(par.totalCustos)}</div></div>
-    <div class="kpi"><div class="kpi-label">Lucro Estimado</div><div class="kpi-val ${margemOk ? "ok" : "nok"}">${fV(par.lucro)}</div><div class="kpi-sub ${margemOk ? "ok" : "nok"}">${fN(par.lucroPerc)}% (mín 23%)</div></div>
+    <div class="kpi"><div class="kpi-label">Lucro Estimado</div><div class="kpi-val ${margemOk ? "ok" : "nok"}">${fV(par.lucro)}</div><div class="kpi-sub ${margemOk ? "ok" : "nok"}">${fN(par.lucroPerc)}% (mín ${par.regras.margemMinima}%)</div></div>
     <div class="kpi"><div class="kpi-label">Terceirizados</div><div class="kpi-val ${tercOk ? "ok" : "nok"}">${fN(par.percTerceiros)}%</div><div class="kpi-sub ${tercOk ? "ok" : "nok"}">máx 20% do contrato</div></div>
-    <div class="kpi"><div class="kpi-label">Custo Produção</div><div class="kpi-val ${prodOk ? "ok" : "nok"}">${fN(par.custoProducaoPerc)}%</div><div class="kpi-sub ${prodOk ? "ok" : "nok"}">máx 30%</div></div>
-    <div class="kpi"><div class="kpi-label">Despesas Gerais</div><div class="kpi-val ${despOk ? "ok" : "nok"}">${fN(par.percDespesasGerais)}%</div><div class="kpi-sub ${despOk ? "ok" : "nok"}">máx 7,5%</div></div>
+    <div class="kpi"><div class="kpi-label">Custo Produção</div><div class="kpi-val ${prodOk ? "ok" : "nok"}">${fN(par.custoProducaoPerc)}%</div><div class="kpi-sub ${prodOk ? "ok" : "nok"}">máx ${par.regras.tetoCustoProducao}%</div></div>
+    <div class="kpi"><div class="kpi-label">Despesas Gerais</div><div class="kpi-val ${despOk ? "ok" : "nok"}">${fN(par.percDespesasGerais)}%</div><div class="kpi-sub ${despOk ? "ok" : "nok"}">máx ${tetoGeraisTxt}%</div></div>
   </div>
 
   <h2>Resumo Financeiro</h2>
@@ -320,10 +323,10 @@ function DetalheRelatorio({ plano, totalRecebidoOPP = 0 }) {
           <KPI label="Valor do Contrato" value={fmt(par.V)} ok={par.V > 0} />
           <KPI label="Receita Líquida" value={fmt(par.receitaLiquida)} ok={par.receitaLiquida > 0} />
           <KPI label="Custo Total" value={fmt(par.totalCustos)} ok={true} />
-          <KPI label="Lucro Estimado" value={fmt(par.lucro)} ok={margemOk} sub={`${fmtN(par.lucroPerc)}% (mín 23%)`} />
+          <KPI label="Lucro Estimado" value={fmt(par.lucro)} ok={margemOk} sub={`${fmtN(par.lucroPerc)}% (mín ${par.regras.margemMinima}%)`} />
           <KPI label="Terceirizados" value={`${fmtN(par.percTerceiros)}%`} ok={tercOk} sub="máx 20% do contrato" />
-          <KPI label="Custo Produção" value={`${fmtN(par.custoProducaoPerc)}%`} ok={prodOk} sub="máx 30%" />
-          <KPI label="Despesas Gerais" value={`${fmtN(par.percDespesasGerais)}%`} ok={despOk} sub="máx 7,5%" />
+          <KPI label="Custo Produção" value={`${fmtN(par.custoProducaoPerc)}%`} ok={prodOk} sub={`máx ${par.regras.tetoCustoProducao}%`} />
+          <KPI label="Despesas Gerais" value={`${fmtN(par.percDespesasGerais)}%`} ok={despOk} sub={`máx ${tetoGeraisTxt}%`} />
         </div>
 
         {/* Resumo Financeiro */}
@@ -740,8 +743,8 @@ export default function RelatoriosPlanejamentoPAR() {
           const estaAberto = aberto === p.ID_Projeto
           const detalhe = detalhes[p.ID_Projeto]
           const d = detalhe?.dadosCompletos || {}
-          const par = detalhe ? calcPAR(d) : null
-          const margemOk = par ? par.lucroPerc >= 23 : true
+          const par = detalhe ? calcPAR(d, p.Criado_Em) : null
+          const margemOk = par ? par.lucroPerc >= par.regras.margemMinima : true
 
           return (
             <div key={p.ID_Projeto} style={{ background: T.card, borderRadius: 14, border: `1.5px solid ${estaAberto ? "#7C3AED" : T.border}`, overflow: "hidden", transition: "border-color 0.2s" }}>
