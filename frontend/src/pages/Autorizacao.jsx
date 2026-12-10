@@ -53,7 +53,7 @@ export function AutorizacaoView({ a, c, ocupado, aoCiencia, aoDecidir, aoEncamin
           {a.status === 'Aguardando validação' && validador && a.decisao === 'Aprovado' && <button disabled={ocupado} onClick={aoEncaminhar} style={botao('#15803D')}>Encaminhar ao Financeiro</button>}
           {a.status === 'Aguardando validação' && validador && a.decisao === 'Reprovado' && <button disabled={ocupado} onClick={aoEncerrar} style={botao('#64748B')}>Encerrar (aceitar a reprovação)</button>}
           {a.status === 'Aguardando validação' && validador && <button disabled={ocupado} onClick={aoDevolver} style={botao('#B45309')}>Devolver à diretoria (pedir reavaliação)</button>}
-          {a.status === 'Aguardando validação' && !validador && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação de {a.cientePor}.</span>}
+          {a.status === 'Aguardando validação' && !validador && <span style={{ fontSize: 13, color: c.suave }}>Aguardando a validação do Diretor Administrativo.</span>}
           {a.status === 'Encaminhada ao Financeiro' && <button disabled={ocupado} onClick={aoBaixar} style={botao('#1E3A8A')}>Baixar o documento (PDF)</button>}
           {podeCancelar && <button disabled={ocupado} onClick={aoCancelar} style={{ ...botao('#fff'), color: c.ruim, border: `1px solid ${c.ruim}` }}>Cancelar a autorização</button>}
         </div>

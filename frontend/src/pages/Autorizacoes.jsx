@@ -80,7 +80,7 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
         <div style={caixa}>
           <b style={{ color: c.texto }}>Solicitar uma autorização</b>
           {!cand && <div style={{ marginTop: 8 }}><BotaoPar variante="primario" onClick={abrirPedido}>{lendo ? 'Lendo o OPP, pode levar até 1 minuto...' : 'Escolher o pagamento'}</BotaoPar></div>}
-          {cand?.listaAberta && !cand.listaAberta.liberada && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta (criada por {cand.listaAberta.criadaPor}, {cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
+          {cand?.listaAberta && !cand.listaAberta.liberada && <div style={{ marginTop: 8, color: c.ruim, fontSize: 13 }}>Há uma lista aberta ({cand.listaAberta.status}). Conclua ou cancele a lista antes: <Link to={`/pagamentos/${cand.listaAberta.id}`}>abrir a lista</Link>.</div>}
           {cand?.regraLivre && <div style={{ marginTop: 8, color: c.suave, fontSize: 13 }}>Período de teste: a solicitação excepcional está liberada, com ou sem lista aberta, até a primeira semana de fevereiro. Escolha a categoria e explique o motivo: os dados servirão para avaliar a regra.{cand.listaAberta ? ` Há uma lista aberta (${cand.listaAberta.status}); não escolha um pagamento que esteja encaminhado nela.` : ''}</div>}
           {cand && (!cand.listaAberta || cand.listaAberta.liberada) && (
             <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>

@@ -121,7 +121,7 @@ Confirme com o Financeiro se a baixa ficou pendente. Encaminhar mesmo assim?`
           </div>
           {cand?.listaAberta && (
             <div style={{ background: '#FEF3C7', border: '1px solid #F59E0B', color: '#92400E', borderRadius: 10, padding: '10px 14px', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-              Já existe uma lista aberta, criada por {cand.listaAberta.criadaPor} ({cand.listaAberta.status}). Só uma lista fica aberta por vez: <Link to={`/pagamentos/${cand.listaAberta.id}`} style={{ color: '#7C3AED' }}>abra essa lista</Link> e conclua ou cancele antes de montar outra.
+              Já existe uma lista aberta ({cand.listaAberta.status}), criada em {dataBR(String(cand.listaAberta.criadaEm || '').slice(0, 10))}. Só uma lista fica aberta por vez: <Link to={`/pagamentos/${cand.listaAberta.id}`} style={{ color: '#7C3AED' }}>abra essa lista</Link> e conclua ou cancele antes de montar outra.
             </div>
           )}
           {!cand ? <div style={{ color: c.suave, fontSize: 13 }}>Lendo o OPP...</div> : (

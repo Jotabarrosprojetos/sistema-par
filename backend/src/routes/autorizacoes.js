@@ -241,7 +241,7 @@ router.post('/:id/ciencia', serializar((r) => 'aut-' + r.params.id), async (req,
     if (ap.length < 2) return res.status(409).json({ error: MSG_MIN });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agoraISO(), Aprovadores_IDs: JSON.stringify(ap.map((u) => String(u.ID))) });
     registrarAuditoria({ tabela: TABELA, acao: 'CIENCIA', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}), com ciência de ${nome(req)}, aguarda a aprovação de um dos diretores.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}), com ciência do Diretor Administrativo, aguarda a aprovação de um dos diretores.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -260,7 +260,7 @@ router.post('/:id/decisao', serializar((r) => 'aut-' + r.params.id), async (req,
     if (decisao === 'Reprovado' && m.length < 10) return res.status(400).json({ error: 'Explique o motivo da reprovação (mínimo 10 caracteres).' });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Decisao: decisao, Decidida_Por_ID: String(req.user.id), Decidida_Por: nome(req), Decidida_Em: agoraISO(), Decisao_Motivo: m.slice(0, 400) });
     registrarAuditoria({ tabela: TABELA, acao: decisao === 'Aprovado' ? 'APROVACAO' : 'REPROVACAO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECIDIDA', mensagem: `${nome(req)} ${decisao === 'Aprovado' ? 'aprovou' : 'reprovou'} a autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}). Aguarda a validação de ${c.a.Ciente_Por}.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    try { await createAlert({ tipo: 'AUTORIZACAO_DECIDIDA', mensagem: `Um diretor aprovador ${decisao === 'Aprovado' ? 'aprovou' : 'reprovou'} a autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}). Aguarda a validação do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -286,7 +286,7 @@ router.post('/:id/encaminhar', serializar((r) => 'aut-' + r.params.id), async (r
     nova.Codigo_Autenticidade = A.codigoDeAutenticidade(nova, segredo);
     await db.updateRowById(TABELA, 'ID', c.a.ID, nova);
     registrarAuditoria({ tabela: TABELA, acao: 'ENCAMINHADA_AO_FINANCEIRO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_ENCAMINHADA', mensagem: `Autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}) encaminhada ao Financeiro por ${nome(req)}. Documento ${A.numeroDoDocumento(c.a)}.`, nivel: 'info', setorDestino: ['Financeiro'] }); } catch { /* cortesia */ }
+    try { await createAlert({ tipo: 'AUTORIZACAO_ENCAMINHADA', mensagem: `Autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}) encaminhada ao Financeiro pelo Diretor Administrativo. Documento ${A.numeroDoDocumento(c.a)}.`, nivel: 'info', setorDestino: ['Financeiro'] }); } catch { /* cortesia */ }
     res.json({ ok: true, codigo: nova.Codigo_Autenticidade });
   } catch (err) { next(err); }
 });
@@ -303,7 +303,7 @@ router.post('/:id/devolver', serializar((r) => 'aut-' + r.params.id), async (req
     hist.push({ por: nome(req), em: agoraISO(), justificativa: j.slice(0, 600), decisaoAnterior: c.a.Decisao, decididaPor: c.a.Decidida_Por, motivoAnterior: c.a.Decisao_Motivo });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Decisao: '', Decidida_Por_ID: '', Decidida_Por: '', Decidida_Em: '', Decisao_Motivo: '', Devolucoes: JSON.stringify(hist) });
     registrarAuditoria({ tabela: TABELA, acao: 'DEVOLVIDA_PARA_REAVALIACAO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `${nome(req)} pediu a reavaliação da autorização de pagamento a ${c.a.Fornecedor}. Justificativa: ${j.slice(0, 200)}`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `O Diretor Administrativo pediu a reavaliação da autorização de pagamento a ${c.a.Fornecedor}. Justificativa: ${j.slice(0, 200)}`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });

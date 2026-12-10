@@ -124,9 +124,9 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           <div style={{ color: c.suave, fontSize: 12 }}>{i.descricao}</div>
           {i.faturaCartao && <ComprasDaFatura idLista={lista.id} idItem={i.id} c={c} />}
           {(i.categoria || i.centroCusto || i.cliente || i.setor) && <div style={{ fontSize: 11, color: c.fraco }}>{[i.categoria, i.centroCusto, i.cliente, i.setor].filter(Boolean).join(' · ')}</div>}
-          {i.obsCiencia && <div style={{ fontSize: 12, marginTop: 3, color: '#1D4ED8', fontWeight: 600 }}>Observação do Diretor Administrativo: {i.obsCiencia}</div>}
+          {i.obsCiencia && <div style={{ fontSize: 12, marginTop: 3, color: '#1D4ED8', fontWeight: 600 }}>Observação do {quem(cargoCi, i.obsPor)}: {i.obsCiencia}</div>}
           {aviso}
-          {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado pelo Diretor Administrativo{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
+          {i.vetadoPor && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 3, color: '#B91C1C' }}>Vetado pelo {quem(cargoCi, i.vetadoPor)}{i.vetadoEm ? ` em ${new Date(i.vetadoEm).toLocaleString('pt-BR')}` : ''}</div>}
           {i.conferencia && (
             <details style={{ marginTop: 3, fontSize: 12 }}>
               <summary style={{ cursor: 'pointer', fontWeight: 700, color: COR_CONF[i.conferencia.situacao] }}>{ROTULO_CONF[i.conferencia.situacao]} · {i.conferencia.resumo}</summary>
@@ -270,7 +270,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
       {naCiencia && devolvendo && (
         <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>
           <div style={{ fontWeight: 800, color: c.texto, marginBottom: 4 }}>Devolver ao {cargoC} para ajuste</div>
-          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>Escreva o que não localizou ou o que ela deve ajustar. A lista volta para ela e a Diretoria não a vê enquanto isso. Os itens desmarcados em "Segue p/ aprovação" vão como "não localizado".</div>
+          <div style={{ fontSize: 12, color: c.suave, marginBottom: 6 }}>Escreva o que não localizou ou o que o {cargoC} deve ajustar. A lista volta para o {cargoC} e a Diretoria não a vê enquanto isso. Os itens desmarcados em "Segue p/ aprovação" vão como "não localizado".</div>
           <textarea value={consideracao} onChange={(e) => setConsideracao(e.target.value)} rows={4} placeholder="Considerações para o Financeiro (mínimo 10 caracteres)" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, border: `1px solid ${c.borda}`, background: c.bg || c.card, color: c.texto }} />
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button disabled={ocupado || consideracao.trim().length < 10} onClick={() => aoDevolverAjuste(consideracao.trim(), encaminhados.filter((i) => vetar[i.id]).map((i) => i.id))} style={botao(c, true)}>Devolver com as considerações</button>

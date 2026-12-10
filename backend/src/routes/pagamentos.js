@@ -442,7 +442,7 @@ router.post('/listas/:id/concluir', async (req, res, next) => {
     const todos = ids.every((id) => concluidos.some((x) => String(x.porId) === id));
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Concluidos: JSON.stringify(concluidos), ...(todos ? { Fechada_Por: nome(req), Fechada_Em: agoraISO() } : {}) });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CONCLUSAO_DO_APROVADOR', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { todosConcluiram: todos }, usuario: req.user });
-    if (todos) { try { await createAlert({ tipo: 'PAGAMENTOS_VALIDACAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) decidida pelos aprovadores: aguarda a validação de ${c.lista.Ciente_Por}.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ } }
+    if (todos) { try { await createAlert({ tipo: 'PAGAMENTOS_VALIDACAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) decidida pelos aprovadores: aguarda a validação do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ } }
     res.json({ ok: true, todosConcluiram: todos });
   } catch (err) { next(err); }
 });
