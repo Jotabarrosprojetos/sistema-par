@@ -16,9 +16,17 @@ const dia = (v) => String(v || '').slice(0, 10)
  * a base do documento é a O.S. da observação do título; a NF mesmo vem no texto, "NF_Nº 009"). Nr_NF nesse formato é o documento do OPP,
  * não nota fiscal: não conta como faturado e aparece na tela com o nome certo.
  */
-export const ehDocumentoOPP = (v) => /^\d+\s*-\s*\d+$/.test(String(v || '').trim())
-export const nfDaMedicao = (m) => (m && m.Nr_NF && !ehDocumentoOPP(m.Nr_NF) ? String(m.Nr_NF) : '')
-export const documentoOPPDaMedicao = (m) => (m && ehDocumentoOPP(m.Nr_NF) ? String(m.Nr_NF).trim() : '')
+// Regra estreita (revisão de 10/12/2026): só é documento do OPP quando a base antes do hífen é a O.S. (ou OC) da própria linha e a parcela tem 1 a 2
+// dígitos. "503 - 1" numa linha sem O.S. 503 continua valendo como NF, porque o OPP também pode gravar "NF - parcela".
+export const ehDocumentoOPP = (m) => {
+  const mt = /^(\d+)\s*-\s*(\d{1,2})$/.exec(String((m && m.Nr_NF) || '').trim())
+  if (!mt) return false
+  const so = (v) => String(v == null ? '' : v).replace(/\D/g, '').replace(/^0+/, '')
+  const base = so(mt[1])
+  return !!base && (base === so(m.Nr_OS_OPP) || base === so(m.OC))
+}
+export const nfDaMedicao = (m) => (m && m.Nr_NF && !ehDocumentoOPP(m) ? String(m.Nr_NF) : '')
+export const documentoOPPDaMedicao = (m) => (ehDocumentoOPP(m) ? String(m.Nr_NF).trim() : '')
 
 /** 1 medição (sem O.S. e sem nota) · 2 a faturar (com O.S., sem nota) · 3 faturado (com nota, sem baixa) · 4 recebido (com baixa). */
 export function momentoDaMedicao(m) {
