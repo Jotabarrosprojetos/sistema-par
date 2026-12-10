@@ -23,7 +23,7 @@ export function filtrarItens(itens, f, meus = {}) {
   const termo = norm(f.texto.trim())
   return itens.filter((i) => {
     if (termo) {
-      const palheiro = norm([i.fornecedor, i.descricao, i.categoria, i.centroCusto, i.cliente, i.setor, i.obsCiencia, i.valorCentavos != null ? (i.valorCentavos / 100).toFixed(2) : ''].filter(Boolean).join(' | '))
+      const palheiro = norm([i.fornecedor, i.descricao, i.categoria, i.centroCusto, i.cliente, i.setor, i.obsCiencia, i.valorCentavos != null ? `${(i.valorCentavos / 100).toFixed(2)} ${(i.valorCentavos / 100).toFixed(2).replace('.', ',')} ${(i.valorCentavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''].filter(Boolean).join(' | '))
       if (!palheiro.includes(termo)) return false
     }
     if (f.situacao === 'semMeuVoto') { if ((meus[i.id] && meus[i.id].decisao) || i.meuVoto) return false }
@@ -74,7 +74,7 @@ export function votosPorAprovador(i, aprovadores = []) {
   return (i.votos || []).map((v) => `Diretor (${v.por}): ${v.decisao}${v.excepcional ? ' (excepcional)' : ''}${v.motivo ? ` - ${v.motivo}` : ''}`)
 }
 
-export const CABECALHO_EXPORT = ['Bloco', 'Vencimento', 'Dias de atraso', 'Fornecedor', 'Descrição', 'Categoria', 'Centro de custo', 'Cliente', 'Setor', 'Valor (R$)', 'Situação', 'Votos', 'Observação']
+export const CABECALHO_EXPORT = ['Bloco', 'Vencimento', 'Dias de atraso', 'Fornecedor', 'Descrição', 'Categoria', 'Centro de custo', 'Cliente', 'Setor', 'Valor (R$)', 'Situação', 'Votos', 'Observação', 'Avisos']
 
 /** Linhas para a planilha: cada bloco ({nome, itens}) na ordem em que aparece na tela. Valor sai como número. */
 export function linhasExport(blocos, aprovadores = []) {
@@ -95,6 +95,7 @@ export function linhasExport(blocos, aprovadores = []) {
         `${i.situacao || ''}${i.excepcional ? ' (excepcional)' : ''}`,
         votosPorAprovador(i, aprovadores).join('; '),
         i.obsCiencia || '',
+        [i.aviso, i.divergencia ? 'Divergência entre os aprovadores' : '', i.vetadoPor ? 'Vetado' : '', i.faturaCartao ? 'Fatura do cartão' : ''].filter(Boolean).join('; '),
       ])
     }
   }

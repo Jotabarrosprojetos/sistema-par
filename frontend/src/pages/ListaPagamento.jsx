@@ -234,7 +234,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
       const linhas = linhasExport([{ nome: 'Encaminhados', itens: visiveis(encaminhados) }, { nome: 'Não encaminhados', itens: visiveis(demais) }], lista.aprovadores || [])
       if (linhas.length === 0) { toast.error('Nenhum pagamento para exportar com os filtros escolhidos.'); return }
       const ws = XLSX.utils.aoa_to_sheet([CABECALHO_EXPORT, ...linhas])
-      ws['!cols'] = [16, 12, 10, 34, 40, 18, 20, 22, 16, 14, 16, 50, 30].map((wch) => ({ wch }))
+      ws['!cols'] = [16, 12, 10, 34, 40, 18, 20, 22, 16, 14, 16, 50, 30, 40].map((wch) => ({ wch }))
       linhas.forEach((_, k) => { const cel = ws[XLSX.utils.encode_cell({ r: k + 1, c: 9 })]; if (cel) cel.z = '#,##0.00' })
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Pagamentos')
@@ -359,7 +359,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           </select>
         </label>
         {mostraVoto && (() => {
-          const { aprovaveis, deFora } = separarParaAprovarTodos(encaminhados, meus)
+          const { aprovaveis, deFora } = separarParaAprovarTodos(visiveis(encaminhados), meus) // só o que está na tela: com filtro, o que está escondido não é aprovado em bloco
           if (aprovaveis.length === 0 && deFora.length === 0) return null
           return (
             <>
@@ -396,6 +396,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
         </span>
       </div>
       <style>{'.so-imprime { display: none } @media print { .so-imprime { display: block !important } }'}</style>
+      {!(encaminhada || validando) && <div className="so-imprime" style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: '#000' }}>RASCUNHO: lista em andamento ({lista.status}). Não é o registro final do que foi aprovado.</div>}
       {filtrando && <div className="so-imprime" style={{ fontSize: 12, marginBottom: 8, color: '#000' }}>Filtros aplicados: {rotuloFiltros()}</div>}
       {naCiencia && obsAberta && (
         <div className="nao-imprime" style={{ background: c.card, border: `1px solid ${c.borda}`, borderRadius: 14, padding: '12px 18px', marginBottom: 16 }}>

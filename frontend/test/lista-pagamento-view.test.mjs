@@ -77,3 +77,13 @@ test('linhas de exportação: valor numérico, data BR e bloco', () => {
   assert.equal(linhas[0][10], 'Aprovado')
   assert.equal(linhas[1][9], 5000)
 })
+
+test('busca por valor aceita vírgula e milhar', () => {
+  assert.deepEqual(filtrarItens(itens, { ...FILTROS_VAZIOS, texto: '1.200,50' }).map((i) => i.id), [2])
+  assert.deepEqual(filtrarItens(itens, { ...FILTROS_VAZIOS, texto: '900,00' }).map((i) => i.id), [3])
+})
+
+test('exportação leva os avisos', () => {
+  const l = linhasExport([{ nome: 'X', itens: [{ ...itens[0], aviso: 'Já aprovado antes', divergencia: true, faturaCartao: true }] }])
+  assert.equal(l[0][13], 'Já aprovado antes; Divergência entre os aprovadores; Fatura do cartão')
+})
