@@ -73,12 +73,13 @@ function ComprasDaFatura({ idLista, idItem, c }) {
   )
 }
 
-export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, aoObservacao, aoBuscarNovos, aoIncluirNovos, ocupado, meuId }) {
+export function ListaView({ saldoCentavos = null, lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, aoConcluir, aoEncaminhar, aoDevolver, aoCancelar, aoDevolverAjuste, aoAjustar, aoReenviar, aoObservacao, aoBuscarNovos, aoIncluirNovos, ocupado, meuId }) {
   const perm = lista.permissoes
   const cargoC = lista.criadaPorCargo || 'Financeiro' // cargo ou setor no lugar do nome da pessoa nas ações e orientações
   const cargoCi = lista.cientePorCargo || 'Diretor Administrativo'
   const quem = (cargo, nome) => (nome ? `${cargo} (${nome})` : cargo)
   const [vetar, setVetar] = useState({})
+  const [cienteSaldo, setCienteSaldo] = useState(false) // declaração do aprovador de que sabe que o saldo projetado fica negativo
   const [fechados, setFechados] = useState({}) // blocos recolhidos (seta no título); ao imprimir, tudo aparece
   const [devolvendo, setDevolvendo] = useState(false)
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS) // filtros só de tela (não gravam nada)
@@ -98,6 +99,11 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
   const validando = lista.status === 'Aguardando validação'
   const encaminhada = lista.status === 'Encaminhada ao Financeiro'
   const emAjuste = lista.status === 'Devolvida para ajuste'
+  // Saldo projetado de quem decide: saldo das contas menos o que ele marcou como Aprovado agora (o servidor refaz a conta ao concluir).
+  const aprovadoAgoraCent = lista.itens.filter((i) => ((meus[i.id] && meus[i.id].decisao) || i.meuVoto) === 'Aprovado').reduce((s, i) => s + i.valorCentavos, 0)
+  const projetadoAgora = saldoCentavos == null ? null : saldoCentavos - aprovadoAgoraCent
+  useEffect(() => { setCienteSaldo(false) }, [meus])
+  const exigeCiencia = decidindo && perm.aprova && !lista.jaConclui && projetadoAgora != null && projetadoAgora < 0
   const euAjusto = emAjuste && perm.encaminha && String(lista.criadaPorId) === String(meuId)
   const aberta = !['Encaminhada ao Financeiro', 'Cancelada'].includes(lista.status)
   const encaminhados = lista.itens.filter((i) => i.encaminhado)
@@ -280,6 +286,21 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {lista.canceladaEm ? <> Cancelada por <b>{lista.canceladaPor}</b> em {hora(lista.canceladaEm)}: {lista.canceladaMotivo}.</> : null}
           {lista.oppLidoEm ? <> Dados do OPP lidos em {hora(lista.oppLidoEm)}.</> : null}
         </div>
+        {lista.concluidos.some((x) => x.projetadoCentavos != null) && (
+          <div style={{ marginTop: 10, fontSize: 13 }}>
+            <div style={{ fontWeight: 800 }}>Saldo projetado e ciência dos diretores</div>
+            {lista.concluidos.map((x, k) => {
+              const neg = x.projetadoCentavos != null && x.projetadoCentavos < 0
+              return (
+                <div key={k} style={{ marginTop: 4, padding: '4px 8px', borderLeft: `4px solid ${neg ? '#B91C1C' : '#15803D'}`, background: neg ? '#FEE2E2' : 'transparent', color: neg ? '#7F1D1D' : c.texto }}>
+                  Diretor ({x.por}) concluiu em {hora(x.em)}: saldo das contas {x.saldoCentavos == null ? 'indisponível' : reais(x.saldoCentavos)} (lido no OPP{x.saldoLidoEm ? ` em ${hora(x.saldoLidoEm)}` : ''}), aprovado por ele {reais(x.aprovadoCentavos)}, <b>saldo projetado {x.projetadoCentavos == null ? 'não calculado' : reais(x.projetadoCentavos)}</b>.
+                  {x.cienteSaldoNegativo ? <b> Declarou estar ciente de que o saldo projetado fica negativo, em {hora(x.em)}.</b> : ''}
+                </div>
+              )
+            })}
+            {validando && perm.daCiencia && lista.concluidos.some((x) => x.cienteSaldoNegativo) && <div className="nao-imprime" style={{ marginTop: 6, color: '#B91C1C', fontWeight: 700 }}>Há diretor que aprovou deixando o saldo projetado negativo, com ciência registrada acima.</div>}
+          </div>
+        )}
         {lista.observacao && <div style={{ fontSize: 13, color: c.texto, marginTop: 6 }}>Observação: {lista.observacao}</div>}
         {(lista.ajustes || []).length > 0 && (
           <div style={{ marginTop: 8, fontSize: 13, color: '#B45309' }}>
@@ -295,12 +316,12 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           // Diretoria decidindo: solicitado = o que foi encaminhado; aprovação = o que está como Aprovado na decisão em andamento (inclui o que a Diretoria acrescentou).
           if (decidindo && perm.aprova) {
             const aprovadoAgora = (i) => ((meus[i.id] && meus[i.id].decisao) || i.meuVoto) === 'Aprovado'
-            return <SomasSelecao c={c} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={lista.itens.filter(aprovadoAgora).reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={lista.itens.filter(aprovadoAgora).length} />
+            return <SomasSelecao c={c} saldoCentavos={saldoCentavos} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={lista.itens.filter(aprovadoAgora).reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={lista.itens.filter(aprovadoAgora).length} />
           }
           // Paulo na ciência: solicitado = o que a lista encaminhou; para aprovação = o que continua marcado; o saldo é o que fica vetado.
           if (naCiencia) {
             const seguem = encaminhados.filter((i) => !vetar[i.id])
-            return <SomasSelecao c={c} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={seguem.reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={seguem.length} />
+            return <SomasSelecao c={c} saldoCentavos={saldoCentavos} solicitadoCentavos={encaminhados.reduce((s, i) => s + i.valorCentavos, 0)} selecionadoCentavos={seguem.reduce((s, i) => s + i.valorCentavos, 0)} qtdSolicitado={encaminhados.length} qtdSelecionado={seguem.length} />
           }
           // Quem montou a lista, devolvida para ajuste: solicitado = tudo o que a lista trouxe; para aprovação = o que está encaminhado agora.
           if (emAjuste && perm.encaminha) {
@@ -325,6 +346,15 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
             {lista.conciliacao.emAberto > 0 ? ' O que continua em aberto depois de pago precisa de baixa, senão volta na próxima lista.' : ''}
           </div>
         )}
+        {exigeCiencia && (
+          <div style={{ marginTop: 12, border: '2px solid #B91C1C', background: '#FEE2E2', color: '#7F1D1D', borderRadius: 10, padding: '10px 14px', fontSize: 13 }}>
+            <b>Atenção: aprovando estes pagamentos o saldo projetado fica NEGATIVO em {reais(projetadoAgora)}.</b> Saldo das contas hoje {reais(saldoCentavos)}; valor aprovado por você {reais(aprovadoAgoraCent)}.
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8, fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={cienteSaldo} onChange={(e) => setCienteSaldo(e.target.checked)} style={{ marginTop: 3 }} />
+              <span>Declaro estar ciente de que, ao autorizar estes pagamentos, o saldo projetado fica negativo em {reais(projetadoAgora)}. Esta declaração é registrada com o meu nome, a data e a hora.</span>
+            </label>
+          </div>
+        )}
         <div className="nao-imprime" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {naCiencia && (() => { const n = encaminhados.filter((i) => vetar[i.id]).length; const seguem = encaminhados.filter((i) => !vetar[i.id]); return <button disabled={ocupado || seguem.length === 0} onClick={() => aoCiencia(n > 0 ? seguem.map((i) => i.id) : undefined)} style={botao(c, true)}>{n > 0 ? `Mandar à Diretoria só os marcados (${seguem.length}) e vetar ${n}` : 'Passar à Diretoria (dar ciência)'}</button> })()}
           {naCiencia && <button disabled={ocupado} onClick={() => setDevolvendo((v) => !v)} style={botao(c)}>Devolver ao {cargoC} para ajuste</button>}
@@ -332,7 +362,7 @@ export function ListaView({ lista, c, meus, setMeus, aoCiencia, aoSalvarVotos, a
           {soLeitura && <span style={{ fontSize: 13, color: c.suave }}>Somente leitura: a lista aguarda a ciência do Diretor Administrativo. A decisão da Diretoria começa depois.</span>}
           {emAjuste && !euAjusto && <span style={{ fontSize: 13, color: c.suave }}>Com o {cargoC} para ajuste. O {cargoC} reenvia quando terminar.</span>}
           {mostraVoto && <button disabled={ocupado || nMeus === 0} onClick={aoSalvarVotos} style={botao(c, true)}>Salvar meus votos ({nMeus})</button>}
-          {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado} title={nMeus > 0 ? `Grava os ${nMeus} voto(s) marcados e conclui a sua decisão de uma vez` : 'Diga que terminou a sua decisão'} onClick={aoConcluir} style={botao(c)}>{nMeus > 0 ? 'Salvar e concluir a minha decisão' : 'Concluir a minha decisão'}</button>}
+          {decidindo && perm.aprova && !lista.jaConclui && <button disabled={ocupado || (exigeCiencia && !cienteSaldo)} title={exigeCiencia && !cienteSaldo ? 'Marque a declaração de ciência do saldo negativo para concluir' : nMeus > 0 ? `Grava os ${nMeus} voto(s) marcados e conclui a sua decisão de uma vez` : 'Diga que terminou a sua decisão'} onClick={() => aoConcluir(exigeCiencia && cienteSaldo)} style={botao(c)}>{nMeus > 0 ? 'Salvar e concluir a minha decisão' : 'Concluir a minha decisão'}</button>}
           {decidindo && lista.jaConclui && <span style={{ fontSize: 13, color: c.suave }}>Você concluiu. Aguardando o outro aprovador.</span>}
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoEncaminhar} style={botao(c, true)}>Autorizar o {cargoC} a pagar o aprovado</button>}
           {validando && perm.daCiencia && <button disabled={ocupado} onClick={aoDevolver} style={botao(c)}>Devolver à diretoria (pedido de reavaliação)</button>}
@@ -505,18 +535,25 @@ export default function ListaPagamento() {
         </div>
         <a href="/diretoria" target="_blank" rel="noopener noreferrer" style={{ ...botao(c), textDecoration: 'none', display: 'inline-block' }} title="Abre a Reunião da Diretoria em outra aba, sem sair desta lista">Abrir Reunião da Diretoria em nova aba</a>
       </div>
-      <ListaView lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
+      <ListaView saldoCentavos={saldo ? saldo.totalCentavos : null} lista={lista} c={c} meus={meus} setMeus={setMeus} ocupado={ocupado} meuId={lista.meuId}
         aoCiencia={(marcados) => acao(() => api.post(`/pagamentos/listas/${id}/ciencia`, marcados ? { marcados } : {}), marcados ? 'Ciência registrada; os não marcados ficaram vetados.' : 'Ciência registrada.')}
         aoSalvarVotos={() => acao(() => api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }), 'Votos salvos. A decisão ainda não foi enviada: clique em "Concluir a minha decisão" quando terminar.')}
-        aoConcluir={() => {
+        aoConcluir={(cienteSaldoNegativo) => {
           const n = Object.keys(meus).length
           const texto = n > 0 ? `Salvar os ${n} voto(s) marcados e concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.` : 'Concluir a sua decisão? Depois disso você só vota de novo se a lista for devolvida.'
           if (!window.confirm(texto)) return
           acao(async () => {
             let salvou = false
             if (n > 0) { await api.post(`/pagamentos/listas/${id}/votos`, { votos: Object.entries(meus).map(([idItem, v]) => ({ idItem, decisao: v.decisao, motivo: v.motivo })) }); salvou = true }
-            try { await api.post(`/pagamentos/listas/${id}/concluir`) }
-            catch (e) { if (salvou) { toast('Seus votos foram salvos, mas a decisão NÃO foi concluída.', { icon: '⚠️' }); await carregar() } throw e }
+            try { await api.post(`/pagamentos/listas/${id}/concluir`, cienteSaldoNegativo ? { cienteSaldoNegativo: true } : {}) }
+            catch (e) {
+              if (e.response?.data?.codigo === 'SALDO_NEGATIVO') { // o servidor leu o saldo de novo e ele fica negativo: atualiza o card e mostra a caixa de ciência
+                try { const r = await api.get('/diretoria/saldo-total'); setSaldo(r.data) } catch { /* mantém o que está na tela */ }
+                toast.error('O saldo projetado ficou negativo com o saldo atual do OPP. Marque a declaração de ciência e conclua de novo.', { duration: 8000 })
+                await carregar(); return
+              }
+              if (salvou) { toast('Seus votos foram salvos, mas a decisão NÃO foi concluída.', { icon: '⚠️' }); await carregar() } throw e
+            }
           }, 'Votos salvos e decisão concluída.')
         }}
         aoEncaminhar={() => { if (window.confirm('Encaminhar ao Financeiro o que foi aprovado? O que foi adiado fica de fora e a lista não muda mais.')) acao(() => api.post(`/pagamentos/listas/${id}/encaminhar`), 'Lista encaminhada ao Financeiro.') }}

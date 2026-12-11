@@ -6,7 +6,7 @@ const { authMiddleware } = require('../middleware/auth');
 const { serializar } = require('../utils/trava');
 const { registrarAuditoria } = require('../middleware/audit');
 const { createAlert } = require('../services/alertService');
-const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache } = require('../services/reuniaoDiretoriaService');
+const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache, carregarSaldosOpp } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
 const { conferirPagamento } = require('../utils/conferenciaPagamento');
@@ -74,6 +74,23 @@ async function carregarLista(id, fresco) {
   return { lista, itens, votos };
 }
 
+/**
+ * Saldo projetado de quem decide (Paulo e Beto, 11/12/2026): saldo das contas que contam (lido agora no OPP) menos o que ESTE aprovador
+ * marcou como Aprovado. Negativo exige a ciência expressa dele ao concluir. Sem leitura do OPP não trava (devolve saldo null) e a decisão
+ * registra que o saldo estava indisponível.
+ */
+async function saldoProjetadoDoVotante(c, idUsuario) {
+  const aprovadoCentavos = c.itens.reduce((t, i) => {
+    const meus = votosDoItem(c.votos, i.ID).filter((v) => String(v.porId) === String(idUsuario));
+    const ult = meus[meus.length - 1];
+    return ult && ult.decisao === 'Aprovado' ? t + (Number(i.Valor_Centavos) || 0) : t;
+  }, 0);
+  try {
+    const so = await carregarSaldosOpp(opp, true);
+    return { saldoCentavos: so.totalCentavos, aprovadoCentavos, projetadoCentavos: so.totalCentavos - aprovadoCentavos, saldoLidoEm: so.lidoEm };
+  } catch { return { saldoCentavos: null, aprovadoCentavos, projetadoCentavos: null, saldoLidoEm: '' }; }
+}
+
 function votosDoItem(votos, idItem) {
   return votos.filter((v) => String(v.ID_Item) === String(idItem))
     .sort((a, b) => String(a.Em).localeCompare(String(b.Em)))
@@ -100,7 +117,7 @@ async function conciliarComOpp(itens) {
   } catch { return null; }
 }
 
-function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
+function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao, veSaldo = false) {
   const { ids, necessarios } = aprovadoresDaLista(lista, aoVivo);
   const status = P.statusLista(lista);
   const encaminhada = status === P.STATUS.ENCAMINHADA;
@@ -133,7 +150,7 @@ function detalhar(lista, itens, votos, aoVivo, meuId, conciliacao) {
     oppLidoEm: lista.Opp_Lido_Em || '', status, cientePor: lista.Ciente_Por || '', cienteEm: lista.Ciente_Em || '',
     fechadaPor: lista.Fechada_Por || '', fechadaEm: lista.Fechada_Em || '', encaminhadaPor: lista.Encaminhada_Por || '', encaminhadaEm: lista.Encaminhada_Em || '',
     canceladaPor: lista.Cancelada_Por || '', canceladaEm: lista.Cancelada_Em || '', canceladaMotivo: lista.Cancelada_Motivo || '',
-    concluidos: concl.map((x) => ({ por: x.por, em: x.em })), jaConclui: concl.some((x) => String(x.porId) === String(meuId)),
+    concluidos: concl.map((x) => ({ por: x.por, em: x.em, cienteSaldoNegativo: x.cienteSaldoNegativo === true, ...(veSaldo ? { saldoCentavos: x.saldoCentavos == null ? null : x.saldoCentavos, aprovadoCentavos: x.aprovadoCentavos == null ? null : x.aprovadoCentavos, projetadoCentavos: x.projetadoCentavos == null ? null : x.projetadoCentavos, saldoLidoEm: x.saldoLidoEm || '' } : {}) })), jaConclui: concl.some((x) => String(x.porId) === String(meuId)),
     devolucoes, ajustes: P.ajustesDe(lista), aprovadoresNecessarios: necessarios, aprovadoresIds: ids, itens: its, totais: P.totais(its),
     conciliacao: conciliacao ? { baixados: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'BAIXADO').length, emAberto: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'EM_ABERTO').length, naoLocalizados: its.filter((i) => i.situacao === 'Aprovado' && i.opp === 'NAO_LOCALIZADO').length } : null,
   };
@@ -336,7 +353,7 @@ router.get('/listas/:id', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const usuarios = await db.readSheet('USER');
     const cargoDe = (idU) => P.cargoDoUsuario(usuarios.find((u) => String(u.ID) === String(idU)));
-    const det = detalhar(c.lista, c.itens, c.votos, await aprovadoresAtivos(), req.user.id, conciliacao);
+    const det = detalhar(c.lista, c.itens, c.votos, await aprovadoresAtivos(), req.user.id, conciliacao, ['Diretoria', 'Financeiro'].includes(req.user.perfilCadastro));
     const aprovadores = (det.aprovadoresIds || []).map((idU) => ({ id: String(idU), nome: ((usuarios.find((u) => String(u.ID) === String(idU)) || {}).Nome) || '' }));
     res.json({ ...det, aprovadores, criadaPorCargo: cargoDe(c.lista.Criada_Por_ID) || 'Financeiro', cientePorCargo: cargoDe(c.lista.Ciente_Por_ID) || 'Diretor Administrativo', permissoes: { encaminha: c.p.encaminha, aprova: c.p.aprova, daCiencia: c.p.daCiencia }, meuId: String(req.user.id) });
   } catch (err) { next(err); }
@@ -477,10 +494,14 @@ router.post('/listas/:id/concluir', async (req, res, next) => {
       return !P.ultimosVotos(vs).some((v) => String(v.porId) === String(req.user.id));
     });
     if (semMeuVoto.length) return res.status(409).json({ error: `Faltam ${semMeuVoto.length} pagamento(s) sem o seu voto. Aprove ou adie cada um (adiar pede o motivo).`, codigo: 'FALTAM_VOTOS', faltam: semMeuVoto.map((i) => i.ID) });
-    concluidos.push({ porId: String(req.user.id), por: nome(req), em: agoraISO() });
+    const sp = await saldoProjetadoDoVotante(c, req.user.id);
+    const negativo = sp.projetadoCentavos != null && sp.projetadoCentavos < 0;
+    const ciente = !!(req.body && req.body.cienteSaldoNegativo === true);
+    if (negativo && !ciente) return res.status(409).json({ error: 'Com o que você aprovou, o saldo projetado fica negativo. Para concluir, declare que está ciente.', codigo: 'SALDO_NEGATIVO', saldoCentavos: sp.saldoCentavos, aprovadoCentavos: sp.aprovadoCentavos, projetadoCentavos: sp.projetadoCentavos });
+    concluidos.push({ porId: String(req.user.id), por: nome(req), em: agoraISO(), saldoCentavos: sp.saldoCentavos, aprovadoCentavos: sp.aprovadoCentavos, projetadoCentavos: sp.projetadoCentavos, saldoLidoEm: sp.saldoLidoEm, cienteSaldoNegativo: negativo && ciente });
     const todos = ids.every((id) => concluidos.some((x) => String(x.porId) === id));
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Concluidos: JSON.stringify(concluidos), ...(todos ? { Fechada_Por: nome(req), Fechada_Em: agoraISO() } : {}) });
-    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CONCLUSAO_DO_APROVADOR', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { todosConcluiram: todos }, usuario: req.user });
+    registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CONCLUSAO_DO_APROVADOR', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { todosConcluiram: todos, saldoCentavos: sp.saldoCentavos, aprovadoCentavos: sp.aprovadoCentavos, projetadoCentavos: sp.projetadoCentavos, cienteSaldoNegativo: negativo && ciente }, usuario: req.user });
     if (todos) { try { await createAlert({ tipo: 'PAGAMENTOS_VALIDACAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) decidida pelos aprovadores: aguarda a validação do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ } }
     res.json({ ok: true, todosConcluiram: todos });
   } catch (err) { next(err); }

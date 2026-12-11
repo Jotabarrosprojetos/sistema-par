@@ -45,7 +45,8 @@ const despesas = Array.from({ length: 10 }, (_, i) => ({
 }));
 despesas.push({ id_conta_pag: 'ATR', vencimento_pag: em(-5), nome_fornecedor: 'ATRASADO', valor_pag: '700,00', liquidado_pag: 'Nao', nome_conta: 'Atrasada', lixeira: 'Nao' });
 injetar('src/services/googleSheetsService.js', bancoFalso);
-injetar('src/services/oppService.js', { listarDespesas: async () => despesas, listarReceitas: async () => [] });
+let saldoFalsoReais = null; // null = leitura do saldo falha (OPP fora); número = saldo único que conta
+injetar('src/services/oppService.js', { listarDespesas: async () => despesas, listarReceitas: async () => [], oppRequest: async (m, caminho) => { if (saldoFalsoReais === null) throw new Error('OPP fora'); return String(caminho).includes('offset=0') ? { data: [{ id_banco_cad: 'B1', nome_banco_cad: 'Itaú Conta', saldo: String(saldoFalsoReais) }] } : { data: [] }; } });
 injetar('src/services/medicoesService.js', { calcularMedicoesComOPP: async () => [] });
 injetar('src/services/alertService.js', { createAlert: async (a) => { alertas.push(a); }, checkAllAlerts: async () => {} });
 injetar('src/middleware/audit.js', { auditMiddleware: () => (q, s, n) => n(), registrarRecusa: () => (q, s, n) => n(), registrarAuditoria: async (a) => { auditorias.push(a); } });
@@ -236,7 +237,21 @@ test('o Paulo devolve com justificativa (pedido de reavaliação); os dois decid
   assert.equal(volta.itens.find((i) => i.idTitulo === 'T7').votos.length, 2, 'os votos anteriores continuam e podem ser mudados');
   // Cláudio reavalia e aprova o T7; ambos concluem de novo
   assert.equal((await chamar('claudio', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/votos`, { votos: [{ idItem: t7, decisao: 'Aprovado' }] })).status, 200);
-  for (const q of ['beto', 'claudio']) assert.equal((await chamar(q, 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`)).status, 200, q);
+  // saldo projetado (11/12/2026): com o saldo menor que o aprovado, concluir exige a ciência expressa; ela fica registrada com valores e hora
+  saldoFalsoReais = 1000;
+  const barrado = await chamar('beto', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`);
+  assert.equal(barrado.status, 409); assert.equal(barrado.corpo.codigo, 'SALDO_NEGATIVO');
+  assert.equal(barrado.corpo.saldoCentavos, 100000);
+  assert.equal(barrado.corpo.projetadoCentavos, 100000 - barrado.corpo.aprovadoCentavos); assert.ok(barrado.corpo.projetadoCentavos < 0);
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`, { cienteSaldoNegativo: 'sim' })).status, 409, 'só true vale');
+  assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`, { cienteSaldoNegativo: true })).status, 200);
+  saldoFalsoReais = 1000000; // o Cláudio tem saldo de sobra: conclui sem declaração e nada fica marcado como ciente
+  assert.equal((await chamar('claudio', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/concluir`)).status, 200);
+  const cc = (await chamar('paulo', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).corpo.concluidos;
+  const cb = cc.find((x) => x.por === 'Beto'); const ccl = cc.find((x) => x.por === 'Cláudio');
+  assert.equal(cb.cienteSaldoNegativo, true); assert.ok(cb.projetadoCentavos < 0); assert.ok(cb.em);
+  assert.equal(ccl.cienteSaldoNegativo, false); assert.ok(ccl.projetadoCentavos > 0);
+  saldoFalsoReais = null;
   alertas.length = 0;
   assert.equal((await chamar('paulo', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/encaminhar`)).status, 200);
   assert.ok(alertas.some((a) => a.tipo === 'PAGAMENTOS_ENCAMINHADA' && a.setorDestino[0] === 'Financeiro'), 'avisa o Financeiro');
