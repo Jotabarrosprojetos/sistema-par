@@ -13,6 +13,14 @@ const { ehCentroAdministrativo } = require('./classificacaoPagamento');
 const cent = (v) => Math.round(parseDinheiro(v) * 100);
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const TOLERANCIA = 1; // 1 centavo
+/** Categorias do OPP que são terceirização de projeto: bloco 2.1 (Engenharia Especializada, Geologia, Topografia, Outros Serviços Técnicos) e qualquer
+ *  categoria que diga "terceirizado" ou "subcontratado" no nome (ex.: 3.2.8 Serviços Terceirizados Gerais, lançada no centro de um projeto). Mesmo critério do planejamento. */
+function ehCategoriaTerceirizacao(categoria) {
+  const cat = String(categoria || '').trim();
+  if (/^2\.1(\.|\s|$)/.test(cat)) return true;
+  const n = semAcento(cat);
+  return n.includes('terceiriz') || n.includes('subcontrat');
+}
 
 /** Mesmo fornecedor se um nome contém o outro (o OPP e o Par grafam razão social e nome fantasia de formas diferentes). Vazio não prova nada. */
 function mesmoFornecedor(a, b) {
@@ -47,6 +55,12 @@ function conferirPagamento(titulo, ctx = {}) {
   const contratos = (ctx.contratos || []).filter((c) => String(c.OC || '').trim() === oc && String(c.Status || '').toLowerCase() !== 'cancelado');
   const checks = [];
   if (contratos.length === 0) {
+    // Despesa do centro de custo (Beto, 11/12/2026): só as categorias 2.1.x (terceirização) ligam a contrato. Comissão, software, viagem e demais
+    // despesas lançadas no centro de um projeto já vêm ajustadas e não têm contrato no Par. Se a ordem TEM contrato, confere como sempre (acima).
+    const cat = String(titulo.categoria || '').trim();
+    if (cat && !ehCategoriaTerceirizacao(cat)) {
+      return { situacao: 'DESPESA_CENTRO', resumo: `Despesa do centro de custo (categoria ${cat}): não é terceirização, não exige contrato no Par.`, checks: [] };
+    }
     checks.push(check('Contrato no Par', false, `Nenhum contrato ativo no Par com a ordem de compra ${oc}.`));
     return fechar(checks);
   }
