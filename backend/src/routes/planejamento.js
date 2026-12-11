@@ -1844,6 +1844,56 @@ router.post('/:id/corrigir-centro-custo', authMiddleware, authorize(...PERFIS.ES
   } catch (err) { next(err); }
 });
 
+// POST /api/planejamento/:id/sincronizar-nome-centro-custo — só a Diretoria alinha o NOME do centro de custo ao que está no OPP, sem mexer no ID
+// (a trava do salvar não deixa o nome mudar; planos salvos com o nome padrão ficavam divergentes do OPP, 11/12/2026). Vale para qualquer status
+// menos Arquivado. Lê o nome do OPP pelo ID já ligado; o corpo não manda nome nenhum. Fica no histórico do plano e na auditoria.
+router.post('/:id/sincronizar-nome-centro-custo', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
+  try {
+    if (negarSeNaoDiretoria(req, res, { mensagem: 'Só a Diretoria alinha o nome do centro de custo com o OPP. Se você é da Diretoria e vê esta mensagem, saia e entre de novo no Par.', codigo: 'SO_DIRETORIA_SINCRONIZA' })) return;
+    const localizar = () => db.findOne('Planejamentos', (p) => p.ID === req.params.id || p.ID_Projeto === req.params.id);
+    const plan = await localizar();
+    if (!plan) return res.status(404).json({ error: 'Planejamento não encontrado.' });
+    if (plan.Status === 'Arquivado') return res.status(409).json({ error: 'Este planejamento está arquivado. A Diretoria precisa restaurá-lo antes de qualquer alteração. Nada foi alterado.', codigo: 'PLANEJAMENTO_ARQUIVADO' });
+    const idDe = (p) => {
+      let d = {};
+      try { d = JSON.parse(p.Dados_JSON || '{}'); } catch { d = {}; }
+      return String(p.ID_Centro_Custo_OPP || d.idCentroCustoOpp || '').trim();
+    };
+    const id = idDe(plan);
+    if (!/^\d+$/.test(id) || id === '0') return res.status(409).json({ error: 'Este planejamento ainda não está ligado a um centro de custo do OPP. Nada foi alterado.', codigo: 'SEM_ID_OPP' });
+    let lista;
+    try {
+      const { oppRequest } = require('../services/oppService');
+      const r = await oppRequest('GET', '/centros-custo?limit=500');
+      lista = Array.isArray(r) ? r : (r?.data || []);
+    } catch (e) {
+      return res.status(503).json({ error: 'Não consegui consultar o OPP agora. Tente de novo em instantes. Nada foi alterado.', codigo: 'OPP_INDISPONIVEL' });
+    }
+    const item = lista.find((c) => String(c.id_centro_custos) === id);
+    if (!item) return res.status(404).json({ error: `O ID ${id} não existe no OPP (ou passou do limite de 500 centros de custo lidos). Nada foi alterado.`, codigo: 'ID_NAO_EXISTE_NO_OPP' });
+    const nomeNovo = String(item.desc_centro_custos || '').trim();
+    if (!nomeNovo) return res.status(409).json({ error: `O centro de custo ID ${id} está sem nome no OPP. Nada foi alterado.`, codigo: 'NOME_VAZIO_NO_OPP' });
+    // Relê o plano logo antes de gravar: um salvar ou a conferência das 06h30 durante a consulta ao OPP não pode ser sobrescrito.
+    const atual = await localizar();
+    if (!atual || atual.Status === 'Arquivado' || idDe(atual) !== id) return res.status(409).json({ error: 'O planejamento mudou enquanto o nome era conferido. Nada foi alterado; tente de novo.', codigo: 'PLANO_MUDOU' });
+    let dados = {};
+    try { dados = JSON.parse(atual.Dados_JSON || '{}'); } catch { dados = {}; }
+    const nomeAntes = String(atual.Nr_Contrato_OS || dados.nrContratoOS || '').trim();
+    if (nomeAntes === nomeNovo) return res.json({ ok: true, semMudanca: true, nome: nomeNovo, message: 'O nome já está igual ao do OPP. Nada foi alterado.' });
+    const historico = [...(dados._historicoCentroCusto || []), { data: new Date().toISOString(), usuario: req.user?.nome || req.user?.email || 'Sistema', de: { id, nome: nomeAntes }, para: { id, nome: nomeNovo }, motivo: 'Nome alinhado ao cadastro do OPP (ID mantido).' }];
+    await db.updateRowById('Planejamentos', 'ID', atual.ID, {
+      ...atual,
+      Nr_Contrato_OS: nomeNovo,
+      Dados_JSON: JSON.stringify({ ...dados, nrContratoOS: nomeNovo, _historicoCentroCusto: historico }),
+    });
+    registrarAuditoria({
+      tabela: 'Planejamentos', acao: 'SINCRONIZAR_NOME_CENTRO_CUSTO', idRegistro: atual.ID, nomeRegistro: atual.Nome_Projeto,
+      dadosAntes: { id, nome: nomeAntes }, dadosDepois: { id, nome: nomeNovo }, usuario: req.user,
+    });
+    res.json({ ok: true, nomeAntes, nome: nomeNovo, message: `Nome do centro de custo alinhado ao OPP: "${nomeNovo}" (ID ${id}).` });
+  } catch (err) { next(err); }
+});
+
 // POST /api/planejamento/:id/destravar — estorna o planejamento aprovado (com motivo)
 router.post('/:id/destravar', authMiddleware, authorize(...PERFIS.ESCRITA_PLANEJAMENTO), async (req, res, next) => {
   try {

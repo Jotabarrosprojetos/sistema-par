@@ -209,3 +209,44 @@ test('corrigir centro de custo: só a Diretoria; exige ID válido, motivo, ID ex
   assert.equal(dj._historicoCentroCusto[0].de.id, '99');
   assert.equal(dj._historicoCentroCusto[0].motivo, motivo);
 });
+
+test('sincronizar nome com o OPP: só a Diretoria; mantém o ID, troca só o nome, vale em qualquer status menos Arquivado', async () => {
+  gravacoes.length = 0;
+  centrosDoOpp = [{ id_centro_custos: 41, desc_centro_custos: 'ARQ NOVA MAMORÉ ESCOLA MUN TESTE ' }, { id_centro_custos: 42, desc_centro_custos: '  ' }];
+  oppForaDoAr = false;
+  plano('s1', 'Rascunho', { ID_Centro_Custo_OPP: '41', Nr_Contrato_OS: 'ARQ-2026-3-NOVA MAMORÉ', Dados_JSON: JSON.stringify({ nrContratoOS: 'ARQ-2026-3-NOVA MAMORÉ', idCentroCustoOpp: '41', outro: 'fica' }) });
+  plano('s2', 'Aprovado', { ID_Centro_Custo_OPP: '', Dados_JSON: JSON.stringify({ idCentroCustoOpp: '41' }), Nr_Contrato_OS: 'ARQ-2026-6-X' });
+  plano('s3', 'Aprovado', { ID_Centro_Custo_OPP: '' });
+  plano('s4', 'Aprovado', { ID_Centro_Custo_OPP: '99', Nr_Contrato_OS: 'X' });
+  plano('s5', 'Arquivado', { ID_Centro_Custo_OPP: '41', Nr_Contrato_OS: 'X' });
+  plano('s6', 'Aprovado', { ID_Centro_Custo_OPP: '42', Nr_Contrato_OS: 'X' });
+  plano('s7', 'Aprovado', { ID_Centro_Custo_OPP: '41', Nr_Contrato_OS: 'ARQ NOVA MAMORÉ ESCOLA MUN TESTE' });
+  const rota = 'sincronizar-nome-centro-custo';
+  for (const quem of ['financeiro', 'po', 'coordenador', 'comercial']) assert.notEqual((await chamar(quem, rota, 's1')).status, 200, quem);
+  assert.equal((await chamar('coordenador', rota, 's1')).corpo.codigo, 'SO_DIRETORIA_SINCRONIZA');
+  assert.equal((await chamar('diretoria', rota, 'nao-existe')).status, 404);
+  assert.equal((await chamar('diretoria', rota, 's3')).corpo.codigo, 'SEM_ID_OPP');
+  assert.equal((await chamar('diretoria', rota, 's4')).corpo.codigo, 'ID_NAO_EXISTE_NO_OPP');
+  assert.equal((await chamar('diretoria', rota, 's5')).corpo.codigo, 'PLANEJAMENTO_ARQUIVADO');
+  assert.equal((await chamar('diretoria', rota, 's6')).corpo.codigo, 'NOME_VAZIO_NO_OPP');
+  oppForaDoAr = true;
+  assert.equal((await chamar('diretoria', rota, 's1')).status, 503);
+  oppForaDoAr = false;
+  const igual = await chamar('diretoria', rota, 's7');
+  assert.equal(igual.status, 200); assert.equal(igual.corpo.semMudanca, true);
+  assert.equal(gravacoes.length, 0, 'recusas e nome já igual não gravam');
+  const ok = await chamar('diretoria', rota, 's1', { nome: 'NOME FORÇADO PELO CORPO', idCentroCusto: '42' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
+  const g = gravacoes.filter((x) => x.tabela === 'Planejamentos').pop().dados;
+  assert.equal(g.Nr_Contrato_OS, 'ARQ NOVA MAMORÉ ESCOLA MUN TESTE');
+  assert.equal(g.ID_Centro_Custo_OPP, '41', 'o ID não muda');
+  const dj = JSON.parse(g.Dados_JSON);
+  assert.equal(dj.nrContratoOS, 'ARQ NOVA MAMORÉ ESCOLA MUN TESTE');
+  assert.equal(dj.idCentroCustoOpp, '41');
+  assert.equal(dj.outro, 'fica');
+  assert.equal(dj._historicoCentroCusto.length, 1);
+  assert.equal(dj._historicoCentroCusto[0].de.nome, 'ARQ-2026-3-NOVA MAMORÉ');
+  // ID só no Dados_JSON (coluna vazia) também sincroniza
+  const viaJson = await chamar('diretoria', rota, 's2');
+  assert.equal(viaJson.status, 200, JSON.stringify(viaJson.corpo));
+});

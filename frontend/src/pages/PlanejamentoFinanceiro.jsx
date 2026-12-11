@@ -21,6 +21,7 @@ import { ligarPorNome, ordenarTarefas } from '../utils/ligarAoFisico'
 import { parseDinheiro, passaDoLimitePercentual, excessoSobreLimite } from '../utils/dinheiro'
 import { dataOuTexto, diasEntre, rotuloInicioOS } from '../utils/osExterna'
 import { regrasDoPlano } from '../utils/regrasPlanejamento'
+import { nomeNoOppPorId, nomeDivergeDoOpp } from '../utils/centroCustoNome'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v || 0)
@@ -299,6 +300,9 @@ export default function PlanejamentoFinanceiro() {
   const isDiretor = perfilDecideAprovacao(user)
   const podeReplanejar = perfilPodeReplanejar(user)
   const [travandoOPP, setTravandoOPP] = useState(false)
+  // Nome que o OPP tem hoje para o centro de custo já ligado (só a Diretoria lê e só ela vê o botão de sincronizar; 11/12/2026).
+  const [nomeNoOpp, setNomeNoOpp] = useState('')
+  const [sincronizandoNome, setSincronizandoNome] = useState(false)
   const [showEstornoModal, setShowEstornoModal] = useState(false)
   const [motivoEstorno, setMotivoEstorno] = useState("")
   const [estornando, setEstornando] = useState(false)
@@ -806,6 +810,34 @@ export default function PlanejamentoFinanceiro() {
     } catch (err) {
       toast.error(err.response?.data?.error || "Erro ao travar vínculo")
     } finally { setTravandoOPP(false) }
+  }
+
+  // Diretoria: lê o nome do centro de custo no OPP pelo ID já ligado, para mostrar o botão só quando diverge. Falha do OPP = sem botão.
+  useEffect(() => {
+    setNomeNoOpp('')
+    if (!isDiretor || !planId || !ccSalvoId || planStatus === 'Arquivado') return
+    let vivo = true
+    api.get('/opp/centros-custo').then(r => { if (vivo) setNomeNoOpp(nomeNoOppPorId(r.data, ccSalvoId)) }).catch(() => {})
+    return () => { vivo = false }
+  }, [isDiretor, planId, ccSalvoId, planStatus])
+
+  const nomeDivergente = isDiretor && !!planId && !!ccSalvoId && nomeDivergeDoOpp(form.nrContratoOS, nomeNoOpp)
+
+  async function sincronizarNomeComOpp() {
+    if (!planId || !nomeDivergente) return
+    if (!window.confirm(`Alinhar o nome do centro de custo ao OPP?\n\nNo Par: "${form.nrContratoOS}"\nNo OPP: "${nomeNoOpp}"\n\nO ID (${ccSalvoId}) não muda. Só o nome passa a ser o do OPP, e a troca fica no histórico e na auditoria.`)) return
+    setSincronizandoNome(true)
+    try {
+      const r = await api.post(`/planejamento/${planId}/sincronizar-nome-centro-custo`)
+      const nome = r.data?.nome || nomeNoOpp
+      // Atualiza o campo e a "foto" do que está gravado juntos, para o aviso de alteração não salva não acender por causa disso.
+      setForm(prev => ({ ...prev, nrContratoOS: nome }))
+      try { if (fotoGravada.current) fotoGravada.current = JSON.stringify({ ...JSON.parse(fotoGravada.current), nrContratoOS: nome }) } catch { /* a foto só serve ao aviso */ }
+      setNomeNoOpp(nome)
+      toast.success(r.data?.message || 'Nome alinhado ao OPP.')
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Erro ao alinhar o nome com o OPP')
+    } finally { setSincronizandoNome(false) }
   }
 
   async function confirmarEstorno() {
@@ -1534,7 +1566,18 @@ export default function PlanejamentoFinanceiro() {
                         {travandoOPP ? "Travando..." : "Travar OPP"}
                       </button>
                     ) : null}
+                    {nomeDivergente && (
+                      <button onClick={sincronizarNomeComOpp} disabled={sincronizandoNome} title={`O OPP chama este centro de custo de "${nomeNoOpp}". Troca só o nome no Par; o ID não muda. Só a Diretoria.`}
+                        style={{ padding: "9px 12px", borderRadius: 8, border: "1.5px solid #FCA5A5", background: "#FEF2F2", color: "#B91C1C", fontWeight: 700, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
+                        {sincronizandoNome ? "Alinhando..." : "Sincronizar nome com o OPP"}
+                      </button>
+                    )}
                   </div>
+                  {nomeDivergente && (
+                    <div style={{ fontSize: 11, color: "#B91C1C" }}>
+                      Nome diferente do OPP. No OPP este centro de custo (ID {ccSalvoId}) se chama <strong>"{nomeNoOpp}"</strong>.
+                    </div>
+                  )}
                   {!planTravado && form.nrContratoOS && (() => {
                     // Vínculo confirmado = o usuário clicou numa opção real da
                     // lista do OPP (não só digitou um nome parecido)
