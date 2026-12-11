@@ -203,6 +203,9 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
             </select>
             {!rc ? <div style={{ color: c.ruim, fontSize: 13 }}>Sem leitura do OPP.</div> : (() => {
               const casaNF = (t) => filtroNF === 'ambos' || (filtroNF === 'com') === !!String(t.nrNF || '').trim()
+              // Faturado = o texto do título traz o número da NF (mesma regra do filtro); a faturar = sem número. Pedido do Beto, 11/12/2026.
+              const divide = (itens) => itens.reduce((r, t) => (String(t.nrNF || '').trim() ? { ...r, fat: r.fat + t.aberto, qFat: r.qFat + 1 } : { ...r, afat: r.afat + t.aberto, qAfat: r.qAfat + 1 }), { fat: 0, afat: 0, qFat: 0, qAfat: 0 })
+              const Divisao = ({ d, tam = 12 }) => <span style={{ fontSize: tam, color: c.suave }}>Faturado <b style={{ color: '#15803D' }}>{reais(d.fat)}</b> ({d.qFat}) · A faturar <b style={{ color: '#B45309' }}>{reais(d.afat)}</b> ({d.qAfat})</span>
               const grupos = rc.atrasadoPorCliente.map((g) => { const itens = g.itens.filter(casaNF); return { ...g, itens, qtd: itens.length, total: itens.reduce((t, x) => t + x.aberto, 0) } }).filter((g) => g.qtd > 0 && casaCliente(g.cliente)).sort((x, y) => y.total - x.total)
               const totalAtrasado = grupos.reduce((t, g) => t + g.total, 0)
               const noPeriodo = rc.noPeriodo.filter((t) => casaNF(t) && casaCliente(t.parte))
@@ -211,13 +214,14 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
                 <>
                   <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '6px 0' }}>A vencer no período ({dataBR(painel.periodo.de)} a {dataBR(painel.periodo.ate)})</div>
                   <Tabela c={c} linhas={noPeriodo} colunas={COLUNAS_RECEBER} vazio="Nada vence neste período." />
-                  <div style={{ textAlign: 'right', fontWeight: 800, color: c.texto, margin: '8px 0 4px' }}>Soma do período: {reais(totalPeriodo)} ({noPeriodo.length} título(s))</div>
+                  <div style={{ textAlign: 'right', fontWeight: 800, color: c.texto, margin: '8px 0 4px' }}>Soma do período: {reais(totalPeriodo)} ({noPeriodo.length} título(s))<div><Divisao d={divide(noPeriodo)} tam={13} /></div></div>
 
                   <div style={{ fontWeight: 700, fontSize: 13, color: c.texto, margin: '20px 0 8px' }}>Atrasado, por cliente</div>
                   <div style={{ display: 'inline-block', border: `1px solid ${c.borda}`, borderRadius: 10, padding: '8px 14px', marginBottom: 8 }}>
                     <div style={{ fontSize: 12, color: c.suave }}>Total atrasado no filtro</div>
                     <div style={{ fontSize: 20, fontWeight: 800, color: c.ruim }}>{reais(totalAtrasado)}</div>
                     <div style={{ fontSize: 12, color: c.suave }}>{grupos.reduce((t, g) => t + g.qtd, 0)} título(s) · {grupos.length} cliente(s)</div>
+                    <div style={{ marginTop: 4 }}><Divisao d={divide(grupos.flatMap((g) => g.itens))} /></div>
                   </div>
                   {grupos.length === 0 ? <div style={{ fontSize: 13, color: c.suave }}>Nada atrasado{termo ? ' para este cliente' : ''}.</div> : grupos.map((g) => (
                     <div key={g.cliente} style={{ borderTop: `1px solid ${c.borda}`, padding: '8px 0' }}>
@@ -226,6 +230,7 @@ export function PainelView({ painel, c, aba, setAba, aberto, setAberto, de, ate,
                         <span style={{ fontSize: 12, color: c.suave }}>{g.qtd} título(s) · mais antigo há {Math.max(...g.itens.map((x) => x.diasAtraso || 0))} dias</span>
                         <span style={{ fontWeight: 800, color: c.ruim, minWidth: 120, textAlign: 'right' }}>{reais(g.total)}</span>
                       </div>
+                      <div style={{ marginTop: 2, paddingLeft: 16 }}><Divisao d={divide(g.itens)} /></div>
                       {aberto[g.cliente] && <div style={{ marginTop: 8 }}><Tabela c={c} linhas={g.itens} colunas={COLUNAS_RECEBER} /></div>}
                     </div>
                   ))}
