@@ -16,8 +16,8 @@ const tabelas = {
   ],
   Planejamentos: [
     { ID: 'pa', ID_Projeto: 'a1', Setor: 'Arquitetura', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '100' },
-    { ID: 'pi', ID_Projeto: 'i1', Setor: '', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '200' },
-    { ID: 'ps', ID_Projeto: 's1', Setor: 'Saneamento', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '300' },
+    { ID: 'pi', ID_Projeto: 'i1', Setor: '', Status: 'Aprovado', Criado_Em: '2026-12-12T12:00:00Z', Dados_JSON: JSON.stringify({ valorContrato: '100000,00', terceirizados: [{ custo: '38000,00' }] }), Valor_Contrato: '200' },
+    { ID: 'ps', ID_Projeto: 's1', Setor: 'Saneamento', Status: 'Aprovado', Criado_Em: '2026-11-20T12:00:00Z', Dados_JSON: JSON.stringify({ valorContrato: '100000,00', terceirizados: [{ custo: '38000,00' }] }), Valor_Contrato: '300' },
   ],
   Alertas: [
     { ID: 'x1', ID_Projeto: 'a1', Status: 'ativo', Setor_Destino: 'PO', Nivel: 'warn', Data_Geracao: '2026-12-01' },
@@ -69,6 +69,15 @@ test('projetos: PO só do seu setor; Diretoria vê todos; PO sem setor não vê 
   assert.equal((await ler('diretoria', '/api/projetos')).corpo.projetos.length, 3);
   assert.equal((await ler('poSemSetor', '/api/projetos')).corpo.projetos.length, 0);
 });
+test('projetos: data de criação do plano e margem pela conta do servidor (regra nova desconta a Reserva Gerencial)', async () => {
+  const ps = (await ler('diretoria', '/api/projetos')).corpo.projetos;
+  const i1 = ps.find((p) => p.ID_Projeto === 'i1'); const s1 = ps.find((p) => p.ID_Projeto === 's1'); const a1 = ps.find((p) => p.ID_Projeto === 'a1');
+  assert.equal(i1.planoCriadoEm, '2026-12-12T12:00:00Z');
+  assert.equal(i1.margemPerc, 23.2); assert.equal(i1.margemMinima, 23); assert.equal(i1.regrasVersao, 'v2');
+  assert.equal(s1.margemPerc, 26.2); assert.equal(s1.regrasVersao, 'v1');
+  assert.equal(a1.margemPerc, null); // plano sem valor do contrato
+});
+
 test('projeto de outro setor: 404 no detalhe e nas tarefas', async () => {
   assert.equal((await ler('poArq', '/api/projetos/i1')).status, 404);
   assert.equal((await ler('poArq', '/api/projetos/i1/tarefas')).status, 404);

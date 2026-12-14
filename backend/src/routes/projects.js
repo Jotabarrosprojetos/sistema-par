@@ -1,5 +1,6 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
+const { regrasDoPlano } = require('../utils/regrasPlanejamento');
 const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -135,6 +136,22 @@ router.get('/', async (req, res, next) => {
         return p.Setor || ''
       })()
 
+      // Margem do plano pela mesma conta do servidor (calcularTotais), com as regras da data de criação (Beto, 14/12/2026):
+      // nos planos novos (v2/v3) a Reserva Gerencial de 3% já sai da margem. Plano sem valor do contrato fica sem margem.
+      let margemPerc = null; let margemMinima = null; let regrasVersao = null;
+      if (plan) {
+        try {
+          const dadosPlan = JSON.parse(plan.Dados_JSON || '{}');
+          if (dadosPlan && dadosPlan.valorContrato) {
+            const regrasPlan = regrasDoPlano(plan.Criado_Em || '1900-01-01');
+            const { calcularTotais } = require('./planejamento');
+            margemPerc = Math.round(calcularTotais(dadosPlan, regrasPlan).lucroPerc * 10) / 10;
+            margemMinima = regrasPlan.margemMinima;
+            regrasVersao = regrasPlan.versao;
+          }
+        } catch { /* Dados_JSON ilegível: a coluna fica vazia */ }
+      }
+
       const valorPlanejamento = pBR(plan?.Valor_Contrato);
       const valorExibido = valorPlanejamento > 0 ? valorPlanejamento : pBR(p.Valor_Global);
 
@@ -144,6 +161,10 @@ router.get('/', async (req, res, next) => {
         Setor: setorNorm,
         temPlanejamento: !!plan,
         statusPlanejamento: plan?.Status || null,
+        planoCriadoEm: plan?.Criado_Em || null,
+        margemPerc,
+        margemMinima,
+        regrasVersao,
         percTerceiros: percTerceiros.toFixed(1),
         medicoesConcluidas,
         totalMedicoes,
