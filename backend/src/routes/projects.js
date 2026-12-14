@@ -1,6 +1,7 @@
 const express = require('express');
 const { parseDinheiro } = require('../utils/dinheiro');
 const { regrasDoPlano } = require('../utils/regrasPlanejamento');
+const { perfilCadastroDe } = require('../utils/perfis');
 const { v4: uuidv4 } = require('uuid');
 const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresService') : require('../services/googleSheetsService');
 const { authMiddleware, authorize, PERFIS } = require('../middleware/auth');
@@ -137,12 +138,13 @@ router.get('/', async (req, res, next) => {
       })()
 
       // Margem do plano pela mesma conta do servidor (calcularTotais), com as regras da data de criação (Beto, 14/12/2026).
-      // Plano sem valor do contrato fica sem margem.
+      // Plano sem valor do contrato fica sem margem. Só quem lê o planejamento recebe a margem (não TI, Visualizador nem Leitura-Comercial).
       let margemPerc = null; let margemMinima = null; let regrasVersao = null;
-      if (plan) {
+      if (plan && PERFIS.LEITURA_FINANCEIRA.includes(perfilCadastroDe(req.user))) {
         try {
-          const dadosPlan = JSON.parse(plan.Dados_JSON || '{}');
-          if (dadosPlan && dadosPlan.valorContrato) {
+          const dadosPlan = JSON.parse(plan.Dados_JSON || '{}') || {};
+          if (!dadosPlan.valorContrato && plan.Valor_Contrato) dadosPlan.valorContrato = plan.Valor_Contrato; // mesma ordem da tela: o JSON, senão a coluna
+          if (parseDinheiro(dadosPlan.valorContrato) > 0) {
             const regrasPlan = regrasDoPlano(plan.Criado_Em || '1900-01-01');
             const { calcularTotais } = require('./planejamento');
             margemPerc = Math.round(calcularTotais(dadosPlan, regrasPlan).lucroPerc * 10) / 10;

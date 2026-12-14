@@ -56,6 +56,8 @@ const PESSOAS = {
   poSan: { perfil: 'PO', perfilCadastro: 'PO', email: 'saneamento@x.com' },
   poSemSetor: { perfil: 'PO', perfilCadastro: 'PO', email: 'cassio@x.com' },
   diretoria: { perfil: 'Admin', perfilCadastro: 'Diretoria', email: 'roberto@x.com' },
+  admin: { perfil: 'Admin', perfilCadastro: 'Admin', email: 'ti@x.com' },
+  visualizador: { perfil: 'Visualizador', perfilCadastro: 'Visualizador', email: 'vis@x.com' },
 };
 async function ler(quem, rota) {
   const token = jwt.sign({ id: 'u-' + quem, nome: quem, ...PESSOAS[quem] }, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -75,7 +77,13 @@ test('projetos: data de criação do plano e margem pela conta do servidor, com 
   assert.equal(i1.planoCriadoEm, '2026-12-12T12:00:00Z');
   assert.equal(i1.margemPerc, 26.2); assert.equal(i1.margemMinima, 23); assert.equal(i1.regrasVersao, 'v2');
   assert.equal(s1.margemPerc, 26.2); assert.equal(s1.regrasVersao, 'v1');
-  assert.equal(a1.margemPerc, null); // plano sem valor do contrato
+  assert.equal(a1.margemPerc, 64.2); // JSON sem o valor: usa a coluna Valor_Contrato, como a tela
+  // quem não lê o planejamento (TI, Visualizador, Leitura-Comercial) não recebe a margem
+  for (const quem of ['admin', 'visualizador']) {
+    const lista = (await ler(quem, '/api/projetos')).corpo.projetos;
+    assert.ok(lista.length > 0, quem + ' lê a lista de projetos');
+    assert.ok(lista.every((p) => p.margemPerc === null), quem + ' não recebe a margem');
+  }
 });
 
 test('projeto de outro setor: 404 no detalhe e nas tarefas', async () => {

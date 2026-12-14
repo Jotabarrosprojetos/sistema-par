@@ -20,6 +20,10 @@ const ORDEM_PLAN = ['Aprovado', SEM_PLAN, 'Pendente Aprovação', 'Pendente Repl
 
 const valorDe = (p) => parseDinheiro(p.Valor_Global)
 const planDe = (p) => p.statusPlanejamento || SEM_PLAN
+// Criado_Em: ISO nos planos novos; nos antigos às vezes texto BR (dd/mm/aaaa). Mostra e ordena sem trocar dia e mês.
+const BR = /^(\d{2})\/(\d{2})\/(\d{4})/
+export const criadoISO = (v) => { const s = String(v || '').trim(); const m = s.match(BR); return m ? `${m[3]}-${m[2]}-${m[1]}` : s }
+export const criadoBR = (v) => { const s = String(v || '').trim(); if (!s) return ''; return BR.test(s) ? s.slice(0, 10) : formatDate(s) }
 
 export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoesExtras, onAtualizar }) {
   const t = useTokens()
@@ -88,8 +92,8 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
     { chave: 'plan', titulo: 'Planejamento', largura: 170, valor: planDe },
     // Data de criação do plano e margem (Beto, 14/12/2026): planos criados de 10/12/2026 em diante seguem as regras novas.
     // A margem vem do servidor, pela mesma conta do planejamento.
-    { chave: 'criado', titulo: 'Plano criado em', largura: 130, valor: (p) => p.planoCriadoEm || '', render: (p) => (p.planoCriadoEm ? formatDate(p.planoCriadoEm) : '—'), exportar: (p) => (p.planoCriadoEm ? formatDate(p.planoCriadoEm) : '') },
-    { chave: 'margem', titulo: 'Margem', largura: 150, alinhar: 'right', valor: (p) => (p.margemPerc == null ? -999 : p.margemPerc),
+    { chave: 'criado', titulo: 'Plano criado em', largura: 130, valor: (p) => criadoISO(p.planoCriadoEm), render: (p) => criadoBR(p.planoCriadoEm) || '—', exportar: (p) => criadoBR(p.planoCriadoEm) },
+    { chave: 'margem', titulo: 'Margem', largura: 150, alinhar: 'right', valor: (p) => (p.margemPerc == null ? null : p.margemPerc),
       render: (p) => (p.margemPerc == null ? '—' : <span title={p.regrasVersao === 'v1' ? 'Plano criado antes de 10/12/2026 (regra antiga)' : 'Plano criado de 10/12/2026 em diante (regra nova)'} style={{ fontWeight: 700, color: p.margemPerc < p.margemMinima ? '#B91C1C' : '#15803D' }}>{String(p.margemPerc).replace('.', ',')}% <span style={{ fontWeight: 400, color: '#64748B' }}>mín {p.margemMinima}%{p.regrasVersao !== 'v1' ? ' · nova' : ''}</span></span>),
       exportar: (p) => (p.margemPerc == null ? '' : `${String(p.margemPerc).replace('.', ',')}% (mín ${p.margemMinima}%${p.regrasVersao !== 'v1' ? ', regra nova' : ''})`) },
     { chave: 'valor', titulo: 'Valor do contrato', largura: 150, alinhar: 'right', soma: true, valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
