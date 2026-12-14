@@ -267,13 +267,13 @@ async function checkAllAlerts() {
 
     for (const a of activeAlerts) {
       if (a.Tipo_Alerta !== 'FATURA_VENCIDA') continue;
-      const nfMatch = a.Mensagem.match(/NF\s+(\S+)/);
-      if (!nfMatch || !vencidasPorNF.has(nfMatch[1])) toResolveIds.add(a.ID);
+      const nf = nfDoAlertaFatura(a.Mensagem);
+      if (!nf || !vencidasPorNF.has(nf)) toResolveIds.add(a.ID);
     }
     for (const [nf, m] of vencidasPorNF) {
       const project = projectMap[m.ID_Projeto];
       const nomeProjeto = project?.Nome || m.nomeProjeto || m.ID_Projeto;
-      const existing = activeAlerts.find(a => a.Tipo_Alerta === 'FATURA_VENCIDA' && a.ID_Projeto === m.ID_Projeto && a.Mensagem.includes(nf));
+      const existing = activeAlerts.find(a => a.Tipo_Alerta === 'FATURA_VENCIDA' && a.ID_Projeto === m.ID_Projeto && nfDoAlertaFatura(a.Mensagem) === nf);
       if (!existing) {
         toCreate.push({
           tipo: 'FATURA_VENCIDA', idProjeto: m.ID_Projeto,
@@ -572,6 +572,14 @@ async function checkAllAlerts() {
   }
 }
 
+// Número da NF na mensagem do FATURA_VENCIDA ("NF 503 - 1 do projeto ..."). A NF real pode ter espaço e hífen: antes lia só "503",
+// e o alerta da NF "503 - 1" era resolvido e recriado a cada rodada (14/12/2026). Mensagem antiga sem "do projeto": a primeira palavra.
+function nfDoAlertaFatura(mensagem) {
+  const t = String(mensagem || '');
+  const m = t.match(/NF\s+(.+?)\s+do projeto\s/) || t.match(/NF\s+(\S+)/);
+  return m ? m[1].trim() : '';
+}
+
 async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setorDestino, linkClickUp = '' }) {
   const alerta = {
     ID: uuidv4(),
@@ -601,4 +609,4 @@ function custoProducaoDoPlano(dados, regras) {
     + (!regras || regras.despesasGeraisNoCustoDireto ? (dados.despesas || []).reduce((s, d) => s + num(d.valor), 0) : 0);
 }
 
-module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano };
+module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano, nfDoAlertaFatura };
