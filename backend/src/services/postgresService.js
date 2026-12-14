@@ -158,6 +158,8 @@ async function ensureSheetsExist() {
     // OPP com o projeto certo.
     `ALTER TABLE "Projetos_Contratos" ADD COLUMN IF NOT EXISTS "ID_OPP_Cliente" TEXT`,
     `ALTER TABLE "Alertas" ADD COLUMN IF NOT EXISTS "Visto_Registro" TEXT`,
+    `ALTER TABLE "Alertas" ADD COLUMN IF NOT EXISTS "Usuario_Destino" TEXT`,
+    `ALTER TABLE "Alertas" ADD COLUMN IF NOT EXISTS "Referencia" TEXT`,
     // Vínculo de terceirização (bloco 2.2, 06/12/2026): item do plano x contrato (Terceirizados). Só acréscimo; nada é apagado (Situacao).
     `ALTER TABLE "Terceirizados" ADD COLUMN IF NOT EXISTS "IDs_Tarefas_Ligadas" TEXT`,
     // Data de criação da tarefa comercial no ClickUp: é ela que diz se a solicitação é de depois da linha de corte (vínculo automático).

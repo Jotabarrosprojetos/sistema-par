@@ -5,7 +5,13 @@ const opp = require('../services/oppService');
 const { authMiddleware } = require('../middleware/auth');
 const { serializar } = require('../utils/trava');
 const { registrarAuditoria } = require('../middleware/audit');
-const { createAlert } = require('../services/alertService');
+const { createAlert, encerrarAvisos } = require('../services/alertService');
+const AV = require('../utils/avisosPagamentos');
+// Avisos da lista (Beto, 14/12/2026): cada etapa encerra o aviso anterior da mesma lista e avisa só quem tem de agir.
+async function avisarLista(idLista, aviso) {
+  try { await encerrarAvisos('lista:' + idLista); } catch { /* não encerrar o anterior não impede o novo */ }
+  try { if (aviso) await createAlert({ ...aviso, referencia: 'lista:' + idLista }); } catch { /* cortesia: o registro já está gravado */ }
+}
 const { carregarTitulos, hojeFortaleza, ignorarFornecedores, limparCache, carregarSaldosOpp } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
@@ -282,10 +288,9 @@ router.post('/listas', serializar(() => 'pagamentos-criar'), async (req, res, ne
     };
     await db.insertRow('Pagamentos_Listas', lista);
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CRIACAO', idRegistro: lista.ID, nomeRegistro: `Lista ${de} a ${ate}`, dadosDepois: { encaminhados: itens.filter((i) => i.encaminhado).length, naoEncaminhados: itens.filter((i) => !i.encaminhado).length, cienciaAutomatica: diretoria, reaparecidosConfirmados: reaparecidos.length }, usuario: req.user });
-    try {
-      if (!diretoria) await createAlert({ tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos (${de} a ${ate}) aguarda a ciência do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] });
-      else await createAlert({ tipo: 'PAGAMENTOS_DECISAO', mensagem: `Lista de pagamentos (${de} a ${ate}) pronta para a decisão de quem aprova.`, nivel: 'info', setorDestino: ['Diretoria'] });
-    } catch { /* o aviso é cortesia: a lista já está gravada */ }
+    const usuariosAv = await db.readSheet('USER').catch(() => []);
+    if (!diretoria) await avisarLista(lista.ID, { tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos (${de} a ${ate}) aguarda a sua ciência (Diretor Administrativo).`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: AV.quemDaCiencia(usuariosAv) });
+    else await avisarLista(lista.ID, { tipo: 'PAGAMENTOS_DECISAO', mensagem: `Lista de pagamentos (${de} a ${ate}) pronta para a sua decisão.`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: AV.aprovadores(usuariosAv) });
     res.status(201).json({ id: lista.ID, status: P.statusLista(lista) });
   } catch (err) { next(err); }
 });
@@ -437,7 +442,7 @@ router.post('/listas/:id/ciencia', async (req, res, next) => {
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agora, ...retrato });
     if (vetados.length) limpaCache(TABELAS_PAGAMENTOS);
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CIENCIA', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: marcados ? { seguem: marcados.length, vetados: vetados.length } : undefined, usuario: req.user });
-    try { await createAlert({ tipo: 'PAGAMENTOS_DECISAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) com ciência do Diretor Administrativo: pronta para a decisão de quem aprova.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_DECISAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) com ciência do Diretor Administrativo: pronta para a sua decisão.`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: AV.aprovadores(await db.readSheet('USER').catch(() => [])) });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -502,7 +507,7 @@ router.post('/listas/:id/concluir', async (req, res, next) => {
     const todos = ids.every((id) => concluidos.some((x) => String(x.porId) === id));
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Concluidos: JSON.stringify(concluidos), ...(todos ? { Fechada_Por: nome(req), Fechada_Em: agoraISO() } : {}) });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CONCLUSAO_DO_APROVADOR', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { todosConcluiram: todos, saldoCentavos: sp.saldoCentavos, aprovadoCentavos: sp.aprovadoCentavos, projetadoCentavos: sp.projetadoCentavos, cienteSaldoNegativo: negativo && ciente }, usuario: req.user });
-    if (todos) { try { await createAlert({ tipo: 'PAGAMENTOS_VALIDACAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) decidida pelos aprovadores: aguarda a validação do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ } }
+    if (todos) await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_VALIDACAO', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) decidida pelos aprovadores: aguarda a sua validação (Diretor Administrativo).`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: c.lista.Ciente_Por_ID ? [c.lista.Ciente_Por_ID] : AV.quemDaCiencia(await db.readSheet('USER').catch(() => [])) });
     res.json({ ok: true, todosConcluiram: todos });
   } catch (err) { next(err); }
 });
@@ -520,7 +525,7 @@ router.post('/listas/:id/encaminhar', async (req, res, next) => {
     }
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Encaminhada_Por: nome(req), Encaminhada_Em: agoraISO() });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'ENCAMINHADA_AO_FINANCEIRO', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, usuario: req.user });
-    try { await createAlert({ tipo: 'PAGAMENTOS_ENCAMINHADA', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) aprovada e encaminhada ao Financeiro pelo Diretor Administrativo. Veja em "Pagamentos da semana" o que pagar e dê baixa no OPP.`, nivel: 'info', setorDestino: ['Financeiro'] }); } catch { /* cortesia */ }
+    await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_ENCAMINHADA', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) aprovada e encaminhada ao Financeiro pelo Diretor Administrativo. Veja em "Pagamentos da semana" o que pagar e dê baixa no OPP.`, nivel: 'info', setorDestino: ['Financeiro'] });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -540,7 +545,7 @@ router.post('/listas/:id/devolver', async (req, res, next) => {
     // volta para a decisão: os dois aprovadores concluem de novo (os votos já dados continuam e podem ser mudados)
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Devolucoes: JSON.stringify(devolucoes), Concluidos: '[]', Fechada_Por: '', Fechada_Em: '' });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'DEVOLVIDA_PARA_REAVALIACAO', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { itensComRessalva: porItem.length, devolucoes: devolucoes.length }, usuario: req.user });
-    try { await createAlert({ tipo: 'PAGAMENTOS_REAVALIACAO', mensagem: `O Diretor Administrativo devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) pedindo reavaliação: ${String(justificativa).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_REAVALIACAO', mensagem: `O Diretor Administrativo devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) pedindo a sua reavaliação: ${String(justificativa).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: ['Diretoria'], usuariosDestino: AV.aprovadores(await db.readSheet('USER').catch(() => [])) });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -560,10 +565,10 @@ router.post('/listas/:id/devolver-ajuste', async (req, res, next) => {
     ajustes.push({ por: nome(req), porId: String(req.user.id), em: agoraISO(), motivo: String(motivo).trim().slice(0, 500), itens: porItem });
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Ajustes: JSON.stringify(ajustes) });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'DEVOLVIDA_PARA_AJUSTE', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { itensComPedido: porItem.length, pedidos: ajustes.length }, usuario: req.user });
-    try {
-      const criador = await db.findOne('USER', (x) => String(x.ID) === String(c.lista.Criada_Por_ID));
-      await createAlert({ tipo: 'PAGAMENTOS_AJUSTE', mensagem: `O Diretor Administrativo devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) para ajuste: ${String(motivo).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: [(criador && criador.Perfil) || 'Financeiro'] });
-    } catch { /* cortesia */ }
+    {
+      const criador = await db.findOne('USER', (x) => String(x.ID) === String(c.lista.Criada_Por_ID)).catch(() => null);
+      await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_AJUSTE', mensagem: `O Diretor Administrativo devolveu a lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) para ajuste: ${String(motivo).trim().slice(0, 160)}`, nivel: 'warning', setorDestino: [(criador && criador.Perfil) || 'Financeiro'], usuariosDestino: c.lista.Criada_Por_ID ? [c.lista.Criada_Por_ID] : [] });
+    }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -688,7 +693,7 @@ router.post('/listas/:id/reenviar', serializar((req) => `pagamentos-ajuste-${req
     ajustes[ajustes.length - 1] = { ...ajustes[ajustes.length - 1], reenviadoEm: agoraISO(), reenviadoPor: nome(req) };
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...atual.lista, Ajustes: JSON.stringify(ajustes), Opp_Lido_Em: titulos.lidoEm });
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'REENVIADA_APOS_AJUSTE', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, dadosDepois: { encaminhados: marcados.length }, usuario: req.user });
-    try { await createAlert({ tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) voltou ajustada e aguarda a ciência do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    await avisarLista(c.lista.ID, { tipo: 'PAGAMENTOS_CIENCIA', mensagem: `Lista de pagamentos (${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}) voltou ajustada e aguarda a sua ciência (Diretor Administrativo).`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: AV.quemDaCiencia(await db.readSheet('USER').catch(() => [])) });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -703,6 +708,7 @@ router.post('/listas/:id/cancelar', async (req, res, next) => {
     const { motivo } = req.body || {};
     if (String(motivo || '').trim().length < 10) return res.status(400).json({ error: 'Explique por que cancela a lista (mínimo 10 caracteres).' });
     await db.updateRowById('Pagamentos_Listas', 'ID', c.lista.ID, { ...c.lista, Cancelada_Por: nome(req), Cancelada_Em: agoraISO(), Cancelada_Motivo: String(motivo).trim().slice(0, 300) });
+    await avisarLista(c.lista.ID, null); // lista cancelada: os avisos dela não esperam mais ninguém
     registrarAuditoria({ tabela: 'Pagamentos_Listas', acao: 'CANCELAMENTO', idRegistro: c.lista.ID, nomeRegistro: `Lista ${c.lista.Periodo_De} a ${c.lista.Periodo_Ate}`, usuario: req.user });
     res.json({ ok: true });
   } catch (err) { next(err); }

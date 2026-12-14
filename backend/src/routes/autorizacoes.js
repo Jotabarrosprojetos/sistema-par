@@ -4,7 +4,14 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const opp = require('../services/oppService');
 const { authMiddleware } = require('../middleware/auth');
 const { registrarAuditoria } = require('../middleware/audit');
-const { createAlert } = require('../services/alertService');
+const { createAlert, encerrarAvisos } = require('../services/alertService');
+const AV = require('../utils/avisosPagamentos');
+// Avisos da excepcional (Beto, 14/12/2026): cada etapa encerra o aviso anterior e avisa só quem tem de agir; quem pediu recebe a decisão.
+// Sem pessoa marcada, o aviso de etapa cai no perfil; os de cortesia (soPessoas) só vão se houver a quem.
+async function avisarAut(id, ...avisos) {
+  try { await encerrarAvisos('aut:' + id); } catch { /* não encerrar o anterior não impede o novo */ }
+  try { for (const { soPessoas, ...a } of avisos.filter(Boolean)) { if (soPessoas && !(a.usuariosDestino || []).length) continue; await createAlert({ ...a, referencia: 'aut:' + id }); } } catch { /* cortesia: o registro já está gravado */ }
+}
 const { carregarTitulos, hojeFortaleza, ignorarFornecedores } = require('../services/reuniaoDiretoriaService');
 const R = require('../utils/reuniaoDiretoria');
 const P = require('../utils/pagamentos');
@@ -163,13 +170,13 @@ router.post('/', serializar(() => 'pagamentos-criar'), async (req, res, next) =>
     if (abertaAgora && !P.autorizacaoLiberadaComLista(abertaAgora, hojeFortaleza())) return res.status(409).json({ error: 'Uma lista foi aberta agora há pouco. A autorização excepcional só vale fora de lista aberta.', codigo: 'LISTA_ABERTA', idListaAberta: abertaAgora.ID });
     await db.insertRow(TABELA, nova);
     registrarAuditoria({ tabela: TABELA, acao: 'SOLICITACAO', idRegistro: nova.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(nova)}`, dadosDepois: { cienciaAutomatica: diretoriaCiente, reaparecido: !!avisoTipo }, usuario: req.user }); // sem fornecedor, valor nem motivo
-    try {
-      await createAlert({
-        tipo: diretoriaCiente ? 'AUTORIZACAO_DECISAO' : 'AUTORIZACAO_CIENCIA',
-        mensagem: diretoriaCiente ? `Autorização excepcional de pagamento a ${nova.Fornecedor} (R$ ${reais(nova.Valor_Centavos)}), solicitada por ${nome(req)}, aguarda a aprovação de um dos diretores.` : `Autorização excepcional de pagamento solicitada por ${nome(req)} aguarda a ciência da Diretoria.`,
-        nivel: 'warning', setorDestino: ['Diretoria'],
-      });
-    } catch { /* cortesia: o registro já está gravado */ }
+    {
+      const usuariosAv = await db.readSheet('USER').catch(() => []);
+      const cargoQuemPediu = AV.cargoDe(usuariosAv, req.user.id);
+      await avisarAut(nova.ID, diretoriaCiente
+        ? { tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${nova.Fornecedor} (R$ ${reais(nova.Valor_Centavos)}), pedida pelo ${cargoQuemPediu}, aguarda a sua aprovação.`, nivel: 'warning', setorDestino: ['Diretoria'], usuariosDestino: AV.aprovadores(usuariosAv, [req.user.id]) }
+        : { tipo: 'AUTORIZACAO_CIENCIA', mensagem: `Autorização excepcional de pagamento a ${nova.Fornecedor} (R$ ${reais(nova.Valor_Centavos)}), pedida pelo ${cargoQuemPediu}, aguarda a sua ciência (Diretor Administrativo).`, nivel: 'warning', setorDestino: ['Diretoria'], usuariosDestino: AV.quemDaCiencia(usuariosAv) });
+    }
     res.status(201).json({ id: nova.ID, status: A.statusAutorizacao(nova) });
   } catch (err) { next(err); }
 });
@@ -241,7 +248,7 @@ router.post('/:id/ciencia', serializar((r) => 'aut-' + r.params.id), async (req,
     if (ap.length < 2) return res.status(409).json({ error: msgMin(ap.length) });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Ciente_Por: nome(req), Ciente_Por_ID: String(req.user.id), Ciente_Em: agoraISO(), Aprovadores_IDs: JSON.stringify(ap.map((u) => String(u.ID))) });
     registrarAuditoria({ tabela: TABELA, acao: 'CIENCIA', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}), com ciência do Diretor Administrativo, aguarda a aprovação de um dos diretores.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    await avisarAut(c.a.ID, { tipo: 'AUTORIZACAO_DECISAO', mensagem: `Autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}), com ciência do Diretor Administrativo, aguarda a sua aprovação.`, nivel: 'warning', setorDestino: ['Diretoria'], usuariosDestino: AV.ids(ap).filter((x) => x !== String(c.a.Solicitada_Por_ID) && x !== String(req.user.id)) });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -260,7 +267,19 @@ router.post('/:id/decisao', serializar((r) => 'aut-' + r.params.id), async (req,
     if (decisao === 'Reprovado' && m.length < 10) return res.status(400).json({ error: 'Explique o motivo da reprovação (mínimo 10 caracteres).' });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Decisao: decisao, Decidida_Por_ID: String(req.user.id), Decidida_Por: nome(req), Decidida_Em: agoraISO(), Decisao_Motivo: m.slice(0, 400) });
     registrarAuditoria({ tabela: TABELA, acao: decisao === 'Aprovado' ? 'APROVACAO' : 'REPROVACAO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECIDIDA', mensagem: `Um diretor aprovador ${decisao === 'Aprovado' ? 'aprovou' : 'reprovou'} a autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}). Aguarda a validação do Diretor Administrativo.`, nivel: 'info', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    {
+      // Decisão (Beto, 14/12/2026): avisa quem valida, o outro aprovador e quem pediu; o cargo de quem decidiu, nunca o nome.
+      const usuariosAv = await db.readSheet('USER').catch(() => []);
+      const cargo = AV.cargoDe(usuariosAv, req.user.id);
+      const verbo = decisao === 'Aprovado' ? 'aprovou' : 'reprovou';
+      const base = `O ${cargo} ${verbo} a autorização excepcional de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)})`;
+      const validadorId = String(c.a.Ciente_Por_ID || '');
+      const outrosAprovadores = json(c.a.Aprovadores_IDs, []).map(String).filter((x) => x !== String(req.user.id) && x !== validadorId && x !== String(c.a.Solicitada_Por_ID));
+      await avisarAut(c.a.ID,
+        { tipo: 'AUTORIZACAO_DECIDIDA', mensagem: `${base}. Aguarda a sua validação (Diretor Administrativo).`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: validadorId ? [validadorId] : AV.quemDaCiencia(usuariosAv) },
+        { soPessoas: true, tipo: 'AUTORIZACAO_DECIDIDA_INFO', mensagem: `${base}. Segue para a validação do Diretor Administrativo.${m && decisao === 'Reprovado' ? ` Motivo: ${m.slice(0, 160)}` : ''}`, nivel: 'info', setorDestino: ['Diretoria'], usuariosDestino: outrosAprovadores },
+        { soPessoas: true, tipo: 'AUTORIZACAO_DECIDIDA_SOLICITANTE', mensagem: `${base.replace('a autorização excepcional', 'a sua autorização excepcional')}.${m && decisao === 'Reprovado' ? ` Motivo: ${m.slice(0, 160)}` : ''}`, nivel: decisao === 'Aprovado' ? 'info' : 'warning', setorDestino: ['Financeiro'], usuariosDestino: c.a.Solicitada_Por_ID && String(c.a.Solicitada_Por_ID) !== validadorId ? [String(c.a.Solicitada_Por_ID)] : [] });
+    }
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -286,7 +305,7 @@ router.post('/:id/encaminhar', serializar((r) => 'aut-' + r.params.id), async (r
     nova.Codigo_Autenticidade = A.codigoDeAutenticidade(nova, segredo);
     await db.updateRowById(TABELA, 'ID', c.a.ID, nova);
     registrarAuditoria({ tabela: TABELA, acao: 'ENCAMINHADA_AO_FINANCEIRO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_ENCAMINHADA', mensagem: `Autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}) encaminhada ao Financeiro pelo Diretor Administrativo. Documento ${A.numeroDoDocumento(c.a)}.`, nivel: 'info', setorDestino: ['Financeiro'] }); } catch { /* cortesia */ }
+    await avisarAut(c.a.ID, { tipo: 'AUTORIZACAO_ENCAMINHADA', mensagem: `Autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}) encaminhada ao Financeiro pelo Diretor Administrativo. Documento ${A.numeroDoDocumento(c.a)}.`, nivel: 'info', setorDestino: ['Financeiro'] });
     res.json({ ok: true, codigo: nova.Codigo_Autenticidade });
   } catch (err) { next(err); }
 });
@@ -303,7 +322,9 @@ router.post('/:id/devolver', serializar((r) => 'aut-' + r.params.id), async (req
     hist.push({ por: nome(req), em: agoraISO(), justificativa: j.slice(0, 600), decisaoAnterior: c.a.Decisao, decididaPor: c.a.Decidida_Por, motivoAnterior: c.a.Decisao_Motivo });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Decisao: '', Decidida_Por_ID: '', Decidida_Por: '', Decidida_Em: '', Decisao_Motivo: '', Devolucoes: JSON.stringify(hist) });
     registrarAuditoria({ tabela: TABELA, acao: 'DEVOLVIDA_PARA_REAVALIACAO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
-    try { await createAlert({ tipo: 'AUTORIZACAO_DECISAO', mensagem: `O Diretor Administrativo pediu a reavaliação da autorização de pagamento a ${c.a.Fornecedor}. Justificativa: ${j.slice(0, 200)}`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia */ }
+    await avisarAut(c.a.ID,
+      { tipo: 'AUTORIZACAO_DECISAO', mensagem: `O Diretor Administrativo pediu a sua reavaliação da autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}). Justificativa: ${j.slice(0, 200)}`, nivel: 'warning', setorDestino: ['Diretoria'], usuariosDestino: json(c.a.Aprovadores_IDs, []).map(String).filter((x) => x !== String(c.a.Solicitada_Por_ID) && x !== String(c.a.Ciente_Por_ID)) },
+      { soPessoas: true, tipo: 'AUTORIZACAO_REAVALIACAO_SOLICITANTE', mensagem: `A sua autorização de pagamento a ${c.a.Fornecedor} (R$ ${reais(c.a.Valor_Centavos)}) voltou para a reavaliação dos diretores.`, nivel: 'info', setorDestino: ['Financeiro'], usuariosDestino: c.a.Solicitada_Por_ID && String(c.a.Solicitada_Por_ID) !== String(req.user.id) ? [String(c.a.Solicitada_Por_ID)] : [] });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -329,6 +350,7 @@ router.post('/:id/cancelar', serializar((r) => 'aut-' + r.params.id), async (req
     const m = String((req.body || {}).motivo || '').trim();
     if (m.length < 10) return res.status(400).json({ error: 'Explique o motivo do cancelamento (mínimo 10 caracteres).' });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Cancelada_Por: nome(req), Cancelada_Em: agoraISO(), Cancelada_Motivo: m.slice(0, 300) });
+    await avisarAut(c.a.ID); // cancelada: os avisos dela não esperam mais ninguém
     registrarAuditoria({ tabela: TABELA, acao: 'CANCELAMENTO', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
     res.json({ ok: true });
   } catch (err) { next(err); }

@@ -111,7 +111,7 @@ Solicitar mesmo assim?`)) { confirma = true; continue }
             chaveLinha={(a) => a.id} onLinhaClick={(a) => navigate('/autorizacoes/' + a.id)} vazio="Nenhuma autorização para você ver."
             busca={(a) => [a.numero, a.fornecedor, a.status].join(' ')} textoBusca="Buscar número, fornecedor ou status"
             selecoes={[{ chave: 'forn', rotulo: 'Fornecedor', get: (a) => a.fornecedor }]}
-            chips={[{ chave: 'st', rotulo: 'Status', get: (a) => a.status }]}
+            chips={[{ chave: 'st', rotulo: 'Status', get: (a) => a.status, ocultos: ['Cancelada'] }]} /* cancelada só aparece quando a pessoa marca (Beto, 14/12/2026) */
             agrupar={[{ rotulo: 'Status', get: (a) => a.status || 'Sem status' }, { rotulo: 'Fornecedor', get: (a) => a.fornecedor || 'Sem fornecedor' }]}
             cards={(ls) => [{ rotulo: 'Autorizações no filtro', valor: ls.length }, { rotulo: 'Valor', valor: reais(ls.reduce((a, x) => a + (x.valorCentavos || 0), 0)) }]} />
         </div>

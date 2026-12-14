@@ -48,7 +48,8 @@ injetar('src/services/googleSheetsService.js', bancoFalso);
 let saldoFalsoReais = null; // null = leitura do saldo falha (OPP fora); número = saldo único que conta
 injetar('src/services/oppService.js', { listarDespesas: async () => despesas, listarReceitas: async () => [], oppRequest: async (m, caminho) => { if (saldoFalsoReais === null) throw new Error('OPP fora'); return String(caminho).includes('offset=0') ? { data: [{ id_banco_cad: 'B1', nome_banco_cad: 'Itaú Conta', saldo: String(saldoFalsoReais) }] } : { data: [] }; } });
 injetar('src/services/medicoesService.js', { calcularMedicoesComOPP: async () => [] });
-injetar('src/services/alertService.js', { createAlert: async (a) => { alertas.push(a); }, checkAllAlerts: async () => {} });
+const encerrados = [];
+injetar('src/services/alertService.js', { createAlert: async (a) => { alertas.push(a); }, checkAllAlerts: async () => {}, encerrarAvisos: async (r) => { encerrados.push(r); } });
 injetar('src/middleware/audit.js', { auditMiddleware: () => (q, s, n) => n(), registrarRecusa: () => (q, s, n) => n(), registrarAuditoria: async (a) => { auditorias.push(a); } });
 
 const app = express();
@@ -103,7 +104,7 @@ test('devolver para ajuste: o Paulo devolve à Roberta antes da Diretoria; ela r
   const antesAlertas = alertas.length;
   const dev = await chamar('paulo', 'POST', `/api/pagamentos/listas/${idL}/devolver-ajuste`, { motivo: 'retire o terceiro, não é desta semana', itens: [{ idItem: itens[2].id, texto: 'não é desta semana' }] });
   assert.equal(dev.status, 200);
-  assert.ok(alertas.slice(antesAlertas).some((a) => a.tipo === 'PAGAMENTOS_AJUSTE' && a.setorDestino[0] === 'Financeiro'), 'o aviso vai ao perfil de quem deve agir (a Roberta)');
+  assert.ok(alertas.slice(antesAlertas).some((a) => a.tipo === 'PAGAMENTOS_AJUSTE' && a.setorDestino[0] === 'Financeiro' && a.usuariosDestino[0] === 'roberta'), 'o aviso vai a quem montou a lista (a Roberta)');
   const d = (await chamar('roberta', 'GET', `/api/pagamentos/listas/${idL}`)).corpo;
   assert.equal(d.status, 'Devolvida para ajuste');
   assert.equal(d.ajustes.length, 1);
@@ -133,7 +134,7 @@ test('criar lista: a Roberta encaminha 8 de 10; o Beto vê só para ler na fase 
   assert.equal(criada.status, 201);
   assert.equal(criada.corpo.status, 'Aguardando ciência');
   listaDaRoberta = criada.corpo.id;
-  assert.ok(alertas.some((a) => a.tipo === 'PAGAMENTOS_CIENCIA'), 'avisa a Diretoria que há lista esperando ciência');
+  assert.ok(alertas.some((a) => a.tipo === 'PAGAMENTOS_CIENCIA' && a.usuariosDestino.join() === 'paulo' && String(a.referencia).startsWith('lista:')), 'avisa só quem dá a ciência que há lista esperando');
   // o Beto vê só para ler (10/12/2026): não dá ciência, não vota
   assert.equal((await chamar('beto', 'GET', `/api/pagamentos/listas/${listaDaRoberta}`)).status, 200);
   assert.equal((await chamar('beto', 'POST', `/api/pagamentos/listas/${listaDaRoberta}/ciencia`)).status, 403, 'ver não é dar ciência');

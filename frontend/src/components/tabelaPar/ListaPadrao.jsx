@@ -10,7 +10,8 @@ import { BotaoPar, ChipPar, CardsResumo, useTokens } from './ui'
 /**
  * idTela, titulo, nomeArquivo, linhas, colunas, chaveLinha(l), onLinhaClick(l)?, carregando?, vazio?
  * selecoes: [{ chave, rotulo, get(l) }]       caixas de seleção ("Cliente: todos")
- * chips:    [{ chave, rotulo, get(l), valores? }]  grupos de botões (valores = lista fixa; senão os que existirem)
+ * chips:    [{ chave, rotulo, get(l), valores?, ocultos? }]  grupos de botões (valores = lista fixa; senão os que existirem);
+ *           ocultos = valores que ficam fora da lista até a pessoa clicar neles (ex.: 'Cancelada')
  * setorGet(l): se informado, mostra os botões de setor (some para o PO)
  * busca(l): texto onde procurar
  * cards(linhasNoFiltro): [{ rotulo, valor, sub?, tom?, dica?, filtro?(l) }]   com filtro, o card vira filtro ao clicar
@@ -32,7 +33,10 @@ export default function ListaPadrao({
   const opcoes = (get) => [...new Set(linhas.map(get).filter((x) => x !== undefined && x !== null && x !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'))
   const base = useMemo(() => linhas.filter((l) => {
     for (const s of selecoes) if (sel[s.chave] && String(s.get(l)) !== sel[s.chave]) return false
-    for (const c of chips) if (chp[c.chave] && String(c.get(l)) !== chp[c.chave]) return false
+    for (const c of chips) {
+      if (chp[c.chave] && String(c.get(l)) !== chp[c.chave]) return false
+      if (!chp[c.chave] && (c.ocultos || []).includes(String(c.get(l)))) return false
+    }
     if (setorGet && setor && String(setorGet(l) || '') !== setor) return false
     if (q && busca && !String(busca(l) || '').toLowerCase().includes(q.toLowerCase())) return false
     return true

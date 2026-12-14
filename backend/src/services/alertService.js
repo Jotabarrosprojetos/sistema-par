@@ -580,7 +580,10 @@ function nfDoAlertaFatura(mensagem) {
   return m ? m[1].trim() : '';
 }
 
-async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setorDestino, linkClickUp = '' }) {
+// Aviso a pessoas certas (Beto, 14/12/2026): `usuariosDestino` (ids) faz o aviso aparecer só para essas pessoas, mesmo na Diretoria;
+// vazio, vale o perfil (`setorDestino`), como sempre. `referencia` (ex.: "lista:<id>", "aut:<id>") liga os avisos de um mesmo processo,
+// para encerrar o da etapa anterior quando a etapa anda (encerrarAvisos).
+async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setorDestino, linkClickUp = '', usuariosDestino, referencia }) {
   const alerta = {
     ID: uuidv4(),
     Tipo_Alerta: tipo,
@@ -592,6 +595,8 @@ async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setor
     Status: 'ativo',
     Nivel: nivel,
     Link_ClickUp: linkClickUp,
+    Usuario_Destino: (usuariosDestino || []).map(String).filter(Boolean).join(','),
+    Referencia: referencia || '',
   };
   await db.insertRow('Alertas', alerta);
   broadcast('alert', alerta, Array.isArray(setorDestino) ? setorDestino : [setorDestino]);
@@ -609,4 +614,10 @@ function custoProducaoDoPlano(dados, regras) {
     + (!regras || regras.despesasGeraisNoCustoDireto ? (dados.despesas || []).reduce((s, d) => s + num(d.valor), 0) : 0);
 }
 
-module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano, nfDoAlertaFatura };
+/** Encerra (Status = Resolvido) os avisos ativos de um processo: a etapa andou, o aviso anterior não espera mais ninguém. Nada é apagado. */
+async function encerrarAvisos(referencia) {
+  if (!referencia) return;
+  await db.updateManyRowsWhere('Alertas', (a) => a.Referencia === referencia && String(a.Status || '').toLowerCase() === 'ativo', { Status: 'Resolvido' });
+}
+
+module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano, nfDoAlertaFatura, encerrarAvisos };

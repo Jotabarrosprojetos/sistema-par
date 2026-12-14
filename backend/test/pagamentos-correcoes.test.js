@@ -198,7 +198,7 @@ test('mudar a marca de aprovador de alguém avisa a Diretoria na central de aler
   assert.equal((await chamar('paulo', 'PUT', '/api/auth/usuarios/marta/pagamentos', { aprova: true })).status, 200);
   const a = alertasCriados.find((x) => x.tipo === 'MARCA_APROVADOR');
   assert.ok(a);
-  assert.match(a.mensagem, /Paulo ligou a marca de aprovador de pagamentos de Marta/);
+  assert.match(a.mensagem, /^O Diretor[^(]*\(Paulo\) ligou a marca de aprovador de pagamentos d[oa] [^(]*\(Marta\)/);
   alertasCriados.length = 0;
   await chamar('paulo', 'PUT', '/api/auth/usuarios/marta/pagamentos', { aprova: true });
   assert.equal(alertasCriados.length, 0, 'sem mudança, sem aviso');

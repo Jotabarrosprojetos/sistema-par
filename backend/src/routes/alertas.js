@@ -23,6 +23,14 @@ async function limparParaUsuario(alerta, user) {
 }
 
 
+// Para quem é o aviso: com Usuario_Destino, só essas pessoas (Beto, 14/12/2026); sem, pelo perfil (a Diretoria vê todos).
+function ehParaMim(a, user, perfil) {
+  const ids = String(a.Usuario_Destino || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (ids.length) return ids.includes(String(user.id));
+  if (perfil === 'Diretoria') return true;
+  return (a.Setor_Destino?.split(',') || []).some((s) => s.trim() === perfil || s.trim() === 'Todos');
+}
+
 const router = express.Router();
 router.use(authMiddleware);
 
@@ -39,12 +47,7 @@ router.get('/', async (req, res, next) => {
 
     // Filtra por perfil do usuário
     const perfil = perfilCadastroDe(req.user);
-    if (perfil !== 'Diretoria') {
-      alertas = alertas.filter((a) => {
-        const setores = a.Setor_Destino?.split(',') || [];
-        return setores.some((s) => s.trim() === perfil || s.trim() === 'Todos');
-      });
-    }
+    alertas = alertas.filter((a) => ehParaMim(a, req.user, perfil));
 
     if (!incluirTodos) alertas = alertas.filter(naCentral);
     if (req.query.limpados !== '1') alertas = alertas.filter((a) => !limpadoPor(a, req.user.id));
@@ -99,9 +102,7 @@ router.get('/count', async (req, res, next) => {
       if (req.query.todos !== '1' && !naCentral(a)) return false;
       if (limpadoPor(a, req.user.id)) return false;
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
-      if (perfil === 'Diretoria') return true;
-      const setores = a.Setor_Destino?.split(',') || [];
-      return setores.some((s) => s.trim() === perfil || s.trim() === 'Todos');
+      return ehParaMim(a, req.user, perfil);
     });
 
     const naoVistos = relevantes.filter((a) => {
@@ -127,8 +128,7 @@ router.post('/limpar', async (req, res, next) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
       if (!naCentral(a) || limpadoPor(a, req.user.id)) return false;
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
-      if (perfil === 'Diretoria') return true;
-      return (a.Setor_Destino?.split(',') || []).some((s) => s.trim() === perfil || s.trim() === 'Todos');
+      return ehParaMim(a, req.user, perfil);
     });
     // No máximo 500 por pedido (um UPDATE por alerta); quem tem mais clica de novo.
     const lote = meus.slice(0, 500);
@@ -158,3 +158,4 @@ router.post('/zerar-corte', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.ehParaMim = ehParaMim; // exportado para teste

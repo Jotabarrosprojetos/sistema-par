@@ -47,7 +47,8 @@ let despesas = Array.from({ length: 6 }, (_, i) => ({
 injetar('src/services/googleSheetsService.js', bancoFalso);
 injetar('src/services/oppService.js', { listarDespesas: async () => despesas, listarReceitas: async () => [] });
 injetar('src/services/medicoesService.js', { calcularMedicoesComOPP: async () => [] });
-injetar('src/services/alertService.js', { createAlert: async (a) => { alertas.push(a); }, checkAllAlerts: async () => {} });
+const encerrados = [];
+injetar('src/services/alertService.js', { createAlert: async (a) => { alertas.push(a); }, checkAllAlerts: async () => {}, encerrarAvisos: async (r) => { encerrados.push(r); } });
 injetar('src/middleware/audit.js', { auditMiddleware: () => (q, s, n) => n(), registrarRecusa: () => (q, s, n) => n(), registrarAuditoria: async (a) => { auditorias.push(a); } });
 
 const app = express();
@@ -94,7 +95,9 @@ test('ciência: só diretor com a marca; depois dela quem aprova decide, um bast
   const id = tabelas.Pagamentos_Autorizacoes[0].ID;
   for (const q of ['roberta', 'beto', 'ti']) assert.notEqual((await chamar(q, 'POST', `/api/autorizacoes/${id}/ciencia`)).status, 200, q);
   assert.ok([403, 409].includes((await chamar('beto', 'POST', `/api/autorizacoes/${id}/decisao`, { decisao: 'Aprovado' })).status), 'antes da ciência não se decide');
+  alertas.length = 0;
   assert.equal((await chamar('paulo', 'POST', `/api/autorizacoes/${id}/ciencia`)).status, 200);
+  assert.deepEqual(alertas.find((a) => a.tipo === 'AUTORIZACAO_DECISAO').usuariosDestino.sort(), ['beto', 'claudio'], 'depois da ciência, só os aprovadores');
   assert.equal((await det('paulo', id)).corpo.status, 'Aguardando aprovação');
   assert.equal((await chamar('paulo', 'POST', `/api/autorizacoes/${id}/decisao`, { decisao: 'Aprovado' })).status, 403, 'o Paulo não aprova');
   assert.equal((await chamar('roberta', 'POST', `/api/autorizacoes/${id}/decisao`, { decisao: 'Aprovado' })).status, 403);
@@ -102,6 +105,14 @@ test('ciência: só diretor com a marca; depois dela quem aprova decide, um bast
   alertas.length = 0;
   assert.equal((await chamar('beto', 'POST', `/api/autorizacoes/${id}/decisao`, { decisao: 'Aprovado' })).status, 200);
   assert.ok(alertas.some((a) => a.tipo === 'AUTORIZACAO_DECIDIDA'), 'o outro diretor é avisado');
+  // avisos por pessoa (Beto, 14/12/2026): quem valida, o outro aprovador e quem pediu; cargo, nunca o nome
+  const valida = alertas.find((a) => a.tipo === 'AUTORIZACAO_DECIDIDA');
+  assert.deepEqual(valida.usuariosDestino, ['paulo']);
+  assert.ok(valida.mensagem.startsWith('O Diretor aprovou') && !/beto/i.test(valida.mensagem));
+  assert.deepEqual(alertas.find((a) => a.tipo === 'AUTORIZACAO_DECIDIDA_INFO').usuariosDestino, ['claudio']);
+  assert.deepEqual(alertas.find((a) => a.tipo === 'AUTORIZACAO_DECIDIDA_SOLICITANTE').usuariosDestino, ['roberta']);
+  assert.ok(alertas.every((a) => a.referencia === 'aut:' + id));
+  assert.ok(encerrados.includes('aut:' + id), 'o aviso da etapa anterior se encerra');
   assert.equal((await chamar('claudio', 'POST', `/api/autorizacoes/${id}/decisao`, { decisao: 'Reprovado', motivo: 'não concordo com este pagamento' })).status, 409, 'um só decide');
   assert.equal((await det('paulo', id)).corpo.status, 'Aguardando validação');
 });

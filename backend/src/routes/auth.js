@@ -12,7 +12,7 @@ const SENHA_MINIMA = 8;
 const { MAX_LINHAS, PERFIS_VALIDOS, gerarSenhaProvisoria, planejarImportacao } = require('../utils/usuariosEmLote');
 const { registrarAuditoria } = require('../middleware/audit');
 const { perfilCadastroDe } = require('../utils/perfis');
-const { flagLigada } = require('../utils/pagamentos');
+const { flagLigada, cargoDoUsuario } = require('../utils/pagamentos');
 const { createAlert } = require('../services/alertService');
 
 // POST /api/auth/login
@@ -330,7 +330,7 @@ router.put('/usuarios/:id/pagamentos', require('../middleware/auth').authMiddlew
       dadosAntes: { encaminha: flagLigada(user.Pode_Encaminhar_Pagamentos), aprova: flagLigada(user.Aprova_Pagamentos) },
       dadosDepois: { encaminha: flagLigada(updated.Pode_Encaminhar_Pagamentos), aprova: flagLigada(updated.Aprova_Pagamentos) }, usuario: req.user });
     if (aprova !== undefined && aprova !== flagLigada(user.Aprova_Pagamentos)) {
-      try { await createAlert({ tipo: 'MARCA_APROVADOR', mensagem: `${req.user.nome} ${aprova ? 'ligou' : 'desligou'} a marca de aprovador de pagamentos de ${user.Nome}.`, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia: a Auditoria já registrou */ }
+      try { await createAlert({ tipo: 'MARCA_APROVADOR', mensagem: `O ${cargoDoUsuario(await db.findOne('USER', (u) => String(u.ID) === String(req.user.id)).catch(() => null)) || 'Diretor'} (${req.user.nome}) ${aprova ? 'ligou' : 'desligou'} a marca de aprovador de pagamentos do ${cargoDoUsuario(user) || 'usuário'} (${user.Nome}).` /* cargo, com o nome entre parênteses (Beto, 10/12/2026) */, nivel: 'warning', setorDestino: ['Diretoria'] }); } catch { /* cortesia: a Auditoria já registrou */ }
     }
     res.json({ ok: true });
   } catch (err) { next(err); }
