@@ -16,7 +16,7 @@ const tabelas = {
   ],
   Planejamentos: [
     { ID: 'pa', ID_Projeto: 'a1', Setor: 'Arquitetura', Status: 'Aprovado', Dados_JSON: '{}', Valor_Contrato: '100' },
-    { ID: 'pi', ID_Projeto: 'i1', Setor: '', Status: 'Aprovado', Criado_Em: '2026-12-12T12:00:00Z', Dados_JSON: JSON.stringify({ valorContrato: '100000,00', terceirizados: [{ custo: '38000,00' }] }), Valor_Contrato: '200' },
+    { ID: 'pi', ID_Projeto: 'i1', Setor: '', Status: 'Aprovado', Criado_Em: '2027-01-12T12:00:00Z', Dados_JSON: JSON.stringify({ valorContrato: '100000,00', terceirizados: [{ custo: '38000,00' }] }), Valor_Contrato: '200' },
     { ID: 'ps', ID_Projeto: 's1', Setor: 'Saneamento', Status: 'Aprovado', Criado_Em: '2026-11-20T12:00:00Z', Dados_JSON: JSON.stringify({ valorContrato: '100000,00', terceirizados: [{ custo: '38000,00' }] }), Valor_Contrato: '300' },
   ],
   Alertas: [
@@ -74,8 +74,8 @@ test('projetos: PO só do seu setor; Diretoria vê todos; PO sem setor não vê 
 test('projetos: data de criação do plano e margem pela conta do servidor, com as regras da data de criação', async () => {
   const ps = (await ler('diretoria', '/api/projetos')).corpo.projetos;
   const i1 = ps.find((p) => p.ID_Projeto === 'i1'); const s1 = ps.find((p) => p.ID_Projeto === 's1'); const a1 = ps.find((p) => p.ID_Projeto === 'a1');
-  assert.equal(i1.planoCriadoEm, '2026-12-12T12:00:00Z');
-  assert.equal(i1.margemPerc, 26.2); assert.equal(i1.margemMinima, 23); assert.equal(i1.regrasVersao, 'v2');
+  assert.equal(i1.planoCriadoEm, '2027-01-12T12:00:00Z');
+  assert.equal(i1.margemPerc, 26.2); assert.equal(i1.margemMinima, 25); assert.equal(i1.regrasVersao, 'v3');
   assert.equal(s1.margemPerc, 26.2); assert.equal(s1.regrasVersao, 'v1');
   assert.equal(a1.margemPerc, 64.2); // JSON sem o valor: usa a coluna Valor_Contrato, como a tela
   // quem não lê o planejamento (TI, Visualizador, Leitura-Comercial) não recebe a margem

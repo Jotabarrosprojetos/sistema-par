@@ -2,8 +2,9 @@
 // v1 (antes de 10/12/2026): margem 23%, custo de produção até 30% com as despesas gerais dentro, despesas gerais até 7,5%.
 // v2 (a partir de 10/12/2026): custos diretos até 36% sem as despesas gerais, despesas gerais até 2% (Reserva de Contingência), margem 23%.
 // v3 (a partir de 01/01/2027): como a v2, margem mínima 25%. O replanejamento mantém a data de criação, então mantém as regras do plano inicial.
-export const NOVAS_REGRAS_DESDE = '2026-12-10'
-export const MARGEM_25_DESDE = '2027-01-01'
+// Linha de corte mudada pelo Beto em 14/12/2026 para 05/01/2027 (era 10/12/2026), igual ao servidor. Mudar as DUAS datas juntas.
+export const NOVAS_REGRAS_DESDE = '2027-01-05'
+export const MARGEM_25_DESDE = '2027-01-05'
 
 // Dia (AAAA-MM-DD) no fuso de Fortaleza: Criado_Em vem em UTC.
 const diaDe = (v) => {

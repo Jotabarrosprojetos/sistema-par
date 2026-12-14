@@ -10,8 +10,10 @@
  *  - v3 (criados de 01/01/2027 em diante): como a v2, com margem mínima de 25%.
  * As datas são constantes para a Diretoria poder mudá-las num só lugar.
  */
-const NOVAS_REGRAS_DESDE = '2026-12-10';
-const MARGEM_25_DESDE = '2027-01-01';
+// Linha de corte mudada pelo Beto em 14/12/2026: de 10/12/2026 para 05/01/2027, junto com a margem de 25%. Com as duas datas iguais,
+// os planos são v1 (antes de 05/01/2027) ou v3 (de 05/01/2027 em diante); a v2 só volta se as datas ficarem diferentes. Mudar as DUAS juntas.
+const NOVAS_REGRAS_DESDE = '2027-01-05';
+const MARGEM_25_DESDE = '2027-01-05';
 
 /** Dia (AAAA-MM-DD) no fuso de Fortaleza. Data com hora é convertida (Criado_Em vem em UTC); só o dia vale como está. */
 function diaDe(v) {
