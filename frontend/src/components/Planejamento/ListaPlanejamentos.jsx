@@ -86,11 +86,11 @@ export default function ListaPlanejamentos({ projetos, carregando, onAbrir, acoe
     { chave: 'setor', titulo: 'Setor', largura: 120, valor: (p) => p.Setor || '' },
     { chave: 'status', titulo: 'Status do projeto', largura: 170, valor: (p) => p.Status || '' },
     { chave: 'plan', titulo: 'Planejamento', largura: 170, valor: planDe },
-    // Data de criação do plano e margem (Beto, 14/12/2026): planos criados de 10/12/2026 em diante seguem as regras novas
-    // (Reserva Gerencial de 3% descontada da margem). A margem vem do servidor, pela mesma conta do planejamento.
+    // Data de criação do plano e margem (Beto, 14/12/2026): planos criados de 10/12/2026 em diante seguem as regras novas.
+    // A margem vem do servidor, pela mesma conta do planejamento.
     { chave: 'criado', titulo: 'Plano criado em', largura: 130, valor: (p) => p.planoCriadoEm || '', render: (p) => (p.planoCriadoEm ? formatDate(p.planoCriadoEm) : '—'), exportar: (p) => (p.planoCriadoEm ? formatDate(p.planoCriadoEm) : '') },
     { chave: 'margem', titulo: 'Margem', largura: 150, alinhar: 'right', valor: (p) => (p.margemPerc == null ? -999 : p.margemPerc),
-      render: (p) => (p.margemPerc == null ? '—' : <span title={p.regrasVersao === 'v1' ? 'Regra antiga (sem Reserva Gerencial)' : 'Regra nova: Reserva Gerencial de 3% descontada'} style={{ fontWeight: 700, color: p.margemPerc < p.margemMinima ? '#B91C1C' : '#15803D' }}>{String(p.margemPerc).replace('.', ',')}% <span style={{ fontWeight: 400, color: '#64748B' }}>mín {p.margemMinima}%{p.regrasVersao !== 'v1' ? ' · nova' : ''}</span></span>),
+      render: (p) => (p.margemPerc == null ? '—' : <span title={p.regrasVersao === 'v1' ? 'Plano criado antes de 10/12/2026 (regra antiga)' : 'Plano criado de 10/12/2026 em diante (regra nova)'} style={{ fontWeight: 700, color: p.margemPerc < p.margemMinima ? '#B91C1C' : '#15803D' }}>{String(p.margemPerc).replace('.', ',')}% <span style={{ fontWeight: 400, color: '#64748B' }}>mín {p.margemMinima}%{p.regrasVersao !== 'v1' ? ' · nova' : ''}</span></span>),
       exportar: (p) => (p.margemPerc == null ? '' : `${String(p.margemPerc).replace('.', ',')}% (mín ${p.margemMinima}%${p.regrasVersao !== 'v1' ? ', regra nova' : ''})`) },
     { chave: 'valor', titulo: 'Valor do contrato', largura: 150, alinhar: 'right', soma: true, valor: valorDe, render: (p) => <b>{formatBRL(valorDe(p))}</b>, exportar: (p) => formatBRL(valorDe(p)) },
     { chave: 'entrega', titulo: 'Entrega do contrato', largura: 140, valor: (p) => p.Data_Entrega_Contrato || '', render: (p) => formatDate(p.Data_Entrega_Contrato) || '—', exportar: (p) => formatDate(p.Data_Entrega_Contrato) || '' },

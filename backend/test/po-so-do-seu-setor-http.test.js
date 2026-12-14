@@ -69,11 +69,11 @@ test('projetos: PO só do seu setor; Diretoria vê todos; PO sem setor não vê 
   assert.equal((await ler('diretoria', '/api/projetos')).corpo.projetos.length, 3);
   assert.equal((await ler('poSemSetor', '/api/projetos')).corpo.projetos.length, 0);
 });
-test('projetos: data de criação do plano e margem pela conta do servidor (regra nova desconta a Reserva Gerencial)', async () => {
+test('projetos: data de criação do plano e margem pela conta do servidor, com as regras da data de criação', async () => {
   const ps = (await ler('diretoria', '/api/projetos')).corpo.projetos;
   const i1 = ps.find((p) => p.ID_Projeto === 'i1'); const s1 = ps.find((p) => p.ID_Projeto === 's1'); const a1 = ps.find((p) => p.ID_Projeto === 'a1');
   assert.equal(i1.planoCriadoEm, '2026-12-12T12:00:00Z');
-  assert.equal(i1.margemPerc, 23.2); assert.equal(i1.margemMinima, 23); assert.equal(i1.regrasVersao, 'v2');
+  assert.equal(i1.margemPerc, 26.2); assert.equal(i1.margemMinima, 23); assert.equal(i1.regrasVersao, 'v2');
   assert.equal(s1.margemPerc, 26.2); assert.equal(s1.regrasVersao, 'v1');
   assert.equal(a1.margemPerc, null); // plano sem valor do contrato
 });

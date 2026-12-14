@@ -136,8 +136,8 @@ router.get('/', async (req, res, next) => {
         return p.Setor || ''
       })()
 
-      // Margem do plano pela mesma conta do servidor (calcularTotais), com as regras da data de criação (Beto, 14/12/2026):
-      // nos planos novos (v2/v3) a Reserva Gerencial de 3% já sai da margem. Plano sem valor do contrato fica sem margem.
+      // Margem do plano pela mesma conta do servidor (calcularTotais), com as regras da data de criação (Beto, 14/12/2026).
+      // Plano sem valor do contrato fica sem margem.
       let margemPerc = null; let margemMinima = null; let regrasVersao = null;
       if (plan) {
         try {
