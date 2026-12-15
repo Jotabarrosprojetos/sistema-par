@@ -337,6 +337,7 @@ router.post('/:id/encerrar', serializar((r) => 'aut-' + r.params.id), async (req
     if (A.statusAutorizacao(c.a) !== A.STATUS.VALIDACAO || c.a.Decisao !== 'Reprovado') return res.status(409).json({ error: 'Só se encerra uma autorização reprovada que aguarda a validação.' });
     await db.updateRowById(TABELA, 'ID', c.a.ID, { ...c.a, Encerrada_Por: nome(req), Encerrada_Em: agoraISO() });
     registrarAuditoria({ tabela: TABELA, acao: 'ENCERRADA', idRegistro: c.a.ID, nomeRegistro: `Autorização ${A.numeroDoDocumento(c.a)}`, usuario: req.user });
+    await avisarAut(c.a.ID); // encerrada: o "aguarda a sua validação" não espera mais ninguém
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
