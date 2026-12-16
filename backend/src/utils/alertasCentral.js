@@ -42,8 +42,12 @@ function avisoFinanceiro(alerta) {
   return grupoDoAlerta(alerta) === 'financeiro' && !ETAPA_FINANCEIRA.has(alerta.Tipo_Alerta);
 }
 
-function naCentral(alerta) {
-  return !FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta) && grupoDoAlerta(alerta) === 'geral';
+// `perfil`: a aprovação de plano só sai da central para a Diretoria, que tem o botão "Aprovações"; Coordenador e Admin seguem
+// recebendo o aviso de plano encaminhado na central, como antes.
+function naCentral(alerta, perfil) {
+  if (FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta)) return false;
+  const g = grupoDoAlerta(alerta);
+  return g === 'geral' || (g === 'aprovacao' && perfil !== undefined && perfil !== 'Diretoria');
 }
 
 module.exports = { HIGIENE_DE_CADASTRO, EXECUCAO, CADASTRO_CAMPOS, INFORMATIVOS, FORA_DA_CENTRAL, APROVACAO_DE_PLANO, ETAPA_FINANCEIRA, grupoDoAlerta, avisoFinanceiro, naCentral };

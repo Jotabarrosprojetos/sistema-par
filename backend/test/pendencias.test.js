@@ -58,6 +58,10 @@ test('excepcional: depois da ciência, a vez é dos aprovadores do retrato, meno
   assert.match(f.itens[0].titulo, /1\.234,56/);
   assert.equal(f.itens[0].link, '/autorizacoes/A1');
   assert.equal(financeiroDe([], [{ ...a, Solicitada_Por_ID: 'beto' }], beto).itens[0].suaVez, false);
+  // quem deu a ciência não decide, mesmo com a marca de aprovador (regra da rota /decisao)
+  assert.equal(financeiroDe([], [a], { ...paulo, aprova: true }).itens[0].suaVez, false);
+  assert.equal(financeiroDe([], [{ ...a, Ciente_Por: '', Ciente_Por_ID: '', Aprovadores_IDs: '' }], paulo).itens[0].suaVez, true);
+  assert.equal(financeiroDe([], [{ ...a, Decisao: 'Reprovado', Decidida_Em: '2026-12-16' }], paulo).itens[0].etapa.startsWith('Reprovada'), true);
   const decidida = { ...a, Decisao: 'Aprovado', Decidida_Em: '2026-12-16T08:00:00Z' };
   assert.equal(financeiroDe([], [decidida], paulo).itens[0].suaVez, true);
   assert.equal(financeiroDe([], [decidida], beto).itens[0].suaVez, false);
@@ -70,12 +74,12 @@ test('o que é a minha vez vem primeiro', () => {
   assert.deepEqual(f.itens.map((i) => i.id), ['L2', 'L1']);
 });
 
-test('Aprovações: só a Diretoria; planos pendentes de aprovação e de replanejamento', () => {
+test('Aprovações: só a Diretoria; os mesmos planos que a tela de Aprovação lista', () => {
   const planos = [{ ID: 'p1', Nome_Projeto: 'ARQ-1', Status: 'Pendente Aprovação', Atualizado_Em: '2026-12-15' },
-    { ID: 'p2', Nome_Projeto: 'ARQ-2', Status: 'Aprovado' }, { ID: 'p3', Nome_Projeto: 'ARQ-3', Status: 'Pendente Replanejamento' }];
+    { ID: 'p2', Nome_Projeto: 'ARQ-2', Status: 'Aprovado' }, { ID: 'p3', Nome_Projeto: 'ARQ-3', Status: 'Pendente Replanejamento' }, { ID: 'p4', Nome_Projeto: 'ARQ-4', Status: 'Pendente Aprovacao' }];
   const a = aprovacoesDe(planos, beto);
   assert.equal(a.mostrar, true);
-  assert.deepEqual(a.itens.map((i) => i.id).sort(), ['p1', 'p3']);
+  assert.deepEqual(a.itens.map((i) => i.id).sort(), ['p1', 'p4']);
   assert.ok(a.itens.every((i) => i.suaVez && i.link === '/aprovacao'));
   assert.deepEqual(aprovacoesDe(planos, roberta), { mostrar: false, itens: [] });
 });
@@ -83,6 +87,10 @@ test('Aprovações: só a Diretoria; planos pendentes de aprovação e de replan
 test('central de alertas gerais sem pagamentos, excepcional e aprovação de plano', () => {
   for (const t of ['PAGAMENTOS_DECISAO', 'AUTORIZACAO_CIENCIA', 'PAGAMENTOS_ENCAMINHADA', 'PLANEJAMENTO_PENDENTE_APROVACAO', 'REPLANEJAMENTO_SOLICITADO']) assert.equal(naCentral({ Tipo_Alerta: t }), false, t);
   for (const t of ['FATURA_VENCIDA', 'MARGEM_ABAIXO_MINIMO', 'REPLANEJAMENTO_APROVADO']) assert.equal(naCentral({ Tipo_Alerta: t }), true, t);
+  // Coordenador e Admin não têm o botão Aprovações: o aviso de plano encaminhado continua na central deles
+  assert.equal(naCentral({ Tipo_Alerta: 'PLANEJAMENTO_PENDENTE_APROVACAO' }, 'Coordenador'), true);
+  assert.equal(naCentral({ Tipo_Alerta: 'PLANEJAMENTO_PENDENTE_APROVACAO' }, 'Diretoria'), false);
+  assert.equal(naCentral({ Tipo_Alerta: 'PAGAMENTOS_DECISAO' }, 'Coordenador'), false);
   assert.equal(grupoDoAlerta({ Tipo_Alerta: 'AUTORIZACAO_DECIDIDA_INFO' }), 'financeiro');
   assert.equal(avisoFinanceiro({ Tipo_Alerta: 'PAGAMENTOS_ENCAMINHADA' }), true);
   assert.equal(avisoFinanceiro({ Tipo_Alerta: 'PAGAMENTOS_DECISAO' }), false); // etapa: já está no botão pelo estado

@@ -5,18 +5,20 @@
  */
 const P = require('./pagamentos');
 const A = require('./autorizacoes');
+const { formatarMoeda } = require('./dinheiro');
 
 const json = (txt, padrao) => { try { return txt ? JSON.parse(txt) : padrao; } catch { return padrao; } };
 const ultimaData = (...ds) => ds.filter(Boolean).map(String).sort().pop() || '';
 const br = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d || ''); };
-const STATUS_PLANO_PENDENTE = ['Pendente Aprovação', 'Pendente Replanejamento'];
+// Os mesmos status que a tela de Aprovação lista (com e sem acento). 'Pendente Replanejamento' é do fluxo antigo e a tela não o mostra.
+const STATUS_PLANO_PENDENTE = ['Pendente Aprovação', 'Pendente Aprovacao'];
 
 /** Aprovações: planos financeiros que aguardam a Diretoria (só a Diretoria cadastrada decide planejamento, regra de 01/12/2026). */
 function aprovacoesDe(planos, eu) {
   if (eu.perfilCadastro !== 'Diretoria') return { mostrar: false, itens: [] };
   const itens = (planos || []).filter((p) => STATUS_PLANO_PENDENTE.includes(p.Status)).map((p) => ({
     tipo: 'plano', id: p.ID, titulo: p.Nome_Projeto || p.ID_Projeto || 'Planejamento',
-    etapa: p.Status === 'Pendente Replanejamento' ? 'Replanejamento aguarda a Diretoria' : 'Aguarda aprovação da Diretoria',
+    etapa: 'Aguarda aprovação da Diretoria',
     suaVez: true, desde: p.Atualizado_Em || p.Criado_Em || '', link: '/aprovacao',
   })).sort((a, b) => String(a.desde).localeCompare(String(b.desde)));
   return { mostrar: true, itens };
@@ -37,7 +39,7 @@ function itemDaLista(l, eu) {
     suaVez = eu.aprova && ids.includes(meu) && !concluidos.includes(meu);
     etapa = `Aguarda a decisão dos diretores (falta${faltam === 1 ? '' : 'm'} ${faltam} de ${ids.length})`;
   } else if (status === P.STATUS.VALIDACAO) {
-    suaVez = eu.daCiencia && (!l.Ciente_Por_ID || String(l.Ciente_Por_ID) === meu);
+    suaVez = eu.daCiencia; // a rota /encaminhar e /devolver aceita qualquer diretor com a marca de encaminhar
     etapa = 'Aguarda a validação do Diretor Administrativo';
   }
   return {
@@ -53,16 +55,15 @@ function itemDaAutorizacao(a, eu) {
   let etapa = status;
   if (status === A.STATUS.CIENCIA) { suaVez = eu.daCiencia; etapa = 'Aguarda a ciência do Diretor Administrativo'; }
   else if (status === A.STATUS.DECISAO) {
-    // Mesma regra do podeDecidir da tela (routes/autorizacoes.js): aprovador do retrato, e não quem pediu. Um diretor basta.
-    suaVez = eu.aprova && String(a.Solicitada_Por_ID) !== meu && json(a.Aprovadores_IDs, []).map(String).includes(meu);
+    // Mesma regra da rota POST /:id/decisao: aprovador do retrato, nem quem pediu nem quem deu a ciência.
+    suaVez = eu.aprova && String(a.Solicitada_Por_ID) !== meu && String(a.Ciente_Por_ID) !== meu && json(a.Aprovadores_IDs, []).map(String).includes(meu);
     etapa = 'Aguarda a aprovação de um diretor';
   } else if (status === A.STATUS.VALIDACAO) {
     suaVez = eu.daCiencia && String(a.Ciente_Por_ID) === meu;
     etapa = `${a.Decisao === 'Reprovado' ? 'Reprovada' : 'Aprovada'}: aguarda a validação do Diretor Administrativo`;
   }
-  const valor = (Number(a.Valor_Centavos) || 0) / 100;
   return {
-    tipo: 'excepcional', id: a.ID, titulo: `Excepcional ${A.numeroDoDocumento(a)} · ${a.Fornecedor || ''} · R$ ${valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    tipo: 'excepcional', id: a.ID, titulo: `Excepcional ${A.numeroDoDocumento(a)} · ${a.Fornecedor || ''} · ${formatarMoeda((Number(a.Valor_Centavos) || 0) / 100)}`,
     etapa, suaVez: !!suaVez, desde: ultimaData(a.Solicitada_Em, a.Ciente_Em, a.Decidida_Em), link: `/autorizacoes/${a.ID}`,
   };
 }
