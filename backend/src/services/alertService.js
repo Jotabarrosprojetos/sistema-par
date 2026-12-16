@@ -1,6 +1,6 @@
 const db = process.env.USE_POSTGRES === 'true' ? require('./postgresService') : require('./googleSheetsService');
 const { parseDinheiro, passaDoLimitePercentual } = require('../utils/dinheiro');
-const { broadcast } = require('./websocketService');
+const { broadcast, sendToUser } = require('./websocketService');
 const { v4: uuidv4 } = require('uuid');
 const { calcularMedicoesComOPP } = require('./medicoesService');
 const { projetosComTetoJustificado } = require('../utils/justificativaTeto');
@@ -64,17 +64,7 @@ async function checkAllAlerts() {
     // uma NF diferente), a chave inclui esse identificador — senão, ignorar
     // uma medição atrasada silenciaria também um atraso de outra medição
     // completamente diferente no mesmo projeto.
-    function chaveEspecifica(tipo, mensagem) {
-      if (tipo === 'MEDICAO_ATRASADA' || tipo === 'MEDICAO_PROXIMA') {
-        const m = (mensagem || '').match(/Medição "([^"]+)"/);
-        return m ? m[1] : '';
-      }
-      if (tipo === 'FATURA_VENCIDA') {
-        const m = (mensagem || '').match(/NF\s+(\S+)/);
-        return m ? m[1] : '';
-      }
-      return '';
-    }
+    // (chaveEspecifica fica no nível do módulo, logo abaixo de nfDoAlertaFatura)
     const IGNORADO_TTL_MS = 30 * 24 * 60 * 60 * 1000;
     const ignoradosRecentes = new Set(
       alertasAll
@@ -580,6 +570,17 @@ function nfDoAlertaFatura(mensagem) {
   return m ? m[1].trim() : '';
 }
 
+// Chave do "Ignorar 30d": tipo + projeto + a ocorrência (medição ou NF). A NF é lida inteira, como no FATURA_VENCIDA
+// ("503 - 1"); antes lia só "503", e ignorar a NF "503 - 1" calava também a NF "503" do mesmo projeto, e vice-versa (16/12/2026).
+function chaveEspecifica(tipo, mensagem) {
+  if (tipo === 'MEDICAO_ATRASADA' || tipo === 'MEDICAO_PROXIMA') {
+    const m = (mensagem || '').match(/Medição "([^"]+)"/);
+    return m ? m[1] : '';
+  }
+  if (tipo === 'FATURA_VENCIDA') return nfDoAlertaFatura(mensagem);
+  return '';
+}
+
 // Aviso a pessoas certas (Beto, 14/12/2026): `usuariosDestino` (ids) faz o aviso aparecer só para essas pessoas, mesmo na Diretoria;
 // vazio, vale o perfil (`setorDestino`), como sempre. `referencia` (ex.: "lista:<id>", "aut:<id>") liga os avisos de um mesmo processo,
 // para encerrar o da etapa anterior quando a etapa anda (encerrarAvisos).
@@ -599,7 +600,10 @@ async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setor
     Referencia: referencia || '',
   };
   await db.insertRow('Alertas', alerta);
-  broadcast('alert', alerta, Array.isArray(setorDestino) ? setorDestino : [setorDestino]);
+  // Aviso individual vai em tempo real só a essas pessoas; antes ia ao perfil todo (16/12/2026).
+  const ids = alerta.Usuario_Destino ? alerta.Usuario_Destino.split(',') : [];
+  if (ids.length) ids.forEach(id => sendToUser(id, 'alert', alerta));
+  else broadcast('alert', alerta, Array.isArray(setorDestino) ? setorDestino : [setorDestino]);
   return alerta;
 }
 
@@ -620,4 +624,4 @@ async function encerrarAvisos(referencia) {
   await db.updateManyRowsWhere('Alertas', (a) => a.Referencia === referencia && String(a.Status || '').toLowerCase() === 'ativo', { Status: 'Resolvido' });
 }
 
-module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano, nfDoAlertaFatura, encerrarAvisos };
+module.exports = { createAlert, checkAllAlerts, custoProducaoDoPlano, nfDoAlertaFatura, chaveEspecifica, encerrarAvisos };
