@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useAlerts } from '../../contexts/AlertContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import { formatDateTime } from '../../utils/formatters'
+import BotoesPendencias from './BotoesPendencias'
 
 const LEVEL_CONFIG = {
   error:   { icon: ExclamationCircleIcon,   color: 'text-red-500',    dot: 'bg-red-500',    bg: 'bg-red-50'    },
@@ -100,23 +101,26 @@ export default function Header() {
       {/* Actions */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
 
-        {/* Bell */}
+        {/* Aprovações e Financeiro (16/12/2026): fora do sino, cada um com o seu número */}
+        <BotoesPendencias btnStyle={btnStyle} />
+
+        {/* Bell: só os alertas gerais */}
         <div style={{ position: 'relative' }} ref={dropdownRef}>
           <button
             className="press-feedback"
             onClick={() => setShowAlerts(!showAlerts)}
-            style={{ ...btnStyle, position: 'relative' }}
-            title="Alertas"
+            style={{ ...btnStyle, width: 'auto', padding: '0 10px', gap: 6, fontSize: 12, fontWeight: 700 }}
+            title="Alertas gerais"
             onMouseEnter={e => { e.currentTarget.style.background = '#E6F8FB'; e.currentTarget.style.color = '#00B5CC' }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#5E7899' }}
           >
             <BellIcon style={{ width: 18, height: 18 }} />
+            <span className="hidden md:inline">Alertas</span>
             {unreadCount > 0 && (
               <span style={{
-                position: 'absolute', top: 5, right: 5,
-                width: 8, height: 8, borderRadius: '50%',
-                background: '#EF4444', border: '1.5px solid #fff',
-              }} />
+                minWidth: 18, height: 18, padding: '0 5px', borderRadius: 99, fontSize: 11, fontWeight: 700, lineHeight: '18px', textAlign: 'center',
+                background: '#F59E0B', color: '#fff',
+              }}>{unreadCount > 99 ? '99+' : unreadCount}</span>
             )}
           </button>
 

@@ -37,6 +37,7 @@ const clickupRoutes = require('./src/routes/clickup');
 const opportuneRoutes = require('./src/routes/opportune');
 const oppRoutes = require('./src/routes/opp');
 const alertasRoutes = require('./src/routes/alertas');
+const pendenciasRoutes = require('./src/routes/pendencias');
 const relatorioSemanalRoutes = require('./src/routes/relatorioSemanal');
 const relatoriosRoutes = require('./src/routes/relatorios');
 const relatorioFinalRoutes = require('./src/routes/relatorio-final');
@@ -88,6 +89,7 @@ app.use('/api/clickup', clickupRoutes);
 app.use('/api/opportune', opportuneRoutes);
 app.use('/api/opp', oppRoutes);
 app.use('/api/alertas', alertasRoutes);
+app.use('/api/pendencias', pendenciasRoutes); // botões Aprovações e Financeiro do topo (16/12/2026)
 app.use('/api/relatorio-semanal', relatorioSemanalRoutes);
 app.use('/api/relatorios', relatoriosRoutes);
 app.use('/api/relatorio-final', relatorioFinalRoutes);

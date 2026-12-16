@@ -3,7 +3,7 @@ const db = process.env.USE_POSTGRES === 'true' ? require('../services/postgresSe
 const { authMiddleware } = require('../middleware/auth');
 const { perfilCadastroDe } = require('../utils/perfis');
 const { idsProjetosVisiveis } = require('../utils/setorDoPO');
-const { naCentral } = require('../utils/alertasCentral');
+const { naCentral, avisoFinanceiro } = require('../utils/alertasCentral');
 const { registrarAuditoria } = require('../middleware/audit');
 const { setorPeloNome } = require('../utils/planosDaCarteira');
 
@@ -49,7 +49,9 @@ router.get('/', async (req, res, next) => {
     const perfil = perfilCadastroDe(req.user);
     alertas = alertas.filter((a) => ehParaMim(a, req.user, perfil));
 
-    if (!incluirTodos) alertas = alertas.filter(naCentral);
+    // `grupo=financeiro`: só os avisos financeiros que não são etapa (embaixo do botão "Financeiro" do topo, 16/12/2026).
+    if (req.query.grupo === 'financeiro') alertas = alertas.filter(avisoFinanceiro);
+    else if (!incluirTodos) alertas = alertas.filter(naCentral);
     if (req.query.limpados !== '1') alertas = alertas.filter((a) => !limpadoPor(a, req.user.id));
     if (status) alertas = alertas.filter((a) => a.Status?.toLowerCase() === status.toLowerCase());
     else alertas = alertas.filter((a) => a.Status?.toLowerCase() === 'ativo');
@@ -99,7 +101,8 @@ router.get('/count', async (req, res, next) => {
 
     const relevantes = alertas.filter((a) => {
       if (a.Status?.toLowerCase() !== 'ativo') return false;
-      if (req.query.todos !== '1' && !naCentral(a)) return false;
+      if (req.query.grupo === 'financeiro') { if (!avisoFinanceiro(a)) return false; }
+      else if (req.query.todos !== '1' && !naCentral(a)) return false;
       if (limpadoPor(a, req.user.id)) return false;
       if (idsVis && !idsVis.has(a.ID_Projeto)) return false;
       return ehParaMim(a, req.user, perfil);

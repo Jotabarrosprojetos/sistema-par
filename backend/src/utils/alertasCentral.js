@@ -21,11 +21,32 @@ const INFORMATIVOS = ['VENCE_HOJE', 'VENCE_AMANHA', 'VENCE_EM_BREVE', 'MEDICAO_P
 
 const FORA_DA_CENTRAL = new Set([...HIGIENE_DE_CADASTRO, ...INFORMATIVOS]);
 
-function naCentral(alerta) {
-  return !FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta);
+// D (Beto, 16/12/2026): pagamentos, autorização excepcional e aprovação de plano saem da central de alertas gerais.
+// O que depende da pessoa aparece nos botões "Aprovações" e "Financeiro" do topo, contado pelo estado real (rota /api/pendencias);
+// os avisos financeiros que não são etapa ficam embaixo do botão "Financeiro" (GET /api/alertas?grupo=financeiro).
+const APROVACAO_DE_PLANO = ['PLANEJAMENTO_PENDENTE_APROVACAO', 'REPLANEJAMENTO_SOLICITADO'];
+const ehFinanceiro = (tipo) => /^(PAGAMENTOS|AUTORIZACAO)_/.test(String(tipo || ''));
+// Avisos financeiros que são a etapa de alguém: o botão "Financeiro" já mostra a etapa pelo estado; não repetem como aviso.
+const ETAPA_FINANCEIRA = new Set(['PAGAMENTOS_CIENCIA', 'PAGAMENTOS_DECISAO', 'PAGAMENTOS_VALIDACAO', 'PAGAMENTOS_REAVALIACAO', 'PAGAMENTOS_AJUSTE',
+  'AUTORIZACAO_CIENCIA', 'AUTORIZACAO_DECISAO', 'AUTORIZACAO_DECIDIDA']);
+
+function grupoDoAlerta(alerta) {
+  const tipo = alerta && alerta.Tipo_Alerta;
+  if (ehFinanceiro(tipo)) return 'financeiro';
+  if (APROVACAO_DE_PLANO.includes(tipo)) return 'aprovacao';
+  return 'geral';
 }
 
-module.exports = { HIGIENE_DE_CADASTRO, EXECUCAO, CADASTRO_CAMPOS, INFORMATIVOS, FORA_DA_CENTRAL, naCentral };
+/** Aviso financeiro que vai embaixo do botão "Financeiro": financeiro e não é etapa. */
+function avisoFinanceiro(alerta) {
+  return grupoDoAlerta(alerta) === 'financeiro' && !ETAPA_FINANCEIRA.has(alerta.Tipo_Alerta);
+}
+
+function naCentral(alerta) {
+  return !FORA_DA_CENTRAL.has(alerta && alerta.Tipo_Alerta) && grupoDoAlerta(alerta) === 'geral';
+}
+
+module.exports = { HIGIENE_DE_CADASTRO, EXECUCAO, CADASTRO_CAMPOS, INFORMATIVOS, FORA_DA_CENTRAL, APROVACAO_DE_PLANO, ETAPA_FINANCEIRA, grupoDoAlerta, avisoFinanceiro, naCentral };
 
 // Ao recriar os alertas do ClickUp (apagar e reinserir por projeto), o que as pessoas já limparam passa para o
 // alerta de mesmo ID. Todas as linhas levam as duas colunas (vazias se ninguém limpou): o insert em lote monta as

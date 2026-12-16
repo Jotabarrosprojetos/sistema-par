@@ -38,6 +38,8 @@ export function AlertProvider({ children }) {
         if (msg.type === 'alert') {
           // Recarrega alertas do servidor em vez de adicionar o payload raw
           fetchAlerts()
+          // Botões Aprovações e Financeiro do topo releem as pendências (16/12/2026)
+          window.dispatchEvent(new Event('par:pendencias'))
         }
       } catch {}
     }
