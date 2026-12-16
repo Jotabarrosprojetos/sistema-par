@@ -101,3 +101,9 @@ export function linhasExport(blocos, aprovadores = []) {
   }
   return linhas
 }
+
+// Soma mostrada no cabeçalho de um bloco da lista (todos os itens do bloco, sem depender de filtro).
+export function somaDoBloco(itens) {
+  const lista = Array.isArray(itens) ? itens : []
+  return { qtd: lista.length, centavos: lista.reduce((s, i) => s + (Number(i && i.valorCentavos) || 0), 0) }
+}

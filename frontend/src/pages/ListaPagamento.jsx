@@ -6,7 +6,7 @@ import api from '../utils/api'
 import { useTheme } from '../contexts/ThemeContext'
 import { reais, dataBR } from '../utils/reuniaoFormat'
 import SomasSelecao from '../components/SomasSelecao'
-import { FILTROS_VAZIOS, temFiltro, valoresDistintos, filtrarItens, ordenarItens, proximaOrdem, linhasExport, CABECALHO_EXPORT } from '../utils/listaPagamentoView'
+import { FILTROS_VAZIOS, temFiltro, valoresDistintos, filtrarItens, ordenarItens, proximaOrdem, linhasExport, CABECALHO_EXPORT, somaDoBloco } from '../utils/listaPagamentoView'
 
 // Uma lista de pagamentos para a decisão da diretoria (Beto, 01 e 02/12/2026). Serve também de documento: depois de encaminhada ao
 // Financeiro, "Imprimir / salvar PDF" gera o registro do que foi aprovado, adiado, incluído e retirado, com quem decidiu e quando, e
@@ -256,7 +256,7 @@ export function ListaView({ saldoCentavos = null, lista, c, meus, setMeus, aoCie
     if (filtros.soAtrasados) p.push('só atrasados')
     return p.join('; ')
   }
-  const bloco = (titulo, sub, corpo) => {
+  const bloco = (titulo, sub, corpo, soma) => {
     const chave = String(titulo).replace(/ \(\d+\)$/, '') // o estado do bloco não muda quando só a contagem do título muda
     const alternar = () => setFechados((f) => ({ ...f, [chave]: !f[chave] }))
     return (
@@ -265,7 +265,8 @@ export function ListaView({ saldoCentavos = null, lista, c, meus, setMeus, aoCie
       <div onClick={alternar} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar() } }} tabIndex={0} role="button" aria-expanded={!fechados[chave]} title={fechados[chave] ? 'Abrir a lista' : 'Recolher a lista'}
         style={{ padding: '12px 18px', borderBottom: fechados[chave] ? 'none' : `1px solid ${c.borda}`, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10, userSelect: 'none' }}>
         <span className="bloco-seta" aria-hidden="true" style={{ display: 'inline-block', transition: 'transform .15s', transform: fechados[chave] ? 'rotate(-90deg)' : 'none', color: c.suave, lineHeight: '22px' }}>▾</span>
-        <div><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
+        <div style={{ flex: 1 }}><div style={{ fontWeight: 800, color: c.texto }}>{titulo}</div>{sub && <div style={{ fontSize: 12, color: c.suave }}>{sub}</div>}</div>
+        {soma && soma.qtd > 0 && <div title="Soma de todos os pagamentos deste bloco, sem filtro" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><div style={{ fontWeight: 900, color: c.texto }}>{reais(soma.centavos)}</div><div style={{ fontSize: 12, color: c.suave }}>{soma.qtd} pagamento(s)</div></div>}
       </div>
       <div className="bloco-corpo" style={{ padding: '12px 18px', display: fechados[chave] ? 'none' : 'block' }}>{corpo}</div>
     </section>
@@ -457,8 +458,8 @@ export function ListaView({ saldoCentavos = null, lista, c, meus, setMeus, aoCie
           </table></div>
         ))
       })()}
-      {bloco(euAjusto ? 'Solicitados' : `Encaminhados pelo ${cargoC}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'))}
-      {bloco(euAjusto ? 'Adiados e não encaminhados' : 'Demais pagamentos do período e atrasados (não encaminhados)', euAjusto ? 'Estavam na leitura do OPP e ficaram de fora ou foram vetados. Pode incluí-los de volta.' : 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'))}
+      {bloco(euAjusto ? 'Solicitados' : `Encaminhados pelo ${cargoC}`, euAjusto ? 'O que está na lista para a aprovação. Retire o que não deve seguir.' : 'Os pagamentos que quem monta a lista trouxe para autorização.', tabela(encaminhados, 'Nenhum item encaminhado.'), somaDoBloco(encaminhados))}
+      {bloco(euAjusto ? 'Adiados e não encaminhados' : 'Demais pagamentos do período e atrasados (não encaminhados)', euAjusto ? 'Estavam na leitura do OPP e ficaram de fora ou foram vetados. Pode incluí-los de volta.' : 'Para a diretoria saber que há mais a pagar; pode incluir qualquer um, aprovando-o.', tabela(demais, 'Nada além do que foi encaminhado.'), somaDoBloco(demais))}
       {euAjusto && bloco('Novos no OPP', 'Títulos lançados no OPP depois da lista (por exemplo uma negociação que fechou). Lance no OPP, clique em Atualizar e inclua na lista.', (
         <div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, fontSize: 12, color: c.suave }}>

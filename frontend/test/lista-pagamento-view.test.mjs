@@ -87,3 +87,11 @@ test('exportação leva os avisos', () => {
   const l = linhasExport([{ nome: 'X', itens: [{ ...itens[0], aviso: 'Já aprovado antes', divergencia: true, faturaCartao: true }] }])
   assert.equal(l[0][13], 'Já aprovado antes; Divergência entre os aprovadores; Fatura do cartão')
 })
+
+test('somaDoBloco: soma todos os itens do bloco e conta quantos são', async () => {
+  const { somaDoBloco } = await import('../src/utils/listaPagamentoView.js')
+  assert.deepStrictEqual(somaDoBloco(itens), { qtd: 3, centavos: 710050 })
+  assert.deepStrictEqual(somaDoBloco([]), { qtd: 0, centavos: 0 })
+  assert.deepStrictEqual(somaDoBloco(undefined), { qtd: 0, centavos: 0 })
+  assert.deepStrictEqual(somaDoBloco([{ valorCentavos: '575000' }, { valorCentavos: null }]), { qtd: 2, centavos: 575000 })
+})
