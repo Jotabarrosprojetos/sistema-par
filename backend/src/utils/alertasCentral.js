@@ -24,7 +24,8 @@ const FORA_DA_CENTRAL = new Set([...HIGIENE_DE_CADASTRO, ...INFORMATIVOS]);
 // D (Beto, 16/12/2026): pagamentos, autorização excepcional e aprovação de plano saem da central de alertas gerais.
 // O que depende da pessoa aparece nos botões "Aprovações" e "Financeiro" do topo, contado pelo estado real (rota /api/pendencias);
 // os avisos financeiros que não são etapa ficam embaixo do botão "Financeiro" (GET /api/alertas?grupo=financeiro).
-const APROVACAO_DE_PLANO = ['PLANEJAMENTO_PENDENTE_APROVACAO', 'REPLANEJAMENTO_SOLICITADO'];
+// REPLANEJAMENTO_SOLICITADO fica nos alertas gerais: o replanejamento libera a edição na hora e o aviso só dá ciência à Diretoria.
+const APROVACAO_DE_PLANO = ['PLANEJAMENTO_PENDENTE_APROVACAO'];
 const ehFinanceiro = (tipo) => /^(PAGAMENTOS|AUTORIZACAO)_/.test(String(tipo || ''));
 // Avisos financeiros que são a etapa de alguém: o botão "Financeiro" já mostra a etapa pelo estado; não repetem como aviso.
 const ETAPA_FINANCEIRA = new Set(['PAGAMENTOS_CIENCIA', 'PAGAMENTOS_DECISAO', 'PAGAMENTOS_VALIDACAO', 'PAGAMENTOS_REAVALIACAO', 'PAGAMENTOS_AJUSTE',

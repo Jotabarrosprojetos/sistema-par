@@ -85,7 +85,9 @@ test('Aprovações: só a Diretoria; os mesmos planos que a tela de Aprovação 
 });
 
 test('central de alertas gerais sem pagamentos, excepcional e aprovação de plano', () => {
-  for (const t of ['PAGAMENTOS_DECISAO', 'AUTORIZACAO_CIENCIA', 'PAGAMENTOS_ENCAMINHADA', 'PLANEJAMENTO_PENDENTE_APROVACAO', 'REPLANEJAMENTO_SOLICITADO']) assert.equal(naCentral({ Tipo_Alerta: t }), false, t);
+  for (const t of ['PAGAMENTOS_DECISAO', 'AUTORIZACAO_CIENCIA', 'PAGAMENTOS_ENCAMINHADA', 'PLANEJAMENTO_PENDENTE_APROVACAO']) assert.equal(naCentral({ Tipo_Alerta: t }, 'Diretoria'), false, t);
+  assert.equal(naCentral({ Tipo_Alerta: 'REPLANEJAMENTO_SOLICITADO' }, 'Diretoria'), true); // ciência de plano reaberto: fica no sino
+  assert.equal(naCentral({ Tipo_Alerta: 'PLANEJAMENTO_PENDENTE_APROVACAO' }, 'Admin'), true);
   for (const t of ['FATURA_VENCIDA', 'MARGEM_ABAIXO_MINIMO', 'REPLANEJAMENTO_APROVADO']) assert.equal(naCentral({ Tipo_Alerta: t }), true, t);
   // Coordenador e Admin não têm o botão Aprovações: o aviso de plano encaminhado continua na central deles
   assert.equal(naCentral({ Tipo_Alerta: 'PLANEJAMENTO_PENDENTE_APROVACAO' }, 'Coordenador'), true);
