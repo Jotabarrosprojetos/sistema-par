@@ -601,7 +601,7 @@ async function createAlert({ tipo, idProjeto, mensagem, nivel = 'warning', setor
   };
   await db.insertRow('Alertas', alerta);
   // Aviso individual vai em tempo real só a essas pessoas; antes ia ao perfil todo (16/12/2026).
-  const ids = alerta.Usuario_Destino ? alerta.Usuario_Destino.split(',') : [];
+  const ids = alerta.Usuario_Destino ? alerta.Usuario_Destino.split(',').map(s => s.trim()).filter(Boolean) : [];
   if (ids.length) ids.forEach(id => sendToUser(id, 'alert', alerta));
   else broadcast('alert', alerta, Array.isArray(setorDestino) ? setorDestino : [setorDestino]);
   return alerta;
